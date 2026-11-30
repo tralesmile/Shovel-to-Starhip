@@ -4,12 +4,19 @@ extends Interactable
 ## It can be shoved and rolled, and the axe "bucks" it one section at a time: each section
 ## cuts free from the far end as a log you pick up (and can split into planks).
 ## The Interactable node slides along the trunk to the point nearest the player, so you can
-## chop it from anywhere along its length.
+## chop it from anywhere along its length. With any other tool in hand, E grabs the nearer end so
+## you can drag the whole thing (it trails behind you and snags on things) to Gran's Sawmill.
 
 const SECTION := 1.0         ## metres of trunk per log
 const RADIUS := 0.27
 const CUTS_PER_SECTION := 2  ## axe swings to free one log (1 with the Copper Axe)
 const STUMP_GAP := 0.55      ## the butt end starts this far from the stump
+const HITCH_BACK := 0.72     ## the end you hold sits this far behind you
+const HITCH_LIFT := 0.48     ## and this high: the other end drags on the ground
+const SNAG_GAP := 1.5        ## stuck this far from where it should be...
+const SNAG_TIME := 0.55      ## ...for this long and you lose your grip
+const GRAB_GRACE := 0.8      ## seconds to heave it into place first
+const BARK_SHADER := preload("res://scripts/shaders/bark.gdshader")
 
 var sections := 3
 var cuts := 0
@@ -19,6 +26,17 @@ var _shape: CylinderShape3D
 var _visual: Node3D
 var _crown: Node3D
 var _start: Transform3D
+var hauler: Node3D = null    ## the farmer dragging it
+var grab_sign := 1.0         ## which end he holds (+1 = the old tree top end)
+var captured: Node3D = null  ## the sawmill has it
+var _snag := 0.0
+var _grab_age := 0.0
+var _tail := Vector2.ZERO
+var _puff := 0.0
+var _rut_from := Vector3.INF
+var _tracks: SkidMarks
+var _scrape: AudioStreamPlayer
+var _mats: Array[ShaderMaterial] = []
 
 
 # ---------------------------------------------------------------- pure helpers (tested)
@@ -41,6 +59,193 @@ static func rest_centre(base: Vector3, dir: Vector3, count: int) -> Vector3:
 ## Pure: the basis whose local +z points along the fall line (towards the old tree top).
 static func lie_basis(dir: Vector3) -> Basis:
 	return Basis(Vector3.UP, atan2(dir.x, dir.z))
+
+
+## Pure (tested): trailer-style towing. The held end goes to `hitch`; the far end follows,
+## staying exactly `length` away on the side it was already on.
+static func haul_pose(hitch: Vector2, tail: Vector2, length: float, fallback: Vector2) -> Dictionary:
+	var d := tail - hitch
+	var dir := d.normalized() if d.length() > 0.05 else fallback.normalized()
+	var new_tail := hitch + dir * length
+	return {"tail": new_tail, "centre": (hitch + new_tail) * 0.5, "dir": dir}
+
+
+## Pure (tested): the longer the trunk, the slower you trudge.
+static func haul_speed_mult(count: int) -> float:
+	return clampf(0.82 - 0.09 * float(count), 0.5, 0.75)
+
+
+## Pure (tested): which end is nearer to `p` (+1 or -1 along the axis).
+static func nearer_end(centre: Vector3, along: Vector3, p: Vector3) -> float:
+	return 1.0 if (p - centre).dot(along) >= 0.0 else -1.0
+
+
+## Pure (tested): the basis whose local +z points along `along`, pitched up or down to match.
+static func tilt_basis(along: Vector3) -> Basis:
+	var z := along.normalized()
+	var x := Vector3.UP.cross(z)
+	x = x.normalized() if x.length() > 0.001 else Vector3.RIGHT
+	return Basis(x, z.cross(x), z)
+
+
+## World position of one end (+1 or -1).
+func end_point(sgn: float) -> Vector3:
+	var c := body.global_position if body.is_inside_tree() else body.position
+	return c + axis() * sgn * sections * SECTION * 0.5
+
+
+# ---------------------------------------------------------------- dragging
+
+func start_haul(who: Node3D) -> bool:
+	if captured != null or hauler != null or sections <= 0:
+		return false
+	hauler = who
+	grab_sign = nearer_end(body.global_position, axis(), who.global_position)
+	var far := end_point(-grab_sign)
+	_tail = Vector2(far.x, far.z)
+	_snag = 0.0
+	_grab_age = 0.0
+	_rut_from = Vector3.INF
+	body.sleeping = false
+	body.gravity_scale = 0.0
+	if who is PhysicsBody3D:
+		body.add_collision_exception_with(who)
+	Sfx.play_on(self, "creak", 0.7)
+	FX.burst(self, end_point(grab_sign), Color(0.74, 0.64, 0.48), 10, 0.14, 1.6, -1.5, "sphere", 85.0)
+	return true
+
+
+func stop_haul(thud: bool = true) -> void:
+	if hauler == null:
+		return
+	var who := hauler
+	hauler = null
+	body.gravity_scale = 1.0
+	body.linear_velocity *= 0.3
+	body.angular_velocity *= 0.3
+	_stop_scrape()
+	if who is PhysicsBody3D and is_instance_valid(who) and body.is_inside_tree():
+		# Give him a moment to step clear before it turns solid to him again.
+		var b := body
+		get_tree().create_timer(0.7).timeout.connect(func():
+			if is_instance_valid(b) and is_instance_valid(who) and hauler == null:
+				b.remove_collision_exception_with(who))
+	if thud and is_inside_tree():
+		Sfx.play_on(self, "thud", 0.6)
+
+
+func _haul_tick(delta: float) -> void:
+	if not is_instance_valid(hauler):
+		stop_haul(false)
+		return
+	_grab_age += delta
+	body.sleeping = false
+	var facing: float = hauler.get("face_yaw") if hauler.get("face_yaw") != null else hauler.rotation.y
+	var fwd := Vector2(sin(facing), cos(facing))
+	var me := Vector2(hauler.global_position.x, hauler.global_position.z)
+	var hitch := me - fwd * HITCH_BACK
+	var length := sections * SECTION
+	var pose := haul_pose(hitch, _tail, length, -fwd)
+	_tail = pose["tail"]
+	var centre: Vector2 = pose["centre"]
+	var dir: Vector2 = pose["dir"]
+	var head_y := maxf(hauler.global_position.y, Terrain.height_at(hitch.x, hitch.y)) + HITCH_LIFT
+	var tail_y := Terrain.height_at(_tail.x, _tail.y) + RADIUS + 0.03
+	var want := Vector3(centre.x, (head_y + tail_y) * 0.5, centre.y)
+	var along := Vector3(-dir.x * length, head_y - tail_y, -dir.y * length).normalized() * grab_sign
+	var gap := want - body.global_position
+	body.linear_velocity = (gap * 16.0).limit_length(11.0)
+	var q := (tilt_basis(along) * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var angle := q.get_angle()
+	if angle > PI:
+		angle -= TAU
+	body.angular_velocity = (q.get_axis() * angle * 12.0).limit_length(10.0) if absf(angle) > 0.005 else Vector3.ZERO
+	# Caught on a tree or a wall?
+	var flat_gap := Vector2(gap.x, gap.z).length()
+	_snag = _snag + delta if flat_gap > SNAG_GAP and _grab_age > GRAB_GRACE else 0.0
+	if _snag > SNAG_TIME or flat_gap > 4.0:
+		var who := hauler
+		if who.has_method("release_trunk"):
+			who.release_trunk()
+		else:
+			stop_haul()
+		if game != null:
+			game.say("SNAG! The trunk caught on something. Grab it again and swing wide.")
+		return
+	_drag_effects(delta)
+
+
+## Furrow, dirt puffs and a scraping rumble from the end on the ground.
+func _drag_effects(delta: float) -> void:
+	var speed := Vector2(body.linear_velocity.x, body.linear_velocity.z).length()
+	var at := end_point(-grab_sign)
+	at.y = Terrain.height_at(at.x, at.z) + 0.03
+	_puff -= delta
+	if speed > 0.8 and _puff <= 0.0:
+		_puff = 0.13
+		FX.burst(self, at + Vector3(0, 0.05, 0), Color(0.74, 0.64, 0.48), 4, 0.14, 1.2, -0.8, "sphere", 80.0)
+	if speed < 0.4:
+		_rut_from = Vector3.INF
+		_stop_scrape()
+		return
+	if _scrape == null:
+		_scrape = AudioStreamPlayer.new()
+		_scrape.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		_scrape.stream = Sfx.make_rumble()
+		add_child(_scrape)
+	if not _scrape.playing:
+		_scrape.play()
+	_scrape.volume_db = linear_to_db(clampf(speed / 7.0, 0.05, 0.55))
+	_scrape.pitch_scale = 1.35 + clampf(speed / 10.0, 0.0, 0.5)
+	if _tracks == null:
+		_tracks = SkidMarks.new()
+		add_child(_tracks)
+	if _rut_from == Vector3.INF:
+		_rut_from = at
+	elif _rut_from.distance_to(at) >= 0.3:
+		_tracks.add_segment(_rut_from, at, Color(0.34, 0.26, 0.14, 0.42))
+		_rut_from = at
+
+
+func _stop_scrape() -> void:
+	if _scrape != null and _scrape.playing:
+		_scrape.stop()
+
+
+# ---------------------------------------------------------------- on the sawmill
+
+## The sawmill takes it: no physics, no prompt, no more dragging.
+func capture(by: Node3D) -> void:
+	if hauler != null:
+		if hauler.has_method("release_trunk"):
+			hauler.release_trunk()
+		else:
+			stop_haul(false)
+	captured = by
+	body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	body.freeze = true
+	body.collision_layer = 0
+	body.collision_mask = 0
+	remove_from_group("interactable")
+	remove_from_group("trunk")
+	if _crown != null:
+		if is_inside_tree():
+			FX.burst(self, body.global_position + axis() * (sections * SECTION * 0.5 + 0.9), Color(0.16, 0.62, 0.42), 28, 0.13, 3.2, -3.0, "box", 150.0)
+			Sfx.play_on(self, "rustle", 0.8)
+		_crown.queue_free()
+		_crown = null
+
+
+## Hide everything on the far side of a world-space plane (the saw blade).
+func set_clip(normal: Vector3, d: float) -> void:
+	for m in _mats:
+		m.set_shader_parameter("clip_plane", Vector4(normal.x, normal.y, normal.z, d))
+
+
+## The sawmill has cut it all up.
+func used_up() -> void:
+	sections = 0
+	queue_free()
 
 
 # ---------------------------------------------------------------- build
@@ -85,30 +290,50 @@ func _rebuild() -> void:
 	_shape.height = length
 	for c in _visual.get_children():
 		c.queue_free()
-	var bark := Color(0.42, 0.27, 0.17)
-	var trunk := Art.cylinder(RADIUS * 0.94, RADIUS, length, bark, 9)
+	var bark := Color(0.45, 0.29, 0.18)
+	_mats.clear()
+	var trunk := Art.cylinder(RADIUS * 0.94, RADIUS, length, bark, 11)
+	trunk.material_override = _bark_material(bark, 0, 1.0)
+	(trunk.mesh as CylinderMesh).cap_top = false
+	(trunk.mesh as CylinderMesh).cap_bottom = false
 	trunk.rotation.x = PI * 0.5
 	_visual.add_child(trunk)
 	# Darker bark bands mark where each log will come free.
 	for k in range(1, sections):
-		var band := Art.cylinder(RADIUS * 1.04, RADIUS * 1.04, 0.05, bark.darkened(0.35), 9)
+		var band := Art.cylinder(RADIUS * 1.04, RADIUS * 1.04, 0.05, bark.darkened(0.35), 11)
+		band.material_override = _bark_material(bark.darkened(0.35), 0, 2.0)
+		(band.mesh as CylinderMesh).cap_top = false
+		(band.mesh as CylinderMesh).cap_bottom = false
 		band.rotation.x = PI * 0.5
 		band.position.z = -length * 0.5 + k * SECTION
 		_visual.add_child(band)
 	for s in [-1.0, 1.0]:
-		for ring in 3:
-			var wood := Art.WOOD.lightened(0.45) if ring % 2 == 0 else Art.WOOD.lightened(0.15)
-			var cap := Art.cylinder(RADIUS * (0.86 - ring * 0.27), RADIUS * (0.86 - ring * 0.27), 0.02, wood, 9)
-			cap.rotation.x = PI * 0.5
-			cap.position.z = s * (length * 0.5 + 0.004 + ring * 0.006)
-			_visual.add_child(cap)
+		var r := RADIUS * (0.94 if s > 0.0 else 1.0)
+		var cap := Art.cylinder(r, r, 0.02, bark, 11)
+		cap.material_override = _bark_material(bark, 1, 3.0 + s)
+		cap.rotation.x = PI * 0.5
+		cap.position.z = s * (length * 0.5)
+		_visual.add_child(cap)
 	# A snapped branch stub or two.
 	for k in sections:
 		var stub := Art.cylinder(0.03, 0.07, 0.28, bark.darkened(0.15), 5)
 		var side := 1.0 if k % 2 == 0 else -1.0
 		stub.position = Vector3(side * RADIUS * 0.9, RADIUS * 0.5, -length * 0.5 + k * SECTION + 0.55)
 		stub.rotation.z = -side * 0.95
+		stub.material_override = _bark_material(bark.darkened(0.15), 0, 4.0 + k)
 		_visual.add_child(stub)
+
+
+func _bark_material(c: Color, surface: int, seed_value: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = BARK_SHADER
+	m.set_shader_parameter("bark_color", c)
+	m.set_shader_parameter("surface", surface)
+	m.set_shader_parameter("seed", seed_value)
+	if Toon.outlines and surface == 1:
+		m.next_pass = Toon.outline_material(0.0)
+	_mats.append(m)
+	return m
 
 
 ## The leafy top lies past the far end until the first log is cut free.
@@ -129,9 +354,11 @@ func axis() -> Vector3:
 	return body.global_basis.z.normalized() if body.is_inside_tree() else body.basis.z.normalized()
 
 
-func _physics_process(_delta: float) -> void:
-	if body == null:
+func _physics_process(delta: float) -> void:
+	if body == null or captured != null:
 		return
+	if hauler != null:
+		_haul_tick(delta)
 	var at := body.global_position
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl != null:
@@ -143,18 +370,24 @@ func _physics_process(_delta: float) -> void:
 
 
 func get_prompt(g: GameState) -> String:
+	if hauler != null:
+		return "[E] Let go.  Drag it to the ramp of Gran's Sawmill (west of the Rockfall)"
 	if g.current_tool == GameState.Tool.AXE:
-		return "[E] Buck the trunk (%d/%d)  - %d log(s) left" % [cuts, cuts_needed(g.count("copper_axe") > 0), sections]
-	return "A felled trunk. Use the Axe [4] to cut it into logs."
+		return "[E] Buck the trunk (%d/%d)  - %d log(s) left  (other tools: drag it whole)" % [cuts, cuts_needed(g.count("copper_axe") > 0), sections]
+	return "[E] Grab the trunk and drag it (%d logs long).  The Axe [4] bucks it into logs." % sections
 
 
 func interact(g: GameState) -> void:
 	if sections <= 0:
 		return
-	if g.current_tool != GameState.Tool.AXE:
-		g.say("You try to pocket the whole tree. Your pockets file a complaint.")
-		return
 	game = g
+	if g.current_tool != GameState.Tool.AXE:
+		var pl := get_tree().get_first_node_in_group("player") if is_inside_tree() else null
+		if pl != null and pl.has_method("grab_trunk"):
+			pl.grab_trunk(self)
+		else:
+			g.say("You try to pocket the whole tree. Your pockets file a complaint.")
+		return
 	cuts += 1
 	var need := cuts_needed(g.count("copper_axe") > 0)
 	Sfx.play_on(self, "chop", 0.9 + 0.12 * cuts)
@@ -209,6 +442,10 @@ func _free_log() -> void:
 func to_dict() -> Dictionary:
 	var p := body.global_position
 	var a := axis()
+	if captured != null and captured.has_method("parked_pose"):
+		var pose: Array = captured.parked_pose(sections)   # saved mid-cut: back on the ramp
+		p = pose[0]
+		a = pose[1]
 	return {"sections": sections, "cuts": cuts, "x": p.x, "y": p.y, "z": p.z, "yaw": atan2(a.x, a.z)}
 
 

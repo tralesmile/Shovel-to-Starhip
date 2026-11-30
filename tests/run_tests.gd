@@ -22,6 +22,7 @@ func _run() -> void:
 		"test_pet_friendship", "test_animal_rig", "test_chicken_flight_and_jobs_logic", "test_goat_ram", "test_mount_steer", "test_pet_gear_and_save",
 		"test_barrow_rules", "test_barrow_balance", "test_barrow_cargo",
 		"test_boulder_rules", "test_crusher", "test_boulder_yard", "test_road_body_profile",
+		"test_haul_rules", "test_sawmill",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -63,6 +64,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_road_on_real_ground() == true, "test_road_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_hauling_on_real_ground() == true, "test_hauling_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -4353,6 +4357,185 @@ func test_road_on_real_ground() -> bool:
 	world.add_child(car)
 	RoadBody.ignore(car)
 	check(car.get_collision_exceptions().has(road), "cars ignore the road collider")
+	return true
+
+
+func test_haul_rules() -> bool:
+	var pose := FelledTrunk.haul_pose(Vector2(0, 0), Vector2(5, 0), 3.0, Vector2(0, 1))
+	check((pose["tail"] as Vector2).is_equal_approx(Vector2(3, 0)) and (pose["centre"] as Vector2).is_equal_approx(Vector2(1.5, 0)), "the tail follows at trunk length")
+	pose = FelledTrunk.haul_pose(Vector2(0, 2), Vector2(3, 0), 3.0, Vector2(0, 1))
+	check(is_equal_approx((pose["tail"] as Vector2).distance_to(Vector2(0, 2)), 3.0) and pose["tail"].x > 0.0, "walking sideways swings the tail round")
+	pose = FelledTrunk.haul_pose(Vector2.ONE, Vector2.ONE, 2.0, Vector2(0, -1))
+	check((pose["tail"] as Vector2).is_equal_approx(Vector2(1, -1)), "falls back to straight behind")
+	check(FelledTrunk.haul_speed_mult(3) < FelledTrunk.haul_speed_mult(1) and FelledTrunk.haul_speed_mult(3) >= 0.5 and FelledTrunk.haul_speed_mult(1) < 1.0, "longer trunks are slower")
+	check(FelledTrunk.nearer_end(Vector3.ZERO, Vector3.BACK, Vector3(0, 0, 2)) == 1.0 and FelledTrunk.nearer_end(Vector3.ZERO, Vector3.BACK, Vector3(0, 0, -2)) == -1.0, "grabs the nearer end")
+	var along := Vector3(1, 0.3, 0).normalized()
+	var b := FelledTrunk.tilt_basis(along)
+	check(b.z.is_equal_approx(along) and is_equal_approx(b.determinant(), 1.0) and b.y.y > 0.9, "the tilted trunk keeps its mossy side up")
+	return true
+
+
+func test_sawmill() -> bool:
+	check(Sawmill.planks_per_section(true) > Sawmill.planks_per_section(false) and Sawmill.planks_per_section(false) > WoodLog.PLANKS_PER_LOG, "the sawmill beats chopping by hand, the Big Blade beats both")
+	check(Sawmill.feed_speed(true, false) > Sawmill.feed_speed(false, false) and Sawmill.feed_speed(false, true) > Sawmill.feed_speed(false, false), "blade and pushing both hurry it")
+	check(Sawmill.sections_through(0.5, 3) == 0 and Sawmill.sections_through(-0.99, 3) == 0 and Sawmill.sections_through(-1.0, 3) == 1 and Sawmill.sections_through(-9.0, 3) == 3, "a section comes off for each metre past the blade")
+	check(Sawmill.in_mouth(Sawmill.MOUTH + Vector3(1, 0, 0), Vector3(20, 0, 0)) and Sawmill.in_mouth(Vector3(20, 0, 0), Sawmill.MOUTH) and not Sawmill.in_mouth(Vector3(0, 0.5, 3), Vector3(-3, 0.5, 3)), "either end at the top of the ramp counts")
+	var found := GameState.RECIPES.filter(func(r): return r["id"] == "sawmill_blade")
+	check(found.size() == 1 and found[0].get("once", false) and GameState.ITEMS.has("sawmill_blade"), "the Big Blade is a one-off upgrade")
+	check(not Meadow.spot_ok(Sawmill.SPOT.x, Sawmill.SPOT.z) and Sawmill.in_yard(Sawmill.SPOT.x + Sawmill.MOUTH.x + 1.0, Sawmill.SPOT.z), "no grass on the sawmill floor or ramp")
+	check(not Sawmill.in_yard(BoulderYard.SPOT.x - 4.0, BoulderYard.SPOT.z) and Vector2(Sawmill.SPOT.x - MineCave.ENTRANCE.x, Sawmill.SPOT.z - MineCave.ENTRANCE.z).length() > 8.0, "clear of the Rockfall and the mine")
+	var verts: PackedVector3Array = Sawmill.blade_mesh(0.8, 12, 0.04).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var far := 0.0
+	for v in verts:
+		far = maxf(far, Vector2(v.x, v.y).length())
+	check(verts.size() == 12 * 2 * 12 and is_equal_approx(snappedf(far, 0.001), 0.8), "the blade has its teeth at full radius")
+	check(Sawmill.make_whine().loop_mode == AudioStreamWAV.LOOP_FORWARD, "the saw whine loops")
+
+	var host := Node3D.new()
+	root.add_child(host)
+	var mill := Sawmill.new()
+	mill.game = game
+	host.add_child(mill)
+	var all_meshes: int = mill.find_children("*", "MeshInstance3D", true, false).filter(func(m): return not m.has_meta(MeshBake.GROUP_META)).size()
+	check(mill.visible_meshes() < all_meshes * 0.6, "parts are welded together (%d drawn of %d)" % [mill.visible_meshes(), all_meshes])
+	var make_trunk := func(local_centre: Vector3, count: int) -> FelledTrunk:
+		var tr := FelledTrunk.new()
+		tr.restore({"sections": count, "x": mill.position.x + local_centre.x, "y": local_centre.y, "z": mill.position.z + local_centre.z, "yaw": PI * 0.5}, game)
+		host.add_child(tr)
+		return tr
+	var t: FelledTrunk = make_trunk.call(Sawmill.MOUTH + Vector3(1.4, 0, 0), 3)
+	game.current_tool = GameState.Tool.HOE
+	check(t.get_prompt(game).begins_with("[E] Grab"), "any other tool offers to drag it")
+	game.current_tool = GameState.Tool.AXE
+	check(t.get_prompt(game).begins_with("[E] Buck"), "the axe still bucks it")
+	check(not mill.try_feed(t), "a rusted sawmill takes nothing")
+	check(not mill.repair(game), "cannot repair with empty pockets")
+	game.add_item("wood", 4)
+	game.stash["wood"] = 3
+	game.add_item("stone", 4)
+	game.add_item("copper_ingot", 1)
+	check(mill.prompt(game).begins_with("[E] Rebuild") and mill.repair(game) and mill.repaired, "repairs, counting the stash")
+	check(game.count("wood") == 0 and int(game.stash.get("wood", 0)) == 1 and game.count("stone") == 0, "takes exactly the parts")
+	var far_trunk: FelledTrunk = make_trunk.call(Vector3(2.0, 0.4, 6.0), 2)
+	check(not mill.try_feed(far_trunk), "too far from the ramp")
+	check(mill.try_feed(t) and t.captured == mill and t.body.freeze and t.body.collision_layer == 0 and not t.is_in_group("trunk") and not t.is_in_group("interactable"), "takes the trunk")
+	check(not t.start_haul(host), "cannot drag it off the saw")
+	far_trunk.body.position = mill.position + Sawmill.MOUTH + Vector3(1.0, 0, 0)
+	check(not mill.try_feed(far_trunk), "one at a time")
+	var drops := func(id: String): return host.get_children().filter(func(n): return n is WoodLog and n.item_id == id)
+	for i in 7:
+		mill.step(0.1)
+	check(drops.call("plank").is_empty() and not mill.cutting(), "nothing while it climbs onto the carriage")
+	var frames := 0
+	while t.sections == 3 and frames < 200:
+		mill.step(0.05)
+		frames += 1
+	check(drops.call("plank").size() == Sawmill.PLANKS and t.sections == 2, "the first metre gives its planks")
+	check(drops.call("plank").all(func(n): return n.chunk_color.a == 0.0), "planks look like planks, not rock chunks")
+	check(mill.prompt(game).contains("1 of 3"), "prompt counts the cut")
+	var saved := t.to_dict()
+	check(int(saved["sections"]) == 2 and Sawmill.in_mouth(Vector3(saved["x"], saved["y"], saved["z"]) - mill.position + Vector3.LEFT, Vector3(saved["x"], saved["y"], saved["z"]) - mill.position + Vector3.RIGHT), "saved mid-cut, what is left waits at the ramp")
+	check(mill.shove(), "you can lean on the pusher")
+	for i in 300:
+		mill.step(0.05)
+	check(mill.feeding == null and mill.sawn == 3 and drops.call("plank").size() == 3 * Sawmill.PLANKS and drops.call("wood").size() == 1, "three metres, nine planks and one offcut")
+	check(not mill.shove(), "nothing to push afterwards")
+	game.add_item("sawmill_blade", 1)
+	mill.refresh_upgrades()
+	check(mill._blade_big.visible and not mill._blade_plain.visible, "the Big Blade bolts on")
+	far_trunk.body.position = mill.position + Sawmill.MOUTH + Vector3(0.9, 0, 0)
+	var before: int = drops.call("plank").size()
+	check(mill.try_feed(far_trunk), "takes the next one")
+	for i in 300:
+		mill.step(0.05)
+	check(drops.call("plank").size() - before == 2 * Sawmill.BLADE_PLANKS, "the Big Blade gets more planks")
+	var again := Sawmill.new()
+	again.game = game
+	host.add_child(again)
+	again.from_dict(JSON.parse_string(JSON.stringify(mill.to_dict())))
+	check(again.repaired and again.sawn == 5 and again._pile.visible, "repair and sawdust heap are saved")
+	host.free()
+	return true
+
+
+## Real physics: grab a trunk, walk away, turn a corner, then walk it up to the sawmill; and lose
+## your grip when it snags behind a wall.
+func test_hauling_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	_flat_floor(world)
+	var walker := CharacterBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.35
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	walker.add_child(cs)
+	walker.position = Vector3(0, 0.05, 0)
+	world.add_child(walker)
+	var t := FelledTrunk.new()
+	t.restore({"sections": 3, "x": 0.0, "y": 0.35, "z": 3.0, "yaw": 0.0}, game)
+	world.add_child(t)
+	for f in 30:
+		await physics_frame
+	check(t.start_haul(walker) and t.grab_sign == -1.0, "grabs the near end")
+	var go := func(dir: Vector3, count: int):
+		for f in count:
+			walker.rotation.y = atan2(dir.x, dir.z)
+			walker.velocity = dir * 2.8 + Vector3(0, -1.0, 0)
+			walker.move_and_slide()
+			await physics_frame
+	await go.call(Vector3(0, 0, -1), 150)
+	var held := t.end_point(t.grab_sign)
+	var tail := t.end_point(-t.grab_sign)
+	check(held.distance_to(walker.position + Vector3(0, FelledTrunk.HITCH_LIFT, FelledTrunk.HITCH_BACK)) < 0.5, "the held end stays at his back (%s vs %s)" % [str(held), str(walker.position)])
+	check(held.y > tail.y + 0.1 and tail.y < 0.6, "the far end drags on the ground (%.2f / %.2f)" % [held.y, tail.y])
+	await go.call(Vector3(1, 0, 0), 220)
+	tail = t.end_point(-t.grab_sign)
+	held = t.end_point(t.grab_sign)
+	check(t.hauler == walker and tail.x < held.x - 2.2, "round the corner it swings in behind (%s / %s)" % [str(held), str(tail)])
+	# Up to a repaired sawmill, still dragging.
+	var mill := Sawmill.new()
+	mill.game = game
+	world.add_child(mill)
+	mill.set_repaired(true)
+	mill.global_position = Vector3(walker.position.x + 5.0 + Sawmill.MOUTH.x * -1.0 + 4.0, 0, walker.position.z - 9.0)
+	var mouth := mill.to_global(Sawmill.MOUTH)
+	for f in 600:
+		if mill.feeding != null:
+			break
+		var to := Vector3(mouth.x - walker.position.x, 0, mouth.z - walker.position.z).normalized()
+		walker.rotation.y = atan2(to.x, to.z)
+		walker.velocity = to * 2.8 + Vector3(0, -1.0, 0)
+		walker.move_and_slide()
+		await physics_frame
+	check(mill.feeding == t and t.hauler == null, "dragged to the ramp, the sawmill takes it")
+	for f in 600:
+		await physics_frame
+		if mill.feeding == null:
+			break
+	check(mill.sawn == 3, "and saws all of it (%d)" % mill.sawn)
+	# A snag: the trunk behind a wall.
+	walker.position = Vector3(20, 0.05, 20)
+	var stuck := FelledTrunk.new()
+	stuck.restore({"sections": 3, "x": 20.0, "y": 0.35, "z": 23.0, "yaw": 0.0}, game)
+	world.add_child(stuck)
+	var wall := StaticBody3D.new()
+	var ws := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(30, 5, 0.4)
+	ws.shape = bx
+	wall.add_child(ws)
+	wall.position = Vector3(20, 1.5, 21.0)
+	world.add_child(wall)
+	for f in 30:
+		await physics_frame
+	stuck.start_haul(walker)
+	await go.call(Vector3(0, 0, -1), 240)
+	check(stuck.hauler == null and stuck.body.gravity_scale == 1.0, "a snagged trunk slips out of your hands")
+	check(stuck.end_point(1.0).z > 20.8 and stuck.end_point(-1.0).z > 20.8, "and stays on its side of the wall")
+	world.free()
 	return true
 
 

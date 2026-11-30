@@ -234,7 +234,7 @@ func _build_plank() -> void:
 	bx.size = sz
 	cs.shape = bx
 	add_child(cs)
-	add_child(Art.box(sz, Art.WOOD.lightened(0.35)))
+	BuildKit.board(self, sz, Vector3.ZERO, Art.WOOD.lightened(0.35))
 
 
 ## Pure (tested): how many planks a chopped log yields, and the pickup item.

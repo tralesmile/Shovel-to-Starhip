@@ -60,6 +60,14 @@ func _run() -> void:
 		await _whistle_shot(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=s1"):
+		await _sawmill_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=s0"):
+		await _sawmill_before(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=c0"):
 		await _crusher_before(p)
 		get_tree().quit()
@@ -885,6 +893,161 @@ func _farm_shots(p: Player) -> void:
 		n.spray(60.0)
 	await _wait(25)
 	await _shot("36_sprinklers.png")
+
+
+## Fells the tree nearest `at` (real axe hits) so its trunk lies on the ground.
+func _fell_tree(p: Player, idx: int) -> ChoppableTree:
+	var t := main.get_node("Trees/Tree_%02d" % idx) as ChoppableTree
+	p.global_position = t.global_position + Vector3(0, 0.1, 1.6)
+	Game.set_tool(GameState.Tool.AXE)
+	await _phys_wait(0.3)
+	for i in ChoppableTree.HITS_TO_FELL:
+		if not t.felled:
+			t.interact(Game)
+		await _phys_wait(0.35)
+	await _phys_wait(1.8)
+	return t
+
+
+func _sawmill_before(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var t := await _fell_tree(p, 0)
+	p.global_position = t.global_position + Vector3(4.0, 0.1, 3.0)
+	var cam := _free_cam(t.global_position + Vector3(2.6, 2.4, 2.0), t.global_position + Vector3(0.0, 0.2, -2.2), 55.0)
+	await _wait(30)
+	await _snap("s0_trunk_before.png")
+	cam.global_position = Vector3(-9.0, 9.0, -17.0)
+	cam.look_at(Vector3(-11.0, 0.0, -27.0))
+	cam.fov = 62.0
+	p.global_position = Vector3(-9.0, 0.1, -23.0)
+	await _wait(30)
+	await _snap("s0_site_before.png")
+
+
+## Steers the farmer with the real movement key through the way-points (flat x/z).
+func _walk_route(p: Player, points: Array, until: Callable, max_frames: int = 1500) -> int:
+	var frames := 0
+	var i := 0
+	Input.action_press("move_forward")
+	while frames < max_frames and not until.call() and i < points.size():
+		var to := Vector2(points[i].x - p.global_position.x, points[i].y - p.global_position.z)
+		if to.length() < 0.6:
+			i += 1
+			continue
+		p._yaw = atan2(-to.x, -to.y)
+		await get_tree().physics_frame
+		frames += 1
+	Input.action_release("move_forward")
+	return frames
+
+
+## Real input: fell a tree, grab its trunk with E, drag it to the ramp and watch it get sawn.
+func _sawmill_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var mill: Sawmill = main.get_node("Sawmill")
+	var cam := _free_cam(mill.global_position + Vector3(2.2, 3.6, 5.6), mill.global_position + Vector3(0.6, 0.8, 0.0), 55.0)
+	p.global_position = mill.global_position + Vector3(8, 0.1, 5)
+	await _phys_wait(0.8)
+	await _wait(10)
+	await _snap("s1_rusted.png")
+	for id in Sawmill.REPAIR:
+		Game.add_item(id, int(Sawmill.REPAIR[id]))
+	print("REPAIR ", mill.repair(Game))
+	await _phys_wait(2.2)
+	await _wait(10)
+	await _snap("s2_rebuilt.png")
+	var t := await _fell_tree(p, 9)
+	var trunk := t.trunk
+	cam.global_position = trunk.body.global_position + Vector3(3.2, 2.2, 3.6)
+	cam.look_at(trunk.body.global_position)
+	await _wait(30)
+	await _snap("s3_trunk_bark.png")
+	# Stand beside it with the hoe and press E for real.
+	Game.set_tool(GameState.Tool.HOE)
+	var side := trunk.axis().cross(Vector3.UP).normalized()
+	var near := trunk.end_point(-1.0)
+	p.global_position = near + side * 0.9
+	p.global_position.y = 0.1
+	p._model.rotation.y = atan2(-side.x, -side.z)
+	await _phys_wait(0.4)
+	print("TARGET is trunk ", p.target == trunk, " ", p.target)
+	_tap("interact")
+	await _phys_wait(0.5)
+	print("HAULING ", p.hauling == trunk)
+	var mouth := mill.to_global(Sawmill.MOUTH)
+	var route := [Vector2(mouth.x + 4.5, mouth.z + 2.5), Vector2(mouth.x + 3.0, mouth.z + 0.2), Vector2(mouth.x + 0.4, mouth.z)]
+	var snapped := [false]
+	var start := p.global_position
+	var frames := await _walk_route(p, route, func():
+		if not snapped[0] and p.global_position.distance_to(start) > 5.0 and p.hauling != null:
+			snapped[0] = true
+			return true
+		return mill.feeding != null)
+	cam.global_position = p.global_position + Vector3(1.5, 3.2, 5.2)
+	cam.look_at(p.global_position + Vector3(0.3, 0.4, -0.3))
+	await _snap("s4_dragging.png")
+	print("midway frames=", frames, " hauling=", p.hauling != null, " player=", p.global_position, " trunk=", trunk.body.global_position)
+	frames = await _walk_route(p, route.slice(1) if p.global_position.x < mouth.x + 4.0 else route, func(): return mill.feeding != null)
+	print("DRAG frames=", frames, " fed=", mill.feeding != null, " hauling=", p.hauling != null, " player=", p.global_position)
+	cam.global_position = mill.global_position + Vector3(1.2, 2.5, 4.6)
+	cam.look_at(mill.global_position + Vector3(0.2, 0.8, 0.0))
+	await _phys_wait(2.4)
+	print("AT SAW hauling=", p.hauling != null, " feeding=", mill.feeding != null, " done=", mill._done_sections)
+	await _snap("s5_sawing.png")
+	p.global_position = mill.to_global(Vector3(0.9, 0.1, 2.3))
+	p._model.rotation.y = PI
+	await _phys_wait(0.2)
+	print("LEVER prompt: ", p.target.get_prompt(Game) if p.target != null else "none")
+	var pushes := [0.0]
+	_tap("interact")
+	for i in 6:
+		await get_tree().physics_frame
+		pushes[0] = maxf(pushes[0], mill._shove)
+	print("SHOVE ", pushes[0] > 0.0, " ", pushes[0], " t=", mill._t, " frames_target=", p.target == mill._spot, " action=", p._action_time)
+	await _phys_wait(1.2)
+	await _snap("s6_pushing.png")
+	await _phys_wait(5.0)
+	await _wait(6)
+	print("SAWN ", mill.sawn, " pickups=", get_tree().get_nodes_in_group("pickup").size(), " planks in pockets=", Game.count("plank"), " has_trunk=", t.has_trunk())
+	await _snap("s7_planks.png")
+	Game.add_item("sawmill_blade", 1)
+	var t2 := await _fell_tree(p, 10)
+	p.global_position = mill.global_position + Vector3(8, 0.1, 5)
+	var tr2 := t2.trunk
+	tr2.body.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), mill.to_global(Sawmill.MOUTH + Vector3(1.4, 0.2, 0)))
+	await _phys_wait(2.6)
+	cam.global_position = mill.global_position + Vector3(-0.6, 1.9, 3.3)
+	cam.look_at(mill.global_position + Vector3(0.0, 0.85, 0.0))
+	await _snap("s8_big_blade.png")
+	await _phys_wait(4.0)
+	cam.current = false
+	p.camera.current = true
+	p.global_position = mill.to_global(Vector3(1.4, 0.1, 3.2))
+	p._yaw = 0.25
+	p._pitch = -0.45
+	p._zoom = 6.5
+	Game.time_of_day = 0.42
+	await _phys_wait(0.8)
+	await _wait(10)
+	await _snap("s9_player_view.png")
+	var t3 := await _fell_tree(p, 3)
+	Game.set_tool(GameState.Tool.HOE)
+	var tr3 := t3.trunk
+	var side3 := tr3.axis().cross(Vector3.UP).normalized()
+	p.global_position = tr3.end_point(1.0) + side3 * 0.9
+	p.global_position.y = 0.1
+	p._model.rotation.y = atan2(-side3.x, -side3.z)
+	await _phys_wait(0.4)
+	_tap("interact")
+	await _phys_wait(1.0)
+	var took := p.hauling == tr3
+	_tap("interact")
+	await _phys_wait(1.0)
+	print("GRAB/DROP took=", took, " dropped=", p.hauling == null and tr3.hauler == null, " resting y=", tr3.body.global_position.y)
 
 
 func _crusher_before(p: Player) -> void:

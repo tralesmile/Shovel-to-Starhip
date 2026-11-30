@@ -35,6 +35,14 @@ var floating := false          ## chicken-parachuting right now
 var barrow: Barrow = null      ## the wheelbarrow in your hands
 var _barrow_bumper: CollisionShape3D
 var _push_from := Vector3.ZERO
+var hauling: FelledTrunk = null   ## a whole trunk you are dragging
+var _haul_from := Vector3.ZERO
+
+
+## Which way the farmer faces (the dragged trunk trails behind this).
+var face_yaw: float:
+	get:
+		return _model.rotation.y if _model != null else rotation.y
 const HELD_HEIGHT := 1.6
 var _lunge := 0.0
 var _ram_cd := 0.0
@@ -338,7 +346,7 @@ func _make_hoe() -> Node3D:
 func _on_tool_changed(index: int) -> void:
 	for k in _hand_items.keys():
 		if _hand_items[k]:
-			_hand_items[k].visible = (k == index) and not _rod_out and mount == null and held_pet == null and barrow == null
+			_hand_items[k].visible = (k == index) and not _rod_out and mount == null and held_pet == null and barrow == null and hauling == null
 
 
 const ROD_SEGMENTS := 4
@@ -510,6 +518,7 @@ func timber_bonk(side: Vector3) -> void:
 	if barrow != null:
 		barrow.spill(3, 1.0)
 		release_barrow()
+	release_trunk()
 	var sgn := 1.0 if randf() < 0.5 else -1.0
 	velocity += side * 6.0 * sgn + Vector3(0, 3.0, 0)
 	_squash = 0.55
@@ -521,7 +530,7 @@ func timber_bonk(side: Vector3) -> void:
 
 ## Take the wheelbarrow by the handles. False if your hands (or legs) are busy.
 func grab_barrow(b: Barrow) -> bool:
-	if barrow != null or b == null or not b.visible or vehicle != null or mount != null or held_pet != null or Game.in_closet:
+	if hauling != null or barrow != null or b == null or not b.visible or vehicle != null or mount != null or held_pet != null or Game.in_closet:
 		return false
 	barrow = b
 	b.start_push(self)
@@ -538,6 +547,36 @@ func grab_barrow(b: Barrow) -> bool:
 	_on_tool_changed(Game.current_tool)
 	Sfx.play_on(self, "step_wood", 0.7)
 	return true
+
+
+## Take one end of a felled trunk and drag it (FelledTrunk.interact).
+func grab_trunk(t: FelledTrunk) -> bool:
+	if hauling != null or barrow != null or mount != null or vehicle != null or held_pet != null or gravity_scale < 1.0:
+		return false
+	# Turn your back on the end you take, so it trails behind from the start.
+	var held := t.end_point(FelledTrunk.nearer_end(t.body.global_position, t.axis(), global_position))
+	var far := t.body.global_position * 2.0 - held
+	var away := held - far
+	if _model != null and Vector2(away.x, away.z).length() > 0.1:
+		_model.rotation.y = atan2(away.x, away.z)
+	if not t.start_haul(self):
+		return false
+	hauling = t
+	_haul_from = global_position
+	_on_tool_changed(Game.current_tool)   # both hands are on the trunk
+	grunt()
+	Game.say("Hup! Drag it to Gran's Sawmill. Swing wide round the trees. [E] lets go.")
+	return true
+
+
+func release_trunk() -> void:
+	if hauling == null:
+		return
+	var t := hauling
+	hauling = null
+	_on_tool_changed(Game.current_tool)
+	if is_instance_valid(t):
+		t.stop_haul()
 
 
 func release_barrow() -> void:
@@ -646,6 +685,7 @@ func blast_knock(v: Vector3) -> void:
 	if barrow != null:
 		barrow.spill(5, 1.0 if randf() < 0.5 else -1.0)
 		release_barrow()
+	release_trunk()
 	if vehicle != null:
 		return
 	release_pet()
@@ -757,7 +797,7 @@ func set_model_shown(shown: bool) -> void:
 
 ## Hoist a friendly chicken overhead.
 func pickup_pet(c: Critter) -> bool:
-	if barrow != null or held_pet != null or mount != null or vehicle != null or Game.in_closet or c == null or not c.can_be_carried():
+	if barrow != null or hauling != null or held_pet != null or mount != null or vehicle != null or Game.in_closet or c == null or not c.can_be_carried():
 		return false
 	held_pet = c
 	c.set_held(true)
@@ -882,6 +922,7 @@ func enter_car(car: Car) -> void:
 	if vehicle != null:
 		return
 	release_pet()
+	release_trunk()
 	vehicle = car
 	if not car.bumped.is_connected(_on_car_bump):
 		car.bumped.connect(_on_car_bump)
@@ -903,6 +944,7 @@ func mount_critter(c: Critter) -> bool:
 	if mount != null or vehicle != null or not Critter.can_mount(c.kind, c.tamed, Game.inventory):
 		return false
 	release_pet()
+	release_trunk()
 	_lunge = 0.0
 	_ram_done.clear()
 	mount = c
@@ -962,6 +1004,9 @@ func _use() -> void:
 		return
 	if barrow != null:
 		release_barrow()
+		return
+	if hauling != null:
+		release_trunk()
 		return
 	if held_pet != null:
 		if crouching:
@@ -1092,6 +1137,20 @@ func _smash_tool() -> bool:
 
 var _strain := 0.0      ## > 0 while leaning into something heavy
 var _strain_puff := 0.0
+
+
+var _haul_step := 0.0
+
+
+## Heels dig in and he puffs while he drags.
+func _haul_effects(delta: float, speed: float) -> void:
+	_haul_step -= delta
+	if speed > 0.5 and _haul_step <= 0.0:
+		_haul_step = 0.28
+		var back := -Vector3(sin(face_yaw), 0, cos(face_yaw))
+		FX.burst(self, global_position + back * 0.1 + Vector3(0, 0.05, 0), Color(0.76, 0.66, 0.48), 3, 0.09, 1.3, -2.0, "sphere", 75.0)
+		_squash = 0.95
+		grunt()
 
 
 ## Lean into a boulder and it rolls. `intent` is the walk velocity before the rock stopped you.
@@ -1279,7 +1338,10 @@ func _physics_process(delta: float) -> void:
 	if barrow != null and (not is_instance_valid(barrow) or not barrow.visible or Game.in_closet or gravity_scale < 1.0 \
 			or global_position.distance_to(_push_from) > 3.0):
 		release_barrow()   # teleported (arrest, launch) or otherwise let go
-	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null, _coyote, _jump_buf, delta)
+	if hauling != null and (not is_instance_valid(hauling) or hauling.hauler != self or Game.in_closet or gravity_scale < 1.0 \
+			or global_position.distance_to(_haul_from) > 3.0):
+		release_trunk()
+	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null and hauling == null, _coyote, _jump_buf, delta)
 	_coyote = jr["coyote"]
 	_jump_buf = jr["buffer"]
 	if not is_on_floor():
@@ -1304,7 +1366,7 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis_yaw := Basis(Vector3.UP, _yaw)
 	var dir := (basis_yaw * Vector3(input.x, 0, input.y))
-	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null
+	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null
 	var sr := FX.stamina_step(stamina, Input.is_action_pressed("sprint") and not crouching, dir.length() > 0.01, winded, delta)
 	stamina = FX.rested_stamina(stamina, sr["stamina"], Game.rested)
 	if sr["winded"] and not winded:
@@ -1315,6 +1377,8 @@ func _physics_process(delta: float) -> void:
 		speed = Critter.mount_speed(sr["sprinting"], FX.carry_speed_mult(Game.carry_weight(), Game.carry_free()))
 	else:
 		speed *= FX.carry_speed_mult(Game.carry_weight(), Game.carry_free())
+	if hauling != null:
+		speed *= FelledTrunk.haul_speed_mult(hauling.sections)
 	_squash = lerpf(_squash, 1.0, 10.0 * delta)
 	_model.scale.y = lerpf(_model.scale.y, (0.7 if crouching else 1.0) * _squash, 12.0 * delta)
 	speed *= Critter.CARRY_DRIFT if floating else FX.glide_speed_mult(gliding)
@@ -1370,6 +1434,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_push_bodies()
 	_push_boulders(intent, bool(sr["sprinting"]), delta)
+	if hauling != null:
+		_haul_from = global_position
+		_haul_effects(delta, Vector2(get_real_velocity().x, get_real_velocity().z).length())
 	if barrow != null:
 		var real := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 		barrow.follow(global_position, real, delta)
@@ -1407,6 +1474,8 @@ func _physics_process(delta: float) -> void:
 		target = null
 	elif barrow != null:
 		target = barrow   # keeps the push / tip prompt on screen
+	elif hauling != null:
+		target = hauling
 	else:
 		_find_target()
 
@@ -1423,6 +1492,8 @@ func _update_lean(delta: float, speed: float) -> void:
 		want = Vector2(FX.lean_pitch(speed, skidding), FX.lean_roll(turn, speed))
 		if _strain > 0.0:
 			want = Vector2(0.38, 0.0)   # shoulder into it
+		if hauling != null and speed > 0.4:
+			want = Vector2(0.34, want.y * 0.5)   # hauling: lean into the weight
 	_lean = _lean.lerp(want, minf(1.0, 10.0 * delta))
 	_model.rotation.x = _lean.x
 	_model.rotation.z = _lean.y

@@ -53,6 +53,7 @@ func _ready() -> void:
 	_build_rocks()
 	_build_mine()
 	_build_rockfall()
+	_build_sawmill()
 	_build_crates()
 	_build_street_props()
 	add_child(BuildWorld.new())
@@ -115,6 +116,8 @@ func _ready() -> void:
 		_playtest_goose()
 	if OS.get_cmdline_user_args().has("--muncher"):
 		_playtest_muncher()
+	if OS.get_cmdline_user_args().has("--sawmill"):
+		_playtest_sawmill()
 	if loaded:
 		hud.set_help_visible(false)
 		Game.say("Welcome back to Bumpkin Bay! Day %d." % Game.day)
@@ -163,6 +166,16 @@ func _playtest_muncher() -> void:
 		Game.add_item(id, int(RockCrusher.REPAIR[id]))
 	player.position = BoulderYard.SPOT + Vector3(7.0, 0.5, 3.0)
 	Game.say("Playtest: rebuild the Rock Muncher, then roll boulders into its funnel.")
+
+
+## Playtest shortcut (run with  -- --sawmill): the parts to rebuild the sawmill, the Axe in
+## hand and you standing by the nearest trees. It changes the save it is used on.
+func _playtest_sawmill() -> void:
+	for id in Sawmill.REPAIR:
+		Game.add_item(id, int(Sawmill.REPAIR[id]))
+	Game.set_tool(GameState.Tool.AXE)
+	player.position = Sawmill.SPOT + Vector3(6.0, 0.5, 6.0)
+	Game.say("Playtest: rebuild Gran's Sawmill, fell a tree, then drag the whole trunk up the ramp.")
 
 
 var _creak_t := 0.0
@@ -741,6 +754,13 @@ func _build_rockfall() -> void:
 	add_child(mill)
 
 
+## Gran's Sawmill: drag a whole felled trunk up its ramp.
+func _build_sawmill() -> void:
+	var saw := Sawmill.new()
+	saw.game = Game
+	add_child(saw)
+
+
 ## Gran's Old Mine: surface entrance plus the cave itself.
 func _build_mine() -> void:
 	var mine := MineCave.new()
@@ -796,7 +816,7 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
-		if on_rockfall_run(pos.x, pos.z):
+		if on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z):
 			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)
@@ -948,7 +968,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z):
+		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z):
 			continue
 		centers.append(c)
 	for c in centers:

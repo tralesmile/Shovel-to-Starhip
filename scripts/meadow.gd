@@ -57,6 +57,8 @@ static func spot_ok(x: float, z: float) -> bool:
 		return false   # the Rockfall
 	if x > 8.5 and x < 15.5 and z > -33.5 and z < -28.3:
 		return false   # the Rock Muncher and its funnel
+	if Sawmill.in_yard(x, z):
+		return false   # the sawdust floor of the sawmill
 	if Vector2(x - MineCave.ENTRANCE.x, z - MineCave.ENTRANCE.z + 1.0).length() < 4.0:
 		return false
 	return true
