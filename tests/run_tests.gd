@@ -23,6 +23,7 @@ func _run() -> void:
 		"test_barrow_rules", "test_barrow_balance", "test_barrow_cargo",
 		"test_boulder_rules", "test_crusher", "test_boulder_yard", "test_road_body_profile",
 		"test_haul_rules", "test_sawmill",
+		"test_treasure_rules", "test_treasure_hunt", "test_shovel_tool",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -4605,4 +4606,136 @@ func test_rockfall_on_real_ground() -> bool:
 	var went := start.distance_to(c.global_position)
 	check(went > 2.5 and went < 14.0, "a heave carries it a few metres (%.1f)" % went)
 	check(c.linear_velocity.length() < 0.8, "and it settles (%.2f)" % c.linear_velocity.length())
+	return true
+
+
+func test_treasure_rules() -> bool:
+	var main_script = load("res://scripts/main.gd")
+	for i in TreasureHunt.SITES.size():
+		var p: Vector2 = TreasureHunt.SITES[i]["pos"]
+		check(TreasureHunt.diggable(p.x, p.y), "site %d is diggable" % i)
+		check(TreasureHunt.MAP_RECT.has_point(p), "site %d is on the parchment" % i)
+		var clear := true
+		for q: Vector3 in main_script.TREE_SPOTS + main_script.ROCK_SPOTS + main_script.CRATE_SPOTS:
+			clear = clear and Vector2(q.x, q.z).distance_to(p) > 1.6
+		check(clear, "site %d is clear of trees, rocks and crates" % i)
+		check(TreasureHunt.near_site(p.x + 1.0, p.y), "scenery keeps off site %d" % i)
+	for q: Vector2 in [Vector2(0, 0), Vector2(-13, -2), Vector2(14, 4), Vector2(0, 16), Vector2(-27, 1), Vector2(420, 220), Vector2(31, -18), Vector2(-11, -28.5)]:
+		check(not TreasureHunt.diggable(q.x, q.y), "no digging at %s" % str(q))
+	check(TreasureHunt.diggable(TreasureHunt.BOTTLE_SPOT.x, TreasureHunt.BOTTLE_SPOT.z), "the bottle sits on dry ground")
+	check(TreasureHunt.dig_kind(0.0) == "hit" and TreasureHunt.dig_kind(3.0) == "clink" and TreasureHunt.dig_kind(9.0) == "miss", "hit, clink, miss")
+	check(TreasureHunt.digs_needed(false) == 3 and TreasureHunt.digs_needed(true) == 2, "golden shovel saves a bite")
+	var o := Vector2.ZERO
+	check(TreasureHunt.compass(o, Vector2(0, -3)) == "north" and TreasureHunt.compass(o, Vector2(3, 0)) == "east", "north is -z, east +x")
+	check(TreasureHunt.compass(o, Vector2(-3, 3)) == "south-west" and TreasureHunt.compass(o, Vector2(-3, 0)) == "west", "south-west and west")
+	check(TreasureHunt.ping_interval(2.0) < TreasureHunt.ping_interval(10.0) and TreasureHunt.ping_interval(10.0) < TreasureHunt.ping_interval(40.0), "pings speed up")
+	check(TreasureHunt.ping_interval(0.5) < TreasureHunt.ping_interval(2.0), "frantic on the X")
+	check(TreasureHunt.warmth(0.0) == 1.0 and TreasureHunt.warmth(100.0) == 0.0, "warmth range")
+	check(TreasureHunt.ping_color(1.0).r > TreasureHunt.ping_color(1.0).b and TreasureHunt.ping_color(0.0).b > TreasureHunt.ping_color(0.0).r, "cold blue, hot red")
+	check(TreasureHunt.miss_find(0.0, 0) == "stone" and TreasureHunt.miss_find(0.9, 0) == "", "holes sometimes pay")
+	check(TreasureHunt.miss_find(0.0, TreasureHunt.DAILY_FINDS) == "", "daily finds are capped")
+	for n in 12:
+		var r := TreasureHunt.reward(n)
+		check(int(r["money"]) >= 60 and int(r["money"]) <= 220, "chest %d money is bounded" % n)
+		var known := true
+		for id in r["items"]:
+			known = known and GameState.ITEMS.has(id)
+		check(known and (r["special"] == "" or GameState.ITEMS.has(r["special"])), "chest %d pays real items" % n)
+	check(TreasureHunt.reward(2)["special"] == "rocket_plate" and TreasureHunt.reward(4)["special"] == "golden_shovel", "rocket plate then golden shovel")
+	check(DigHole.depth_for(1) < DigHole.depth_for(3) and DigHole.depth_for(99) <= 0.8, "holes deepen to a limit")
+	var area := Rect2(10, 20, 200, 100)
+	check(TreasureMapView.to_paper(TreasureHunt.MAP_RECT.position, area) == area.position, "map corner")
+	check(TreasureMapView.to_paper(TreasureHunt.MAP_RECT.end, area).distance_to(area.end) < 0.01, "map far corner")
+	return true
+
+
+func test_treasure_hunt() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var hunt := TreasureHunt.new()
+	hunt.game = game
+	world.add_child(hunt)
+	check(hunt.bottle_waiting() and hunt.bottle.visible, "a bottle waits on day one")
+	hunt.bottle.interact(game)
+	check(hunt.map_active and not hunt.bottle.visible and hunt.bottle_day == game.day, "bottle gives a map")
+	var t := hunt.target_pos()
+	var at := Vector3(t.x, 0, t.y)
+	check(hunt.strike(at + Vector3(12, 0, 0)) == "miss", "far off is a miss")
+	check(hunt.strike(at + Vector3(3, 0, 0)) == "clink", "close clinks")
+	check(hunt.holes().size() == 2 and hunt.depth == 0, "each leaves a hole")
+	check(hunt.strike(at + Vector3(12.2, 0, 0)) == "miss" and hunt.holes().size() == 2, "digging an old hole reuses it")
+	check(hunt.strike(at + Vector3(0.4, 0, 0.2)) == "hit" and hunt.depth == 1, "first bite")
+	check(hunt.strike(at + Vector3(-0.6, 0, 0)) == "hit" and hunt.depth == 2 and not hunt.chest_up, "second bite")
+	var saved := hunt.to_dict()
+	check(int(saved["depth"]) == 2 and bool(saved["map"]), "progress is saved")
+	check(hunt.strike(at) == "hit", "third bite")
+	check(hunt.chest_up and not hunt.map_active and hunt.chest != null, "the chest comes up")
+	check(hunt.hole_near(at, 0.2) != null and hunt.hole_near(at, 0.2).strikes == 3, "one deep hole on the X")
+	check(hunt.strike(at) == "chest", "can't dig through the chest")
+	var up := TreasureHunt.new()
+	up.game = game
+	up.from_dict(hunt.to_dict())
+	world.add_child(up)
+	up.from_dict(hunt.to_dict())
+	check(up.chest_up and up.chest != null and up.chest.risen, "an unopened chest survives a reload")
+	up.free()
+	var money := game.money
+	var ore := game.count("copper_ore")
+	hunt.chest.interact(game)
+	check(not hunt.chest.opened, "can't open it while it is still coming up")
+	hunt.chest.risen = true
+	var before := world.get_children().filter(func(n): return n is WoodLog).size()
+	hunt.chest.interact(game)
+	check(hunt.found == 1 and not hunt.chest_up and game.money == money + 60, "opening pays $60")
+	var loose := world.get_children().filter(func(n): return n is WoodLog)
+	check(loose.size() - before == 6 and game.count("copper_ore") == ore, "goodies pop out onto the ground (%d)" % (loose.size() - before))
+	hunt.chest.interact(game)
+	check(hunt.found == 1 and game.money == money + 60, "only once")
+	check(not hunt.bottle_waiting(), "next bottle waits for morning")
+	game.day += 1
+	hunt.on_new_day(game)
+	check(hunt.bottle_waiting() and hunt.holes().is_empty(), "morning: new bottle, holes filled")
+	# The golden shovel takes two bites, and the fifth chest hands it over.
+	hunt.found = 4
+	hunt.start_map()
+	check(hunt.site_index == 4, "fifth site")
+	t = hunt.target_pos()
+	for i in 3:
+		hunt.strike(Vector3(t.x, 0, t.y))
+	var r := hunt.open_chest(game)
+	check(r["special"] == "golden_shovel" and game.count("golden_shovel") == 1, "golden shovel awarded")
+	hunt.start_map()
+	t = hunt.target_pos()
+	hunt.strike(Vector3(t.x, 0, t.y))
+	hunt.strike(Vector3(t.x, 0, t.y))
+	check(hunt.chest_up, "two bites with gold")
+	for i in TreasureHunt.MAX_HOLES + 8:
+		hunt.strike(Vector3(-40.0 + i * 1.5, 0, -45.0))
+	check(hunt.holes().size() <= TreasureHunt.MAX_HOLES, "holes are capped (%d)" % hunt.holes().size())
+	world.free()
+	return true
+
+
+func test_shovel_tool() -> bool:
+	game.set_tool(GameState.Tool.HOE)
+	game.press_tool(0)
+	check(game.current_tool == GameState.Tool.SHOVEL, "[1] again takes the shovel out")
+	check(game.tool_label(0) == "Shovel", "slot reads Shovel")
+	game.press_tool(0)
+	check(game.current_tool == GameState.Tool.HOE and game.tool_label(0) == "Hoe", "and back to the hoe")
+	game.set_tool(GameState.Tool.HOE)
+	check(game.current_tool == GameState.Tool.HOE, "set_tool never toggles")
+	game.press_tool(0)
+	game.press_tool(GameState.Tool.AXE)
+	game.press_tool(0)
+	check(game.current_tool == GameState.Tool.HOE, "from another tool [1] gives the hoe first")
+	game.add_item("golden_shovel", 1)
+	game.press_tool(0)
+	check(game.tool_label(0) == "Gold Shovel", "golden label")
+	var data := game.to_dict()
+	game.set_tool(GameState.Tool.AXE)
+	game.from_dict(data)
+	check(game.current_tool == GameState.Tool.SHOVEL, "shovel survives a save")
+	game.setup_input()
+	check(InputMap.has_action("treasure_map"), "map key bound")
 	return true

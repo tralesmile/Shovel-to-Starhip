@@ -60,6 +60,14 @@ func _run() -> void:
 		await _whistle_shot(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=t0"):
+		await _treasure_before(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=t1"):
+		await _treasure_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=s1"):
 		await _sawmill_shots(p)
 		get_tree().quit()
@@ -2494,3 +2502,77 @@ func _barrow_shots(p: Player) -> void:
 func _phys_wait(seconds: float) -> void:
 	for i in int(seconds * 60.0):
 		await get_tree().physics_frame
+
+
+## The first hiding place before this feature had anything to say about it.
+func _treasure_before(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	await _wait(40)
+	await _view(p, 0.42, Vector3(1.6, 0.1, -7.0), 0.5, -0.5, 4.5, "t0_before.png")
+
+
+## The whole hunt through real key presses: bottle, map, shovel, boot, digging, chest.
+func _treasure_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var hunt: TreasureHunt = main.get_node("TreasureHunt")
+	Game.delete_save()
+	Game.toast.connect(func(msg): print("toast: ", msg))
+	await _wait(40)
+	var b := TreasureHunt.BOTTLE_SPOT
+	p._model.rotation.y = -PI / 2.0
+	await _view(p, 0.42, Vector3(b.x + 1.9, 0.1, b.z - 0.2), 0.9, -0.55, 3.2, "t1k_bottle_close.png")
+	p._model.rotation.y = PI / 2.0
+	await _view(p, 0.42, Vector3(b.x - 0.1, 0.1, b.z + 1.1), 0.25, -0.5, 4.5, "t1a_bottle.png")
+	p._model.rotation.y = PI
+	await _wait(20)
+	print("prompt: ", p.target.get_prompt(Game) if p.target != null else "none")
+	await _tap("interact")
+	await _wait(30)
+	print("map active: ", hunt.map_active)
+	await _shot("t1b_map.png")
+	await _tap("treasure_map")
+	Game.add_item("boot_meter", 1)
+	await _tap("tool_1")   # the Hoe is already out, so one press swaps to the Shovel
+	print("tool: ", Game.tool_label(0), " ", Game.current_tool == GameState.Tool.SHOVEL)
+	var t := hunt.target_pos()
+	var at := Vector3(t.x, 0.1, t.y)
+	p.global_position = at + Vector3(5.0, 0, 0)
+	p._model.rotation.y = -PI / 2.0
+	await _view(p, 0.42, at + Vector3(5.0, 0, 0), 0.35, -0.5, 6.0, "t1c_boot_cool.png")
+	# A near miss, then three bites on the X.
+	p.global_position = at + Vector3(3.9, 0, 0)
+	await _wait(10)
+	await _tap("interact")
+	await _wait(60)
+	await _view(p, 0.42, at + Vector3(TreasureHunt.REACH, 0, 0), 0.35, -0.55, 5.0, "t1d_boot_hot.png")
+	for i in 3:
+		p._model.rotation.y = -PI / 2.0
+		await _wait(4)
+		await _tap("interact")
+		if i == 1:
+			await _phys_wait(0.35)
+			await _grab("t1e_dig.png")
+		await _phys_wait(1.0)
+		print("depth ", hunt.depth, " chest up ", hunt.chest_up, " target ", p.target, " yaw ", p.face_yaw, " pos ", p.global_position, " X ", t, " holes ", hunt.holes().size())
+		if i == 1:
+			await _shot("t1f_hole.png")
+	await _phys_wait(1.5)
+	await _shot("t1g_chest.png")
+	p.global_position = at + Vector3(1.4, 0, 0)
+	p._model.rotation.y = -PI / 2.0
+	await _wait(20)
+	print("prompt: ", p.target.get_prompt(Game) if p.target != null else "none")
+	var money := Game.money
+	await _tap("interact")
+	await _phys_wait(0.45)
+	await _grab("t1h_open.png")
+	await _phys_wait(0.5)
+	print("found ", hunt.found, " paid ", Game.money - money)
+	await _shot("t1i_loot.png")
+	await _phys_wait(2.5)
+	print("inventory ", Game.inventory)
+	# Night ping, to see the boot light and rings.
+	hunt.start_map()
+	var t2 := hunt.target_pos()
+	await _view(p, 0.88, Vector3(t2.x + 4.0, 0.1, t2.y), 0.35, -0.55, 6.0, "t1j_night.png")

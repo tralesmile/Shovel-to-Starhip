@@ -17,7 +17,8 @@ const DAY_LENGTH := 120.0          ## real seconds per in-game day
 const START_TIME := 0.25           ## 0..1 of a day; 0.25 = 6:00
 const SAVE_PATH := "user://save.json"
 
-enum Tool { HOE, SEEDS, WATER, AXE, PICKAXE, BUILD, SLINGSHOT }
+## SHOVEL has no hotbar slot of its own: it shares [1] with the Hoe.
+enum Tool { HOE, SEEDS, WATER, AXE, PICKAXE, BUILD, SLINGSHOT, SHOVEL }
 const TOOL_NAMES := ["Hoe", "Turnip Seeds", "Watering Can", "Axe", "Pickaxe", "Builder", "Slingshot"]
 
 ## Crop table: seed item, harvest item, watered nights to ripen, ripe model.
@@ -109,6 +110,8 @@ const ITEMS := {
 	"crusher_jaws": {"name": "Muncher Iron Jaws", "buy": 0, "sell": 0},
 	"crusher_sieve": {"name": "Muncher Gem Sieve", "buy": 0, "sell": 0},
 	"sawmill_blade": {"name": "Sawmill Big Blade", "buy": 0, "sell": 0},
+	"boot_meter": {"name": "Boot-o-Meter", "buy": 0, "sell": 0},
+	"golden_shovel": {"name": "Golden Shovel", "buy": 0, "sell": 0},
 	"wood_table": {"name": "Wood Table", "buy": 0, "sell": 0},
 	"wood_chair": {"name": "Wood Chair", "buy": 0, "sell": 0},
 	"wood_bed": {"name": "Wood Bed", "buy": 0, "sell": 0},
@@ -188,6 +191,7 @@ const RECIPES := [
 	{"id": "crusher_jaws", "name": "Muncher Iron Jaws", "in": {"copper_ingot": 3, "stone": 6}, "out": {"crusher_jaws": 1}, "once": true},
 	{"id": "crusher_sieve", "name": "Muncher Gem Sieve", "in": {"copper_ingot": 2, "hay": 4, "plank": 2}, "out": {"crusher_sieve": 1}, "once": true},
 	{"id": "sawmill_blade", "name": "Sawmill Big Blade", "in": {"copper_ingot": 3, "stone": 4}, "out": {"sawmill_blade": 1}, "once": true},
+	{"id": "boot_meter", "name": "Boot-o-Meter", "in": {"copper_ingot": 1, "plank": 2, "stone": 2}, "out": {"boot_meter": 1}, "once": true},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
@@ -198,7 +202,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"hay": 0.4, "sunmint": 0.1, "scythe": 0.0, "hay_bale": 4.0,
 	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "firefly_jar": 2.0,
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
-	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0}
+	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags
@@ -679,12 +683,21 @@ func set_tool(index: int) -> void:
 	if index == Tool.SEEDS and current_tool == Tool.SEEDS:
 		cycle_crop()
 		return
-	index = clampi(index, 0, TOOL_NAMES.size() - 1)
+	if index != Tool.SHOVEL:
+		index = clampi(index, 0, TOOL_NAMES.size() - 1)
 	if index == Tool.SLINGSHOT and count("slingshot") <= 0:
 		say("Craft a Slingshot at the workbench first (2 planks + 1 rabbit pelt).")
 		return
 	current_tool = index
 	tool_changed.emit(current_tool)
+
+
+## A number key or d-pad press. [1] with the Hoe already out swaps to the Shovel and back.
+func press_tool(index: int) -> void:
+	if index == Tool.HOE and current_tool == Tool.HOE:
+		set_tool(Tool.SHOVEL)
+	else:
+		set_tool(index)
 
 
 ## Pressing [2] again with seeds in hand switches to the next seed type.
@@ -701,6 +714,8 @@ func crop_seed_id(crop: String = "") -> String:
 func tool_label(i: int) -> String:
 	if i == Tool.SEEDS:
 		return "%s Seeds" % selected_crop.capitalize()
+	if i == Tool.SHOVEL or (i == Tool.HOE and current_tool == Tool.SHOVEL):
+		return "Gold Shovel" if count("golden_shovel") > 0 else "Shovel"
 	if i == Tool.HOE and count("scythe") > 0:
 		return "Hoe Scythe"
 	return TOOL_NAMES[i]
@@ -966,6 +981,7 @@ func setup_input() -> void:
 	_key_action("throw_bomb", [KEY_B])
 	_key_action("throw_decoy", [KEY_V])
 	_key_action("whistle", [KEY_R])
+	_key_action("treasure_map", [KEY_M])
 	_key_action("save", [KEY_F5])
 	_key_action("pause", [KEY_ESCAPE])
 	setup_gamepad()
@@ -981,7 +997,7 @@ const PAD_BUTTONS := {
 	"jump": [JOY_BUTTON_A], "interact": [JOY_BUTTON_X], "interact_click": [JOY_BUTTON_RIGHT_SHOULDER],
 	"sprint": [JOY_BUTTON_LEFT_STICK], "crouch": [JOY_BUTTON_B], "help": [JOY_BUTTON_Y], "pause": [JOY_BUTTON_START],
 	"tool_1": [JOY_BUTTON_DPAD_UP], "tool_2": [JOY_BUTTON_DPAD_RIGHT],
-	"craft_next": [JOY_BUTTON_BACK], "tool_3": [JOY_BUTTON_DPAD_DOWN], "tool_4": [JOY_BUTTON_DPAD_LEFT], "tool_5": [JOY_BUTTON_LEFT_SHOULDER], "tool_6": [JOY_BUTTON_RIGHT_STICK], "tool_7": [JOY_BUTTON_LEFT_STICK], "build_cycle": [JOY_BUTTON_LEFT_STICK], "drop_item": [JOY_BUTTON_PADDLE1], "whistle": [JOY_BUTTON_PADDLE2], "build_level": [JOY_BUTTON_PADDLE3],
+	"craft_next": [JOY_BUTTON_BACK], "tool_3": [JOY_BUTTON_DPAD_DOWN], "tool_4": [JOY_BUTTON_DPAD_LEFT], "tool_5": [JOY_BUTTON_LEFT_SHOULDER], "tool_6": [JOY_BUTTON_RIGHT_STICK], "tool_7": [JOY_BUTTON_LEFT_STICK], "build_cycle": [JOY_BUTTON_LEFT_STICK], "drop_item": [JOY_BUTTON_PADDLE1], "whistle": [JOY_BUTTON_PADDLE2], "build_level": [JOY_BUTTON_PADDLE3], "treasure_map": [JOY_BUTTON_PADDLE4],
 }
 const PAD_AXES := {
 	"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0],

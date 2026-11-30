@@ -132,6 +132,7 @@ func _build_model() -> void:
 	_hand_items[GameState.Tool.PICKAXE] = _make_pickaxe()
 	_hand_items[GameState.Tool.BUILD] = _make_hammer()
 	_hand_items[GameState.Tool.SLINGSHOT] = _make_slingshot()
+	_hand_items[GameState.Tool.SHOVEL] = _make_shovel()
 	_hand_items[GameState.Tool.WATER] = Models.put(_hand, Models.MED + "bucket_water.gltf", Vector3(0, -0.05, 0), 3.2)
 	_hand_items[GameState.Tool.SEEDS] = Models.put(_hand, Models.MED + "sack.gltf", Vector3(0, 0, 0), 3.0)
 
@@ -331,6 +332,38 @@ func _make_slingshot() -> Node3D:
 	return s
 
 
+var _shovel_blade_mat: StandardMaterial3D
+
+
+func _make_shovel() -> Node3D:
+	var shovel := Node3D.new()
+	_hand.add_child(shovel)
+	var handle := Art.cylinder(0.035, 0.035, 1.1, Art.WOOD, 6)
+	handle.position.y = 0.3
+	shovel.add_child(handle)
+	var grip := Art.box(Vector3(0.24, 0.06, 0.06), Art.WOOD.darkened(0.2))
+	grip.position.y = -0.25
+	shovel.add_child(grip)
+	_shovel_blade_mat = StandardMaterial3D.new()
+	_shovel_blade_mat.albedo_color = Color(0.62, 0.65, 0.72)
+	_shovel_blade_mat.metallic = 0.5
+	_shovel_blade_mat.roughness = 0.4
+	var blade := Art.box(Vector3(0.3, 0.34, 0.05), Color.WHITE)
+	blade.position.y = 0.98
+	blade.material_override = _shovel_blade_mat
+	shovel.add_child(blade)
+	var tip := Art.prism(Vector3(0.3, 0.16, 0.05), Color.WHITE)
+	tip.position.y = 1.23
+	tip.material_override = _shovel_blade_mat
+	shovel.add_child(tip)
+	return shovel
+
+
+## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
+func is_on_foot_and_free() -> bool:
+	return vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
+
+
 func _make_hoe() -> Node3D:
 	var hoe := Node3D.new()
 	_hand.add_child(hoe)
@@ -344,6 +377,8 @@ func _make_hoe() -> Node3D:
 
 
 func _on_tool_changed(index: int) -> void:
+	if _shovel_blade_mat != null:
+		_shovel_blade_mat.albedo_color = Color(1.0, 0.78, 0.22) if Game.count("golden_shovel") > 0 else Color(0.62, 0.65, 0.72)
 	for k in _hand_items.keys():
 		if _hand_items[k]:
 			_hand_items[k].visible = (k == index) and not _rod_out and mount == null and held_pet == null and barrow == null and hauling == null
@@ -508,7 +543,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for i in 7:
 		if event.is_action_pressed("tool_%d" % (i + 1)):
-			Game.set_tool(i)
+			Game.press_tool(i)
 
 
 ## G: toss the heaviest droppable item from your pockets onto the ground as a physics pickup.
@@ -1072,6 +1107,11 @@ func _use() -> void:
 			lg.chop_into_planks()
 			Game.shake.emit(0.1)
 			FX.hit_stop(get_tree(), 0.4)
+		return
+	if target == null and Game.current_tool == GameState.Tool.SHOVEL:
+		var hunt := get_tree().get_first_node_in_group("treasure") as TreasureHunt
+		if hunt != null and _action_time <= 0.0:
+			hunt.dig(self)
 		return
 	if target == null and swing_grass() > 0:
 		return

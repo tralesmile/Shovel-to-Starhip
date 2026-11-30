@@ -54,6 +54,9 @@ func _ready() -> void:
 	_build_mine()
 	_build_rockfall()
 	_build_sawmill()
+	var hunt := TreasureHunt.new()
+	hunt.game = Game
+	add_child(hunt)
 	_build_crates()
 	_build_street_props()
 	add_child(BuildWorld.new())
@@ -118,6 +121,8 @@ func _ready() -> void:
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--sawmill"):
 		_playtest_sawmill()
+	if OS.get_cmdline_user_args().has("--treasure"):
+		_playtest_treasure()
 	if loaded:
 		hud.set_help_visible(false)
 		Game.say("Welcome back to Bumpkin Bay! Day %d." % Game.day)
@@ -176,6 +181,20 @@ func _playtest_sawmill() -> void:
 	Game.set_tool(GameState.Tool.AXE)
 	player.position = Sawmill.SPOT + Vector3(6.0, 0.5, 6.0)
 	Game.say("Playtest: rebuild Gran's Sawmill, fell a tree, then drag the whole trunk up the ramp.")
+
+
+## Playtest shortcut (run with  -- --treasure): a map in hand, a Boot-o-Meter, the Shovel out
+## and you a little way from the X. It changes the save it is used on.
+func _playtest_treasure() -> void:
+	var hunt := get_tree().get_first_node_in_group("treasure") as TreasureHunt
+	if not hunt.map_active and not hunt.chest_up:
+		hunt.start_map()
+	if Game.count("boot_meter") == 0:
+		Game.add_item("boot_meter", 1)
+	Game.set_tool(GameState.Tool.SHOVEL)
+	var t := hunt.target_pos()
+	player.position = Vector3(t.x + 7.0, 0.5, t.y + 2.0)
+	Game.say("Playtest: follow the boot to the X and dig. [M] reads the map.")
 
 
 var _creak_t := 0.0
@@ -816,7 +835,7 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
-		if on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z):
+		if on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or TreasureHunt.near_site(pos.x, pos.z):
 			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)

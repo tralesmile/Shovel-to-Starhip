@@ -25,6 +25,9 @@ var _slots: Array[PanelContainer] = []
 var _help: PanelContainer
 var _click_hint: Label
 var _wipe: ColorRect
+var _map: TreasureMapView
+var _map_big := false
+var _map_timer := 0.0
 
 
 const FONT := preload("res://assets/fonts/lilita_one_regular.ttf")
@@ -141,6 +144,14 @@ func _ready() -> void:
 	root.add_child(_help)
 	_place(_help, 0, 0, 0, 0, 24, 100, 444, 400)
 
+	_map = TreasureMapView.new()
+	root.add_child(_map)
+	_map.visible = false
+	var hunt := get_tree().get_first_node_in_group("treasure") as TreasureHunt
+	if hunt != null:
+		_map.hunt = hunt
+		hunt.map_opened.connect(func(): show_map(7.0))
+
 	Game.money_changed.connect(func(_v): _refresh())
 	Game.inventory_changed.connect(_refresh)
 	Game.tool_changed.connect(func(_i): _refresh())
@@ -159,6 +170,7 @@ func _build_icons() -> void:
 		_pickaxe_model(),
 		_hammer_model(),
 		_slingshot_model(),
+		_shovel_model(),
 	]
 	for m in models:
 		var root3d: Node3D = m.get_parent() if m.get_parent() else m
@@ -231,6 +243,26 @@ func _slingshot_model() -> Node3D:
 	return s
 
 
+func _shovel_model() -> Node3D:
+	var s := Node3D.new()
+	var tilt := Node3D.new()
+	tilt.rotation.z = 0.5
+	s.add_child(tilt)
+	var handle := Art.cylinder(0.035, 0.035, 1.1, Art.WOOD, 6)
+	handle.position.y = 0.3
+	tilt.add_child(handle)
+	var grip := Art.box(Vector3(0.26, 0.07, 0.07), Art.WOOD)
+	grip.position.y = -0.25
+	tilt.add_child(grip)
+	var blade := Art.box(Vector3(0.34, 0.36, 0.06), Color(0.68, 0.7, 0.76))
+	blade.position.y = 0.98
+	tilt.add_child(blade)
+	var tip := Art.prism(Vector3(0.34, 0.18, 0.06), Color(0.68, 0.7, 0.76))
+	tip.position.y = 1.25
+	tilt.add_child(tip)
+	return s
+
+
 func _hoe_model() -> Node3D:
 	var hoe := Node3D.new()
 	var handle := Art.cylinder(0.035, 0.035, 1.3, Art.WOOD, 6)
@@ -297,8 +329,52 @@ func set_help_visible(v: bool) -> void:
 	_help.visible = v
 
 
+## Full-size parchment. `secs` > 0 puts it away by itself.
+func show_map(secs: float = 0.0) -> void:
+	_map_big = true
+	_map_timer = secs
+	set_help_visible(false)
+
+
+func toggle_map() -> void:
+	if _map.hunt == null or not _map.hunt.map_active:
+		_map_big = false
+		Game.say("No treasure map right now. Check the pond bank for a bottle.")
+		return
+	if _map_big:
+		_map_big = false
+	else:
+		show_map()
+
+
+func _update_map(delta: float) -> void:
+	var hunt := _map.hunt
+	if hunt == null or not hunt.map_active:
+		_map_big = false
+		_map.visible = false
+		return
+	if _map_big and _map_timer > 0.0:
+		_map_timer -= delta
+		if _map_timer <= 0.0:
+			_map_big = false
+	var card := not _map_big and Game.current_tool == GameState.Tool.SHOVEL and not _help.visible
+	_map.visible = _map_big or card
+	if not _map.visible:
+		return
+	if _map_big:
+		var s := TreasureMapView.BIG
+		_place(_map, 0.5, 0.5, 0.5, 0.5, -s.x * 0.5, -s.y * 0.5 - 30, s.x * 0.5, s.y * 0.5 - 30)
+	else:
+		var s := TreasureMapView.CARD
+		_place(_map, 0, 1, 0, 1, 18, -112 - s.y, 18 + s.x, -112)
+	_map.big = _map_big
+	_map.queue_redraw()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("help"):
+	if event.is_action_pressed("treasure_map"):
+		toggle_map()
+	elif event.is_action_pressed("help"):
 		_help.visible = not _help.visible
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G:
 		Game.say("Switching graphics... see you in a second!")
@@ -308,8 +384,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Game.say("Game saved. Your turnips are safe.")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_refresh_help()
+	_update_map(delta)
 	_story.text = Story.hud_text(Game.story_act, Game)
 	_job.text = ""
 	var dep := get_tree().get_first_node_in_group("delivery_depot")
@@ -346,6 +423,9 @@ func _process(_delta: float) -> void:
 		_prompt.text = InputPrompts.format("[E] Split log into planks", InputPrompts.use_pad)
 	elif player and player.vehicle == null and Game.current_tool == GameState.Tool.HOE and _grass_ahead():
 		_prompt.text = InputPrompts.format("[E] Sweep the scythe" if Game.count("scythe") > 0 else "[E] Cut grass (a Scythe sweeps all around)", InputPrompts.use_pad)
+	elif player and player.is_on_foot_and_free() and Game.current_tool == GameState.Tool.SHOVEL \
+			and TreasureHunt.diggable(player.global_position.x, player.global_position.z):
+		_prompt.text = InputPrompts.format("[{interact}] Dig", InputPrompts.use_pad)
 	elif player and player.in_cover:
 		_prompt.text = "Hidden in tall grass"
 	else:
@@ -504,13 +584,18 @@ func _refresh() -> void:
 	for i in _slots.size():
 		var sb := StyleBoxFlat.new()
 		sb.set_corner_radius_all(10)
-		if i == Game.current_tool:
+		var shovel := i == GameState.Tool.HOE and Game.current_tool == GameState.Tool.SHOVEL
+		if i == Game.current_tool or shovel:
 			sb.bg_color = Color(1.0, 0.75, 0.25, 0.9)
 			sb.set_border_width_all(3)
 			sb.border_color = Color.WHITE
 		else:
 			sb.bg_color = Color(0.1, 0.1, 0.15, 0.7)
 		_slots[i].add_theme_stylebox_override("panel", sb)
+		if i == GameState.Tool.HOE:
+			var pic := _slots[i].find_children("*", "TextureRect", true, false)
+			if not pic.is_empty():
+				(pic[0] as TextureRect).texture = _icons[GameState.Tool.SHOVEL] if shovel else _icons[GameState.Tool.HOE]
 		var lab := _slots[i].find_children("*", "Label", true, false)
 		if lab.size() > 1:
 			lab[1].text = Game.tool_label(i).replace(" ", "\n")

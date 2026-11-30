@@ -29,6 +29,7 @@ var _cells := {}                    ## Vector2i -> Array[int]
 var _chunks: Array[MultiMesh] = []
 var _mat: ShaderMaterial
 var _covered := {}                  ## tuft index -> true (under a built floor)
+var _dug := {}                      ## tuft index -> true (dug up; grass is back next morning)
 var _hay_progress := 0
 var _trail: Array = []              ## {pos, age}
 var _trail_last := Vector3(1e9, 0, 0)
@@ -238,7 +239,7 @@ func _apply(i: int) -> void:
 	var t: Dictionary = tufts[i]
 	if int(t["chunk"]) < 0:
 		return
-	var state := 2 if _covered.has(i) else int(t["state"])
+	var state := 2 if _covered.has(i) or _dug.has(i) else int(t["state"])
 	_chunks[t["chunk"]].set_instance_custom_data(t["slot"], Color(float(state), t["tint"], 1.0 if t["tall"] else 0.0, 0.0))
 
 
@@ -291,7 +292,21 @@ func indices_near(at: Vector2, radius: float) -> Array:
 
 
 func _standing(i: int) -> bool:
-	return int(tufts[i]["state"]) == 0 and not _covered.has(i)
+	return int(tufts[i]["state"]) == 0 and not _covered.has(i) and not _dug.has(i)
+
+
+## A fresh hole takes the grass with it.
+func dig_patch(at: Vector2, radius: float) -> void:
+	for i in indices_near(at, radius):
+		_dug[i] = true
+		_apply(i)
+
+
+func fill_patches() -> void:
+	var old := _dug
+	_dug = {}
+	for i in old.keys():
+		_apply(i)
 
 
 ## Standing tall tufts around a point (cover and rustling).
