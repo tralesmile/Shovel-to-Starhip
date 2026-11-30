@@ -32,6 +32,9 @@ var vehicle: Car = null
 var mount: Critter = null
 var held_pet: Critter = null   ## a chicken riding on your head
 var floating := false          ## chicken-parachuting right now
+var barrow: Barrow = null      ## the wheelbarrow in your hands
+var _barrow_bumper: CollisionShape3D
+var _push_from := Vector3.ZERO
 const HELD_HEIGHT := 1.6
 var _lunge := 0.0
 var _ram_cd := 0.0
@@ -43,6 +46,8 @@ var _shape: CollisionShape3D
 
 
 func _ready() -> void:
+	_barrow_bumper = Barrow.bumper()
+	add_child(_barrow_bumper)
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.35
@@ -333,7 +338,7 @@ func _make_hoe() -> Node3D:
 func _on_tool_changed(index: int) -> void:
 	for k in _hand_items.keys():
 		if _hand_items[k]:
-			_hand_items[k].visible = (k == index) and not _rod_out and mount == null and held_pet == null
+			_hand_items[k].visible = (k == index) and not _rod_out and mount == null and held_pet == null and barrow == null
 
 
 const ROD_SEGMENTS := 4
@@ -472,12 +477,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif mount != null:
 				headbutt()
+			elif barrow != null:
+				barrow.tip(Game, barrow.near_bin())
 			else:
 				_use()
 	elif event.is_action_pressed("interact"):
 		_use()
 	elif event.is_action_pressed("drop_item"):
-		drop_item()
+		if barrow != null:
+			barrow.tip(Game, barrow.near_bin())
+		else:
+			drop_item()
 	elif event.is_action_pressed("throw_bomb"):
 		throw_bomb()
 	elif event.is_action_pressed("throw_decoy"):
@@ -497,6 +507,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## It cannot be re-collected for a couple of seconds, so you can actually leave it (e.g. to dodge the carry limit).
 ## A falling tree landed on you: shoved sideways, squashed flat, winded for a moment.
 func timber_bonk(side: Vector3) -> void:
+	if barrow != null:
+		barrow.spill(3, 1.0)
+		release_barrow()
 	var sgn := 1.0 if randf() < 0.5 else -1.0
 	velocity += side * 6.0 * sgn + Vector3(0, 3.0, 0)
 	_squash = 0.55
@@ -504,6 +517,45 @@ func timber_bonk(side: Vector3) -> void:
 	winded = true
 	_trauma = minf(1.0, _trauma + 0.8)
 	FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(1.0, 0.9, 0.3), 8, 0.1, 3.5, -4.0, "box")  # cartoon stars
+
+
+## Take the wheelbarrow by the handles. False if your hands (or legs) are busy.
+func grab_barrow(b: Barrow) -> bool:
+	if barrow != null or b == null or not b.visible or vehicle != null or mount != null or held_pet != null or Game.in_closet:
+		return false
+	barrow = b
+	b.start_push(self)
+	# Step round behind the handles, facing the wheel.
+	var stand := b.global_position - b.forward() * Barrow.OFFSET
+	global_position = Vector3(stand.x, maxf(global_position.y, b.global_position.y), stand.z)
+	_model.rotation.y = b.heading
+	_push_from = global_position
+	velocity = Vector3.ZERO
+	_sling_charge = -1.0
+	_place_bumper()
+	_barrow_bumper.disabled = false
+	set_rod(false)
+	_on_tool_changed(Game.current_tool)
+	Sfx.play_on(self, "step_wood", 0.7)
+	return true
+
+
+func release_barrow() -> void:
+	if barrow == null:
+		return
+	var b := barrow
+	barrow = null
+	_barrow_bumper.set_deferred("disabled", true)
+	if is_instance_valid(b):
+		b.stop_push()
+	_on_tool_changed(Game.current_tool)
+	Sfx.play_on(self, "thud", 1.1)
+
+
+func _place_bumper() -> void:
+	var f := barrow.forward()
+	_barrow_bumper.position = f * (Barrow.OFFSET + 0.2) + Vector3(0, 0.62, 0)
+	_barrow_bumper.rotation.y = barrow.heading
 
 
 func drop_item() -> bool:
@@ -515,6 +567,12 @@ func drop_item() -> bool:
 		return false
 	if not Game.remove_item(id, 1):
 		return false
+	var br := get_tree().get_first_node_in_group("barrow") as Barrow
+	if br != null and br.accepts(id) and br.global_position.distance_to(global_position) < Barrow.TOSS_RANGE:
+		br.load_item(id)
+		Sfx.play_on(br, "thud", 1.45)
+		Game.say("Tossed %s into the barrow (%d/%d kg)." % [GameState.ITEMS.get(id, {}).get("name", id), int(round(br.load_kg())), int(BarrowPhysics.capacity(br.has_boards()))])
+		return true
 	var p := WoodLog.new()
 	p.item_id = id
 	if id != "wood" and id != "plank":
@@ -585,6 +643,9 @@ var _blast_time := 0.0
 
 ## Caught in your own blast: launched, eyebrows singed. No damage.
 func blast_knock(v: Vector3) -> void:
+	if barrow != null:
+		barrow.spill(5, 1.0 if randf() < 0.5 else -1.0)
+		release_barrow()
 	if vehicle != null:
 		return
 	release_pet()
@@ -696,7 +757,7 @@ func set_model_shown(shown: bool) -> void:
 
 ## Hoist a friendly chicken overhead.
 func pickup_pet(c: Critter) -> bool:
-	if held_pet != null or mount != null or vehicle != null or Game.in_closet or c == null or not c.can_be_carried():
+	if barrow != null or held_pet != null or mount != null or vehicle != null or Game.in_closet or c == null or not c.can_be_carried():
 		return false
 	held_pet = c
 	c.set_held(true)
@@ -898,6 +959,9 @@ func _use() -> void:
 		return
 	if mount != null:
 		dismount()
+		return
+	if barrow != null:
+		release_barrow()
 		return
 	if held_pet != null:
 		if crouching:
@@ -1170,7 +1234,10 @@ func _physics_process(delta: float) -> void:
 	if vehicle != null:
 		_drive(delta)
 		return
-	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump"), _coyote, _jump_buf, delta)
+	if barrow != null and (not is_instance_valid(barrow) or not barrow.visible or Game.in_closet or gravity_scale < 1.0 \
+			or global_position.distance_to(_push_from) > 3.0):
+		release_barrow()   # teleported (arrest, launch) or otherwise let go
+	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null, _coyote, _jump_buf, delta)
 	_coyote = jr["coyote"]
 	_jump_buf = jr["buffer"]
 	if not is_on_floor():
@@ -1195,7 +1262,7 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis_yaw := Basis(Vector3.UP, _yaw)
 	var dir := (basis_yaw * Vector3(input.x, 0, input.y))
-	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null
+	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null
 	var sr := FX.stamina_step(stamina, Input.is_action_pressed("sprint") and not crouching, dir.length() > 0.01, winded, delta)
 	stamina = FX.rested_stamina(stamina, sr["stamina"], Game.rested)
 	if sr["winded"] and not winded:
@@ -1245,12 +1312,24 @@ func _physics_process(delta: float) -> void:
 			_skid_puff = 0.06
 			FX.burst(self, global_position + Vector3(0, 0.08, 0), Color(0.78, 0.7, 0.55), 5, 0.13, 1.8, -1.0, "sphere", 70.0)
 	_update_lean(delta, flat_now.length())
+	if barrow != null:
+		skidding = false
+		var wish_dir := Vector2(dir.x, dir.z) if wish.length() > 0.01 else Vector2.ZERO
+		var rolled := barrow.drive(wish_dir, bool(sr["sprinting"]), delta)
+		velocity.x = rolled.x
+		velocity.z = rolled.y
+		_model.rotation.y = barrow.heading
+		_place_bumper()
 	if _action_time > 0.0 and held_pet == null and mount == null:
 		velocity.x *= 0.2
 		velocity.z *= 0.2
 	_last_vy = velocity.y
 	move_and_slide()
 	_push_bodies()
+	if barrow != null:
+		var real := Vector2(get_real_velocity().x, get_real_velocity().z).length()
+		barrow.follow(global_position, real, delta)
+		_push_from = global_position
 	if is_on_floor() and not _was_floor and _last_vy < -3.0:
 		_squash = FX.landing_squash(-_last_vy)
 		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.78, 0.7, 0.55), 10, 0.14, 2.2, -1.0, "sphere", 80.0)
@@ -1282,6 +1361,8 @@ func _physics_process(delta: float) -> void:
 	_update_camera(delta)
 	if mount != null or held_pet != null:
 		target = null
+	elif barrow != null:
+		target = barrow   # keeps the push / tip prompt on screen
 	else:
 		_find_target()
 

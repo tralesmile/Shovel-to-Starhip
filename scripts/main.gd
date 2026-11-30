@@ -40,6 +40,9 @@ func _ready() -> void:
 	_build_store()
 	_build_sell_bin()
 	_build_workbench()
+	var barrow := Barrow.new()
+	barrow.name = "Barrow"
+	add_child(barrow)
 	_build_fence()
 	_build_fishing_spot()
 	_build_delivery_depot()

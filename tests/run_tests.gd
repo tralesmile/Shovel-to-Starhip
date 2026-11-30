@@ -20,6 +20,7 @@ func _run() -> void:
 		"test_stealth_gaze", "test_stealth_marker_and_hearing", "test_vision_cone_clip", "test_velvet_picks", "test_abandon_lock", "test_decoy_logic", "test_npc_distraction", "test_lock_meter", "test_heist_art", "test_door_swing", "test_room_dressing",
 		"test_edge_snapping", "test_support_and_collapse", "test_roof_shapes", "test_build_aim", "test_door_cutaway_comfort", "test_build_models",
 		"test_pet_friendship", "test_animal_rig", "test_chicken_flight_and_jobs_logic", "test_goat_ram", "test_mount_steer", "test_pet_gear_and_save",
+		"test_barrow_rules", "test_barrow_balance", "test_barrow_cargo",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -52,6 +53,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_stairs_on_real_ground() == true, "test_stairs_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_barrow_on_real_ground() == true, "test_barrow_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -3947,4 +3951,194 @@ func test_mesh_bake() -> bool:
 	var timber := BuildKit.material(Color.RED, 0, 1)
 	var twin := MeshBake.baked_material(timber)
 	check(twin == MeshBake.baked_material(timber) and twin != timber and twin.get_shader_parameter("baked") == true, "one welded twin per material")
+	return true
+
+
+# ---------------------------------------------------------------- wheelbarrow
+
+func test_barrow_rules() -> bool:
+	check(BarrowPhysics.capacity(true) > BarrowPhysics.capacity(false), "sideboards hold more")
+	check(BarrowPhysics.rides("stone") and BarrowPhysics.rides("moon_cheese"), "physical things ride")
+	for id in ["gold_watch", "garden_gnome", "copper_pickaxe", "turnip_seed", "wheelbarrow"]:
+		check(not BarrowPhysics.rides(id), "%s stays in your pockets" % id)
+	var full: Array = []
+	while BarrowPhysics.fits(full, "stone", false):
+		full.append("stone")
+	check(full.size() == 20 and is_equal_approx(BarrowPhysics.load_kg(full), 60.0), "20 stones fill it")
+	check(BarrowPhysics.fits(full, "stone", true), "unless it has sideboards")
+	check(BarrowPhysics.push_speed(1.0, false) < BarrowPhysics.push_speed(0.0, false), "a load slows you")
+	check(BarrowPhysics.push_speed(1.0, true) > BarrowPhysics.push_speed(1.0, false), "you can still sprint")
+	check(BarrowPhysics.turn_rate(1.0) < BarrowPhysics.turn_rate(0.0), "and widens your turns")
+	var sale := BarrowPhysics.bulk_sale(["wood", "wood", "stone", "stone", "moon_cheese"])
+	check(sale["total"] == int(round((5 + 5 + 4 + 4 + 120) * 1.1)) and sale["sold"] == 5, "bulk bonus on the whole load")
+	for id in ["barrow_boards", "barrow_spring"]:
+		check(GameState.ITEMS.has(id) and not GameState.stashable(id), "%s is a one-off part" % id)
+		check(GameState.RECIPES.any(func(r): return r["id"] == id and r.get("once", false)), "%s is craftable once" % id)
+	for i in 30:
+		check(BarrowPhysics.slot_pos(i).y >= 0.5 and absf(BarrowPhysics.slot_pos(i).x) < 0.35, "slot %d sits in the tray" % i)
+	return true
+
+
+## Drives straight, then asks for a new direction; returns the worst lean.
+func _corner(frac: float, sprint: bool, spring: bool, degrees: float) -> float:
+	var h := 0.0
+	var sp := 0.0
+	var t := 0.0
+	var v := 0.0
+	var peak := 0.0
+	for i in 180:
+		var a := 0.0 if i < 90 else deg_to_rad(degrees)
+		var st := BarrowPhysics.steer(h, sp, Vector2(sin(a), cos(a)), frac, sprint, 1.0 / 60.0)
+		h = st["heading"]
+		sp = st["speed"]
+		var b := BarrowPhysics.balance(t, v, sp * float(st["yaw_rate"]), frac, spring, 1.0 / 60.0)
+		t = b["tilt"]
+		v = b["vel"]
+		peak = maxf(peak, absf(t))
+	return peak
+
+
+func test_barrow_balance() -> bool:
+	for frac in [0.1, 0.25, 0.5, 0.75, 1.0]:
+		for ang in [30.0, 90.0, 135.0, 180.0, -90.0]:
+			check(_corner(frac, false, false, ang) < BarrowPhysics.SPILL_ANGLE, "walking never spills (%.2f, %d)" % [frac, int(ang)])
+	check(_corner(0.75, true, false, 100.0) > BarrowPhysics.SPILL_ANGLE, "a sharp sprint corner with a heavy load does")
+	check(_corner(0.1, true, false, 100.0) < BarrowPhysics.SPILL_ANGLE, "a light load is forgiving")
+	check(_corner(0.75, true, true, 100.0) < _corner(0.75, true, false, 100.0), "the sprung wheel steadies it")
+	var st := BarrowPhysics.steer(0.0, 4.0, Vector2(0, -1), 1.0, false, 1.0 / 60.0)
+	check(absf(float(st["heading"])) < 0.1 and float(st["speed"]) < 4.0, "no spinning on the spot: it swings round while slowing")
+	var stop := BarrowPhysics.steer(1.0, 3.0, Vector2.ZERO, 0.5, false, 1.0)
+	check(float(stop["speed"]) == 0.0 and float(stop["heading"]) == 1.0, "let go of the keys and it stops")
+	var b := BarrowPhysics.balance(0.0, 0.0, 30.0, 1.0, false, 5.0)
+	check(absf(float(b["tilt"])) <= 0.75, "a lag spike cannot blow up the spring")
+	check(not BarrowPhysics.balance(0.6, 0.0, 30.0, 0.0, false, 0.016)["over"], "an empty barrow cannot spill")
+	check(BarrowPhysics.spill_count(0.43, 10) == 1 and BarrowPhysics.spill_count(0.65, 10) > 2, "further over, more falls")
+	check(BarrowPhysics.spill_count(0.7, 1) == 1 and BarrowPhysics.spill_count(0.7, 0) == 0, "never more than you carry")
+	return true
+
+
+func test_barrow_cargo() -> bool:
+	var br := Barrow.new()
+	br.name = "Barrow"
+	root.add_child(br)
+	br.refresh_owned(game)
+	check(not br.visible and not br.load_item("stone"), "no barrow until you craft one")
+	game.add_item("wheelbarrow", 1)
+	br.refresh_owned(game)
+	check(br.visible and not br.has_boards() and not br.has_spring(), "it appears, plain")
+	for i in 25:
+		br.load_item("stone")
+	check(br.cargo.size() == 20 and br._bounce.size() == 20, "fills to 60 kg, with a model each")
+	game.add_item("barrow_boards", 1)
+	game.add_item("barrow_spring", 1)
+	br.refresh_owned(game)
+	check(br.has_boards() and br.has_spring() and br.load_item("stone"), "parts bolt on and add room")
+	var saved := br.to_dict()
+	var other := Barrow.new()
+	root.add_child(other)
+	other.from_dict(saved)
+	check(other.cargo.size() == 21 and other._bounce.size() == 21, "cargo survives a reload")
+	other.from_dict({"cargo": ["wood", "gold_watch"]})
+	check(other.cargo == ["wood"], "bad entries are ignored")
+	other.free()
+	var before := get_nodes_in_group("pickup").size()
+	check(br.spill(3, 1.0) == 3 and br.cargo.size() == 18, "spilling takes from the top")
+	check(get_nodes_in_group("pickup").size() == before + 3, "and drops real pick-ups")
+	check(game.count("stone") == 0, "nothing sneaks into your pockets")
+	var money := game.money
+	br.cargo = ["wood", "copper_ore", "gem"]
+	br._rebuild_cargo()
+	check(br.tip(game, true) == 3 and br.cargo.is_empty() and br._bounce.is_empty(), "tipping at the bin empties it")
+	check(game.money == money + int(round((5 + 18 + 90) * 1.1)), "and pays the bulk price")
+	br.cargo = ["wood", "wood"]
+	br._rebuild_cargo()
+	before = get_nodes_in_group("pickup").size()
+	money = game.money
+	br.tip(game, false)
+	check(get_nodes_in_group("pickup").size() == before + 2 and game.money == money, "elsewhere it all tumbles out unsold")
+	check(br.tip(game, false) == 0, "tipping an empty barrow is harmless")
+	br.position = Vector3(60, 0, 60)
+	br.on_new_day(game)
+	check(br.position == Barrow.HOME, "Gran fetches a stray barrow overnight")
+	br.position = Vector3(8, 0, 8)
+	br.on_new_day(game)
+	check(br.position == Vector3(8, 0, 8), "but leaves a nearby one")
+	for id in GameState.DROPPABLE:
+		var m := Barrow.cargo_model(id, 0)
+		check(m.get_child_count() > 0, "%s has a tray model" % id)
+		m.free()
+	return true
+
+
+## Real physics: a pushed barrow scoops loose logs off the ground, and a parked one catches
+## what is dropped into it.
+func test_barrow_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var ground := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(60, 1, 60)
+	cs.shape = bx
+	ground.add_child(cs)
+	ground.position.y = -0.5
+	world.add_child(ground)
+	game.add_item("wheelbarrow", 1)
+	var br := Barrow.new()
+	world.add_child(br)
+	br.refresh_owned(game)
+	br.position = Vector3.ZERO
+	br.heading = 0.0
+	br.rotation.y = 0.0
+	await physics_frame
+	var dropped := WoodLog.new()
+	dropped.item_id = "stone"
+	dropped.chunk_color = WoodLog.drop_color("stone")
+	dropped.game = game
+	world.add_child(dropped)
+	dropped.global_position = br.tray_pos() + Vector3(0, 1.0, 0)
+	for f in 120:
+		await physics_frame
+	check(br.cargo == ["stone"], "a stone dropped onto the tray stays in it (%s)" % str(br.cargo))
+	# A stand-in walker with the same bumper the player gets: loose items must not wall it in.
+	var walker := CharacterBody3D.new()
+	var bumper := Barrow.bumper()
+	bumper.disabled = false
+	bumper.position = Vector3(0, 0.62, Barrow.OFFSET + 0.2)
+	walker.add_child(bumper)
+	walker.position = Vector3(0, 0, -Barrow.OFFSET)
+	world.add_child(walker)
+	br.start_push(walker)
+	var pile := WoodLog.new()   # does not fit the tray's list: it can only be rolled past
+	pile.item_id = "gold_watch"
+	pile.game = game
+	pile.chunk_color = Color.GOLD
+	world.add_child(pile)
+	pile.global_position = Vector3(0, 0.6, 2.2)
+	var logs: Array = []
+	for k in 3:
+		var l := WoodLog.new()
+		l.game = game
+		world.add_child(l)
+		l.global_position = Vector3(0.5 * (k - 1), 0.4, 3.0 + k * 1.2)
+		logs.append(l)
+	for f in 100:
+		await physics_frame
+	for f in 170:
+		var v := br.drive(Vector2(0, 1), false, 1.0 / 60.0)
+		walker.velocity = Vector3(v.x, 0, v.y)
+		walker.move_and_slide()
+		br.follow(walker.global_position, Vector2(walker.get_real_velocity().x, walker.get_real_velocity().z).length(), 1.0 / 60.0)
+		await physics_frame
+	for f in 60:
+		await physics_frame
+	check(br.cargo.count("wood") == 3, "pushing past, all three logs hop aboard (%s)" % str(br.cargo))
+	check(game.count("wood") == 0 and game.count("stone") == 0, "none went to your pockets")
+	check(br.global_position.z > 6.0 and br._ruts.used > 5, "it rolled and left ruts")
+	br.stop_push()
+	check(walker.get_collision_exceptions().is_empty(), "letting go makes loose items solid again")
+	var spilled := br.spill(1, 1.0)
+	for f in 90:
+		await physics_frame
+	check(spilled == 1 and br.cargo.size() == 3, "a spilled log stays out for a while")
 	return true

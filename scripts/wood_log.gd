@@ -18,6 +18,7 @@ var game: GameState
 var _collected := false
 var carried := false       ## a helpful chicken has it: no physics, no collecting
 var _magnet := false
+var barrow_cd := 0.0     ## just tipped out of the wheelbarrow: it will not hop back in yet
 var _prev_vy := 0.0
 static var combo := 0
 static var last_pick := -10.0
@@ -424,6 +425,9 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_on(self, "thud", 0.9 + randf() * 0.3)
 	_prev_vy = linear_velocity.y
 	_update_shadow()
+	barrow_cd = maxf(0.0, barrow_cd - delta)
+	if _barrow_tick(delta):
+		return
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl == null:
 		return
@@ -445,6 +449,31 @@ func _physics_process(delta: float) -> void:
 				gravity_scale = 1.0
 			if flops(item_id):
 				_flop_tick(delta)
+
+
+## Pushing the wheelbarrow, the tray gets first dibs on loose pick-ups. True if it claimed this one.
+func _barrow_tick(delta: float) -> bool:
+	if barrow_cd > 0.0 or age < ARM_TIME:
+		return false
+	var br := get_tree().get_first_node_in_group("barrow") as Barrow
+	if br == null or br.pusher == null or not br.accepts(item_id):
+		return false
+	var to := br.tray_pos() - global_position
+	if to.length() > Barrow.SCOOP_RANGE:
+		return false
+	if to.length() < 0.5:
+		br.load_pickup(self)
+		return true
+	_magnet = true
+	gravity_scale = 0.0
+	linear_velocity = linear_velocity.lerp(to.normalized() * 8.0 + Vector3(0, 1.5, 0), min(1.0, delta * 12.0))
+	return true
+
+
+## Gone into a container rather than your pockets.
+func consume() -> void:
+	_collected = true
+	queue_free()
 
 
 func collect() -> void:

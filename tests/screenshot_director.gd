@@ -60,6 +60,10 @@ func _run() -> void:
 		await _whistle_shot(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=w"):
+		await _barrow_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=g0"):
 		await _farm_overview(p, "g0_farm.png")
 		get_tree().quit()
@@ -2059,3 +2063,153 @@ func _goose_real_input(p: Player) -> void:
 		print("ROUND plot ", at, " bonked=", bonked, " chase_s=", snappedf(t, 0.1), " swings=", swings, " ran_from=", started.snapped(Vector3.ONE * 0.1), " carrot=", Game.count("carrot"), " feather=", Game.count("goose_feather"), " player=", p.global_position.snapped(Vector3.ONE * 0.1))
 		goose._leave()
 		await _wait(10)
+
+
+## Gran's wheelbarrow, driven with the real input actions: parked, grabbed, scooping logs,
+## loaded, a sprint corner that spills, and a bulk sale at the bin.
+func _barrow_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var br: Barrow = main.get_node("Barrow")
+	p.global_position = Vector3(0.4, 0.1, 10.4)
+	var cam := _free_cam(Vector3(-0.2, 2.7, 11.6), Vector3(3.2, 0.4, 7.2), 50.0)
+	await _wait(40)
+	await _snap("w0_before.png")
+	Game.add_item("wheelbarrow", 1)
+	await _phys_wait(0.8)
+	await _wait(10)
+	await _snap("w1_parked.png")
+	# Grab it and walk down the open grass, scooping as we go.
+	var start := Vector3(-8.0, 0.1, 13.0)
+	br.position = start
+	br.heading = PI * 0.5
+	br.rotation.y = br.heading
+	p.global_position = start - br.forward() * Barrow.OFFSET
+	await _wait(4)
+	print("GRAB ", p.grab_barrow(br))
+	var kinds := ["wood", "wood", "stone", "copper_ore", "hay", "wood", "stone", "carrot", "turnip", "plank", "wood", "gem"]
+	for k in kinds.size():
+		var l := WoodLog.new()
+		l.item_id = kinds[k]
+		if l.item_id != "wood" and l.item_id != "plank":
+			l.chunk_color = WoodLog.drop_color(l.item_id)
+		l.game = Game
+		main.add_child(l)
+		l.global_position = start + Vector3(2.2 + k * 0.55, 0.5, 0.55 * ((k % 3) - 1))
+	await _phys_wait(1.0)
+	p._yaw = -PI * 0.5      # "forward" is +X
+	cam.global_position = start + Vector3(4.6, 2.3, 4.2)
+	cam.look_at(start + Vector3(2.6, 0.5, 0.0))
+	Input.action_press("move_forward")
+	await _snap("w2_scooping.png")
+	await _phys_wait(1.2)
+	Input.action_release("move_forward")
+	await _phys_wait(0.6)
+	var at := br.global_position
+	print("CARGO ", br.cargo.size(), " ", br.cargo, " kg=", br.load_kg(), " pockets_wood=", Game.count("wood"), " moved=", at.distance_to(start))
+	cam.global_position = at + Vector3(1.9, 1.7, 2.1)
+	cam.look_at(at + Vector3(-0.35, 0.55, 0.0))
+	await _wait(8)
+	await _snap("w3_loaded.png")
+	# Upgrades bolt on.
+	Game.add_item("barrow_boards", 1)
+	Game.add_item("barrow_spring", 1)
+	for k in 12:
+		br.load_item(["wood", "hay", "plank"][k % 3])
+	await _phys_wait(0.8)
+	cam.global_position = at + Vector3(1.5, 1.35, 1.9)
+	cam.look_at(at + Vector3(0.0, 0.55, 0.1))
+	await _wait(8)
+	await _snap("w4_upgraded.png")
+	# The player's own camera, with the HUD prompt.
+	cam.current = false
+	p.camera.current = true
+	p._yaw = -PI * 0.5
+	p._pitch = -0.45
+	p._zoom = 6.0
+	await _wait(30)
+	await _snap("w5_player_view.png")
+	# Sprint, then wrench it round without the sprung wheel: the load goes over the side.
+	Game.remove_item("barrow_spring", 1)
+	br.refresh_owned(Game)
+	br.position = Vector3(-10.0, br.position.y, 13.0)
+	p.global_position = br.position - br.forward() * Barrow.OFFSET
+	p._push_from = p.global_position
+	cam.current = true
+	for k in 14:
+		br.load_item("stone")
+	await _phys_wait(0.5)
+	var had := br.cargo.size()
+	print("SPILL load frac=", br.load_frac())
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	await _phys_wait(1.0)
+	cam.global_position = br.global_position + Vector3(4.6, 3.0, 2.0)
+	cam.look_at(br.global_position + Vector3(1.0, 0.4, -0.6))
+	Input.action_release("move_forward")
+	Input.action_press("move_left")
+	var peak := 0.0
+	var snapped := false
+	var t := 0.0
+	while t < 0.8:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		peak = maxf(peak, absf(br.tilt))
+		if not snapped and br.cargo.size() < had:
+			await _wait(3)
+			await _snap("w6_spill.png")
+			snapped = true
+	Input.action_release("move_left")
+	Input.action_release("sprint")
+	print("SPILL had=", had, " now=", br.cargo.size(), " peak_tilt=", peak)
+	await _phys_wait(1.0)
+	# Park by the sell bin and tip it.
+	br.position = Vector3(6.4, 0.0, 8.5)
+	br.heading = PI
+	br.rotation.y = PI
+	p.global_position = br.position - br.forward() * Barrow.OFFSET
+	p._push_from = p.global_position
+	await _phys_wait(0.6)
+	var money := Game.money
+	cam.global_position = Vector3(10.0, 2.6, 10.6)
+	cam.look_at(Vector3(6.2, 0.8, 7.4))
+	print("NEARBIN ", br.near_bin(), " prompt=", br.get_prompt(Game))
+	var ev := InputEventAction.new()
+	ev.action = "drop_item"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _phys_wait(0.2)
+	await _snap("w7_tip_sale.png")
+	print("SALE money +", Game.money - money, " cargo=", br.cargo.size())
+	var use := InputEventAction.new()
+	use.action = "interact"
+	use.pressed = true
+	Input.parse_input_event(use)
+	await _phys_wait(0.3)
+	print("RELEASED ", p.barrow == null, " pusher=", br.pusher)
+	# And grab it again with a real E press, from the target the player finds on its own.
+	await _phys_wait(0.8)
+	print("TARGET ", p.target)
+	var again := InputEventAction.new()
+	again.action = "interact"
+	again.pressed = true
+	Input.parse_input_event(again)
+	await _phys_wait(0.3)
+	print("REGRAB ", p.barrow == br)
+	# Walls stop a barrow: shove it at the workbench corner and see that it does not go through.
+	br.load_item("wood")
+	var wall := Art.solid_box(main, br.global_position + br.forward() * 2.4, Vector3(4.0, 1.5, 0.3), Color(0.6, 0.6, 0.6))
+	var wall_z := wall.global_position.z
+	p._yaw = atan2(-br.forward().x, -br.forward().z)
+	Input.action_press("move_forward")
+	await _phys_wait(1.5)
+	Input.action_release("move_forward")
+	var nose := br.global_position + br.forward() * (Barrow.WHEEL_Z + 0.27)
+	print("WALL nose_z=", nose.z, " wall_z=", wall_z, " player=", p.global_position, " still_pushing=", p.barrow == br)
+
+
+## Waits in physics time: slow software frames drop physics steps, so wall/frame time lies.
+func _phys_wait(seconds: float) -> void:
+	for i in int(seconds * 60.0):
+		await get_tree().physics_frame
