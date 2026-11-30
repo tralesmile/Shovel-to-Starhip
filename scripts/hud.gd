@@ -409,7 +409,9 @@ func _process(delta: float) -> void:
 		(_stam.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Color(0.95, 0.55, 0.3) if player.winded else Color(0.5, 0.9, 0.4)
 	_click_hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
 	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
-	if Game.current_tool == GameState.Tool.BUILD and bw != null and player and player.vehicle == null:
+	if Game.talking:
+		_prompt.text = ""
+	elif Game.current_tool == GameState.Tool.BUILD and bw != null and player and player.vehicle == null:
 		_prompt.text = InputPrompts.format(InputPrompts.prompt_text(bw.prompt(), InputPrompts.use_pad), InputPrompts.use_pad)
 	elif player and player.mount != null:
 		_prompt.text = InputPrompts.format("[{interact}] Hop off  |  {interact_click} headbutt  |  {sprint} gallop  |  {jump} jump", InputPrompts.use_pad)

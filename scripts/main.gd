@@ -66,6 +66,7 @@ func _ready() -> void:
 	add_child(bug_life)
 	_build_road_and_signs()
 	_build_interiors()
+	_build_town_board()
 	_build_spaceport()
 	_build_scenery()
 	_build_flowers()
@@ -96,6 +97,12 @@ func _ready() -> void:
 	hud.player = player
 	add_child(hud)
 
+	var talk := TalkBox.new()
+	talk.name = "TalkBox"
+	talk.game = Game
+	talk.player = player
+	add_child(talk)
+
 	space = SpaceProgram.new()
 	space.name = "SpaceProgram"
 	space.player = player
@@ -125,6 +132,8 @@ func _ready() -> void:
 		_playtest_treasure()
 	if OS.get_cmdline_user_args().has("--henhouse"):
 		_playtest_henhouse()
+	if OS.get_cmdline_user_args().has("--friends"):
+		_playtest_friends()
 	if loaded:
 		hud.set_help_visible(false)
 		Game.say("Welcome back to Bumpkin Bay! Day %d." % Game.day)
@@ -140,7 +149,7 @@ func _ready() -> void:
 		var title_menu := MainMenu.new()
 		title_menu.name = "MainMenu"
 		title_menu.has_save = loaded
-		title_menu.new_game_requested.connect(Game.delete_save)
+		title_menu.new_game_requested.connect(Game.new_game)
 		add_child(title_menu)
 
 
@@ -213,6 +222,20 @@ func _playtest_treasure() -> void:
 	Game.say("Playtest: follow the boot to the X and dig. [M] reads the map.")
 
 
+## Playtest shortcut (run with  -- --friends): handmade gifts and today's favours in your pockets,
+## two neighbours nearly at a new heart. It changes the save it is used on.
+func _playtest_friends() -> void:
+	for id in Friendship.CRAFTED_GIFTS:
+		Game.add_item(id, 2)
+	for who in Friendship.FOLK:
+		var f := Friendship.favour(who, Game.day)
+		Game.add_item(f["item"], int(f["n"]))
+	Friendship.rec(Game.friends, "Pip")["pts"] = 190
+	Friendship.rec(Game.friends, "Bork")["pts"] = 190
+	player.position = Vector3(5.5, 0.5, 10.4)
+	Game.say("Playtest: read the favour board, then find your neighbours (they work outdoors by day). Sleep for parcels.")
+
+
 var _creak_t := 0.0
 var _creak_n := 0
 var _bark_t := 0.0
@@ -273,7 +296,10 @@ func _update_witnesses(delta: float) -> void:
 	for n in _npcs:
 		var seen := crime and n.can_witness() and Witness.can_see(n.global_position, n.rotation.y, player.global_position)
 		var d := n.global_position.distance_to(player.global_position)
-		if n.witness.update(delta, seen, d, player.crouching):
+		if n.witness.update(delta * Friendship.suspicion_mult(Game.friends, n.npc_name), seen, d, player.crouching):
+			var lost := Friendship.caught(Game.friends, n.npc_name)
+			if lost > 0:
+				HeartPop.burst(self, n.global_position + Vector3(0, 2.1, 0), 3, true)
 			n.raise_alarm()
 			Sfx.play_on(player, "squeak", 0.45)
 			Game.shake.emit(0.3)
@@ -281,6 +307,8 @@ func _update_witnesses(delta: float) -> void:
 			Game.say("%s: \"HEY! Is that MY spoon?!\"  Heat: %s" % [n.npc_name, Game.heat_name()])
 		Game.crime_suspicion = maxf(Game.crime_suspicion, n.witness.suspicion)
 		n.show_awareness(delta, sneaking, player.global_position)
+		n.talk_spot.refresh(player, crime)
+		n.show_favour_flag(not sneaking and not n.is_asleep() and Friendship.favour_ready(Game.friends, Game.inventory, n.npc_name, Game.day))
 
 
 ## Sun, moon, sky colours, lamps and fireflies follow the clock.
@@ -610,6 +638,10 @@ func _build_interiors() -> void:
 		npc.gaze_seed = i * 3 + 1
 		npc.room = Buildings.room_rect(2 + i)
 		npc.global_position = npc.home_spot
+		npc.talk_spot = TalkSpot.new()
+		npc.talk_spot.name = "TalkSpot"
+		npc.talk_spot.npc = npc
+		npc.add_child(npc.talk_spot)
 		_npcs.append(npc)
 
 
@@ -639,6 +671,16 @@ func _build_police() -> void:
 
 func interior_pos(index: int, local: Vector3) -> Vector3:
 	return Buildings.interior_origin(index) + local
+
+
+## The favour board by the road, which also delivers friends' parcels to your doorstep.
+func _build_town_board() -> void:
+	var board := TownBoard.new()
+	board.game = Game
+	board.position = Vector3(5.5, 0, 12.2)
+	board.parcel_spot = (get_node("House") as Node3D).position + Vector3(1.7, 0, 3.6)
+	add_child(board)
+	Game.built_loaded.connect(board.sync_parcels)
 
 
 func _build_car_dealer() -> void:
@@ -1157,6 +1199,8 @@ func _build_bounds() -> void:
 
 
 func _update_barks(delta: float) -> void:
+	if Game.talking:
+		return
 	var near_npc: Npc = null
 	for n in _npcs:
 		if not n.indoors and n.global_position.distance_to(player.global_position) < 4.0:

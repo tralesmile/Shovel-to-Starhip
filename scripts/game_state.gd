@@ -122,6 +122,10 @@ const ITEMS := {
 	"pen_gate": {"name": "Pen Gate", "buy": 0, "sell": 0},
 	"goose_feather": {"name": "Goose Feather", "buy": 0, "sell": 18},
 	"storage_chest": {"name": "Storage Chest", "buy": 0, "sell": 0},
+	# Handmade presents (each is somebody's favourite).
+	"meadow_bouquet": {"name": "Meadow Bouquet", "buy": 0, "sell": 20},
+	"whittled_duck": {"name": "Whittled Duck", "buy": 0, "sell": 22},
+	"veggie_pie": {"name": "Veggie Pie", "buy": 0, "sell": 80},
 	# Fish: sell at the bin.
 	"boot": {"name": "Old Boot", "buy": 0, "sell": 2},
 	"minnow": {"name": "Minnow", "buy": 0, "sell": 8},
@@ -196,6 +200,9 @@ const RECIPES := [
 	{"id": "crusher_sieve", "name": "Muncher Gem Sieve", "in": {"copper_ingot": 2, "hay": 4, "plank": 2}, "out": {"crusher_sieve": 1}, "once": true},
 	{"id": "sawmill_blade", "name": "Sawmill Big Blade", "in": {"copper_ingot": 3, "stone": 4}, "out": {"sawmill_blade": 1}, "once": true},
 	{"id": "boot_meter", "name": "Boot-o-Meter", "in": {"copper_ingot": 1, "plank": 2, "stone": 2}, "out": {"boot_meter": 1}, "once": true},
+	{"id": "meadow_bouquet", "name": "Meadow Bouquet (gift)", "in": {"sunmint": 1, "hay": 2}, "out": {"meadow_bouquet": 1}},
+	{"id": "whittled_duck", "name": "Whittled Duck (gift)", "in": {"wood": 3, "plank": 1}, "out": {"whittled_duck": 1}},
+	{"id": "veggie_pie", "name": "Veggie Pie (gift)", "in": {"carrot": 1, "turnip": 1, "egg": 1}, "out": {"veggie_pie": 1}},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
@@ -262,6 +269,9 @@ var heat: float = 0.0           ## 0..MAX_HEAT, rises when witnesses sound the a
 var goat_friend := false   ## the goat is tamed (restored from the goat's own save entry)
 var car_owned: bool = false
 var stash: Dictionary = {}  ## shared contents of every Storage Chest (Gran's magic stash)
+var friends: Dictionary = {}  ## townsfolk name -> friendship record (see Friendship)
+var parcels: Array = []       ## unopened doorstep parcels: {"from", "items"}
+var talking := false          ## a conversation is open: the farmer stands still (not saved)
 var story_act: int = 0   ## index into Story.ACTS (saved)
 var ship_design: Dictionary = StarshipDesign.default_design()   ## starship workshop (saved)
 var ship_unlocked: Array = []    ## "slot:id" parts already paid for (saved)
@@ -811,6 +821,27 @@ func weather() -> String:
 	return Weather.for_day(day)
 
 
+## Hand in today's favour for a townsperson if the goods are in your pockets. Returns it, or {}.
+func hand_in_favour(who: String) -> Dictionary:
+	var f := Friendship.complete_favour(friends, inventory, who, day)
+	if f.is_empty():
+		return {}
+	remove_item(f["item"], int(f["n"]))
+	earn(int(f["pay"]))
+	add_reputation(0.5)
+	return f
+
+
+## Give one item from your pockets to a townsperson (one gift a day each).
+func give_gift(who: String, item_id: String) -> Dictionary:
+	if count(item_id) <= 0:
+		return {"ok": false, "taste": "", "points": 0, "line": ""}
+	var r := Friendship.give(friends, who, item_id, day)
+	if r["ok"]:
+		remove_item(item_id, 1)
+	return r
+
+
 ## Skip to the next morning (used by the bed).
 func sleep() -> void:
 	rested = 0   # only a cosy bed of your own sets this again
@@ -870,6 +901,8 @@ func to_dict() -> Dictionary:
 		"moon_flag": moon_flag,
 		"ending": ending,
 		"stash": stash,
+		"friends": friends.duplicate(true),
+		"parcels": parcels.duplicate(true),
 		"meadow_cut": meadow_cut.duplicate(),
 		"flock": flock.duplicate(),
 		"chicks": chicks.duplicate(true),
@@ -919,6 +952,16 @@ func from_dict(data: Dictionary) -> void:
 	var st: Dictionary = data.get("stash", {})
 	for k in st.keys():
 		stash[k] = int(st[k])
+	friends = Friendship.sanitize(data.get("friends", {}))
+	parcels = []
+	for pc in data.get("parcels", []):
+		if typeof(pc) == TYPE_DICTIONARY and Friendship.FOLK.has(pc.get("from", "")) and typeof(pc.get("items")) == TYPE_DICTIONARY:
+			var got := {}
+			for k in pc["items"].keys():
+				if ITEMS.has(k):
+					got[k] = int(pc["items"][k])
+			parcels.append({"from": str(pc["from"]), "items": got})
+	talking = false
 	meadow_cut = {}
 	var mc: Dictionary = data.get("meadow_cut", {})
 	for k in mc.keys():
@@ -960,6 +1003,17 @@ func load_game() -> bool:
 		return false
 	from_dict(data)
 	return true
+
+
+## "New Game" on the title screen: the autoload outlives the scene reload, so wipe it too.
+func new_game(wipe_file: bool = true) -> void:
+	if wipe_file:
+		delete_save()
+	from_dict({})
+	inventory = {"turnip_seed": 5}
+	selected_recipe = 0
+	crime_suspicion = 0.0
+	in_closet = false
 
 
 func delete_save() -> void:

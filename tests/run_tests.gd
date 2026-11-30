@@ -25,6 +25,7 @@ func _run() -> void:
 		"test_haul_rules", "test_sawmill",
 		"test_treasure_rules", "test_treasure_hunt", "test_shovel_tool",
 		"test_hen_pen_rules", "test_hen_house",
+		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -4920,4 +4921,195 @@ func test_hen_house() -> bool:
 	check(bw.demolish(BuildWorld.key_for("nest_box", Vector3.ZERO, 0), game), "nest removed")
 	check(get_nodes_in_group("pickup").size() == pickups + 1, "its egg pops out first")
 	farm.free()
+	return true
+
+
+func test_friendship_rules() -> bool:
+	var f := {}
+	var r := Friendship.chat(f, "Pip", 1, "bark")
+	check(r["gained"] == 20 and not (r["pages"] as Array).is_empty(), "first chat of the day earns points")
+	check(Friendship.chat(f, "Pip", 1, "bark")["gained"] == 0, "second chat the same day earns nothing")
+	check(Friendship.chat(f, "Pip", 1, "bark")["pages"] == ["bark"], "repeat chats use the reputation bark")
+	check(Friendship.chat(f, "Pip", 2)["gained"] == 20, "a new day earns again")
+	check(Friendship.hearts_for(99) == 0 and Friendship.hearts_for(100) == 1 and Friendship.hearts_for(9999) == 5, "hearts every 100 points, capped at 5")
+	check(is_equal_approx(Friendship.heart_fill(150, 1), 0.5) and Friendship.heart_fill(150, 0) == 1.0 and Friendship.heart_fill(150, 2) == 0.0, "heart fill fractions")
+	check(Friendship.taste("Pip", "frog") == "love" and Friendship.taste("Bork", "butterfly") == "hate" and Friendship.taste("Dame Gertrude", "wood") == "okay", "tastes")
+	check(Friendship.taste("Pip", "gold_spoon") == "" and Friendship.taste("Pip", "bug_net") == "" and Friendship.taste("Pip", "turnip_seed") == "", "loot, tools and seeds cannot be gifted")
+	var g := Friendship.give(f, "Pip", "frog", 3)
+	check(g["ok"] and g["points"] == 80, "a loved gift is +80")
+	check(not Friendship.give(f, "Pip", "frog", 3)["ok"], "one gift per person per day")
+	check(Friendship.give(f, "Bork", "butterfly", 3)["points"] == 0, "points never drop below zero")
+	var before := int(f["Pip"]["pts"])
+	check(before == 120 and Friendship.hearts(f, "Pip") == 1, "chat + chat + gift add up")
+	var sc := Friendship.chat(f, "Pip", 3)
+	check(sc["scene"] == 1 and sc["pages"] == Friendship.SCENES["Pip"][0], "reaching a heart plays its scene")
+	check(Friendship.chat(f, "Pip", 3, "bark")["scene"] == 0, "each scene plays once")
+	for who in Friendship.FOLK:
+		check(Friendship.SCENES[who].size() == Friendship.MAX_HEARTS, "%s has a scene per heart" % who)
+		for list in ["love", "like", "hate"]:
+			for id in Friendship.DATA[who][list]:
+				check(GameState.ITEMS.has(id), "%s taste %s is a real item" % [who, id])
+		for e in Friendship.PARCELS[who]:
+			check(GameState.ITEMS.has(e[0]), "%s parcel item %s is real" % [who, e[0]])
+	for id in Friendship.CRAFTED_GIFTS:
+		var loved := false
+		for who in Friendship.FOLK:
+			loved = loved or Friendship.taste(who, id) == "love"
+		var craftable := GameState.RECIPES.any(func(rc): return rc["out"].has(id))
+		check(loved and craftable, "handmade %s is craftable and somebody's favourite" % id)
+	var opts := Friendship.gift_options({"wood": 2, "frog": 1, "stone": 1, "bug_net": 1, "sunmint": 0}, "Pip")
+	check(opts == ["frog", "wood", "stone"], "gift picker lists favourites first, hated last")
+	f["Pip"]["pts"] = 399
+	check(Friendship.suspicion_mult(f, "Pip") == 1.0, "no blind eye below four hearts")
+	f["Pip"]["pts"] = 400
+	check(Friendship.suspicion_mult(f, "Pip") < 1.0 and Friendship.suspicion_mult(f, "Bork") == 1.0, "a good friend is slow to notice")
+	check(Friendship.caught(f, "Pip") == 100 and Friendship.hearts(f, "Pip") == 3, "being caught costs a heart")
+	check(Friendship.caught(f, "Nobody") == 0, "strangers are ignored")
+	return true
+
+
+func test_friend_favours_gifts() -> bool:
+	for who in Friendship.FOLK:
+		var seen := {}
+		for d in range(1, 9):
+			var f := Friendship.favour(who, d)
+			seen[f["item"]] = true
+			check(GameState.ITEMS.has(f["item"]) and f["pay"] > int(GameState.ITEMS[f["item"]]["sell"]) * int(f["n"]), "%s day %d favour pays above the bin" % [who, d])
+		check(seen.size() >= 3, "%s asks for different things on different days" % who)
+	game.day = 4
+	var want := Friendship.favour("Bork", 4)
+	check(game.hand_in_favour("Bork").is_empty(), "no hand-in with empty pockets")
+	game.add_item(want["item"], int(want["n"]) + 1)
+	var money := game.money
+	var rep := game.reputation
+	var done := game.hand_in_favour("Bork")
+	check(done.get("item", "") == want["item"] and game.money == money + int(want["pay"]), "favour pays")
+	check(game.count(want["item"]) == 1 and game.reputation > rep and Friendship.rec(game.friends, "Bork")["pts"] == 60, "favour takes the goods and builds trust")
+	game.add_item(want["item"], 20)
+	check(game.hand_in_favour("Bork").is_empty(), "one favour a day")
+	game.inventory = {}
+	check(not game.give_gift("Pip", "frog")["ok"], "cannot give what you do not hold")
+	game.add_item("frog", 2)
+	check(game.give_gift("Pip", "frog")["ok"] and game.count("frog") == 1, "gift leaves your pockets")
+	check(not game.give_gift("Pip", "frog")["ok"] and game.count("frog") == 1, "refused gift stays in your pockets")
+	# Parcels: only from two hearts, every other morning, growing with hearts.
+	game.friends = {}
+	Friendship.rec(game.friends, "Bork")["pts"] = 199
+	check(Friendship.morning_parcels(game.friends, 5).is_empty(), "one heart sends nothing")
+	Friendship.rec(game.friends, "Bork")["pts"] = 300
+	var p := Friendship.morning_parcels(game.friends, 5)
+	check(p.size() == 1 and p[0]["items"]["wood"] == 7 and p[0]["items"]["stone"] == 6, "three hearts: a bigger parcel")
+	check(Friendship.morning_parcels(game.friends, 6).is_empty() and Friendship.morning_parcels(game.friends, 7).size() == 1, "every other morning")
+	# Save round trip through JSON.
+	game.parcels = p.duplicate(true)
+	var data = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.friends = {}
+	game.parcels = []
+	game.from_dict(data)
+	check(Friendship.hearts(game.friends, "Bork") == 3 and typeof(game.friends["Bork"]["pts"]) == TYPE_INT, "friendship saved")
+	check(game.parcels.size() == 1 and game.parcels[0]["items"]["wood"] == 7, "unopened parcels saved")
+	check(Friendship.sanitize({"Intruder": {"pts": 9}, "Pip": {"pts": 99999}}) == {"Pip": Friendship.sanitize({"Pip": {"pts": 500}})["Pip"]}, "bad save data is clamped")
+	return true
+
+
+func test_talk_box_and_board() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var pl := Node3D.new()
+	world.add_child(pl)
+	var npc := Npc.new()
+	world.add_child(npc)
+	npc.setup(Models.CHAR + "Rogue.glb")
+	npc.npc_name = "Pip"
+	npc.activity = Buildings.Schedule.Activity.WORK
+	var box := TalkBox.new()
+	box.game = game
+	box.player = pl
+	world.add_child(box)
+	game.add_item("frog", 1)
+	game.add_item("wood", 1)
+	box.talk_to(npc)
+	check(box.is_open and game.talking and npc.chat_with == pl, "talking holds the farmer and the townsperson")
+	check(not box.page_done(), "text types out")
+	box._type(0.2)
+	check(box._shown > 0 and box._shown < box._text.text.length(), "letters appear over time")
+	box.advance()
+	check(box.page_done(), "[interact] finishes the line first")
+	check(box.gift_choice() == "frog", "favourite is picked first")
+	box.cycle_gift()
+	check(box.gift_choice() == "wood", "[Q] cycles gifts")
+	box.cycle_gift()
+	var pts := int(game.friends["Pip"]["pts"])
+	check(box.give_gift() == "love" and game.count("frog") == 0 and int(game.friends["Pip"]["pts"]) == pts + 80, "giving from the talk box")
+	check(npc._react_kind == "love" and world.find_children("*", "", false, false).any(func(n): return n is HeartPop), "hearts pop and they hop")
+	for i in 12:
+		if box.is_open:
+			box.advance()
+			if box.is_open:
+				box.advance()
+	check(not box.is_open and not game.talking and npc.chat_with == null, "pressing through closes the talk")
+	box.talk_to(npc)
+	pl.global_position = Vector3(30, 0, 0)
+	box._process(0.016)
+	check(not box.is_open and not game.talking, "walking away ends the talk")
+	check(TalkSpot.available(false, false, false, false), "talk offered normally")
+	check(not TalkSpot.available(true, false, false, false) and not TalkSpot.available(false, true, false, false) \
+		and not TalkSpot.available(false, false, true, false) and not TalkSpot.available(false, false, false, true), "not asleep, sneaking, busy or mid-heist")
+	var fr := TalkBox.chat_frame(Vector3.ZERO, Vector3(0, 0, -1.5), 0.0)
+	var cam := Vector3(sin(fr["yaw"]), 0, cos(fr["yaw"]))
+	check(absf(cam.x) > 0.8 and cam.z > 0.0, "chat camera stands side-on, behind the farmer's shoulder")
+	check(TalkBox.chat_frame(Vector3.ZERO, Vector3(0, 0, -1.5), -PI / 2.0)["yaw"] < 0.0, "chat camera picks the nearer side")
+	check((fr["focus"] as Vector3).z < -0.7 and fr["focus"].y < 0.8, "chat camera looks low between the two")
+	check(TalkBox.spring(0.0) < 0.01 and is_equal_approx(TalkBox.spring(1.0), 1.0) and TalkBox.spring(0.7) > 1.0, "panel spring overshoots and settles")
+	var board := TownBoard.new()
+	board.game = game
+	board.parcel_spot = Vector3(2, 0, 2)
+	world.add_child(board)
+	var pages := TownBoard.pages(game)
+	check(pages.size() == 3 and str(pages[0]).begins_with("Pip:"), "board lists every favour")
+	Friendship.rec(game.friends, "Bork")["pts"] = 200
+	game.day = 9
+	board.on_new_day(game)
+	var boxes := get_nodes_in_group("parcel")
+	check(boxes.size() == 1 and game.parcels.size() == 1, "a friend's parcel lands on the doorstep")
+	board.sync_parcels()
+	check(get_nodes_in_group("parcel").size() == 1, "no duplicate parcels")
+	var made: int = (boxes[0] as GiftParcel).open(game)
+	check(made == 2 and game.parcels.is_empty(), "opening pops every item out")
+	var picks := get_nodes_in_group("pickup")
+	check(picks.size() == 2 and picks.any(func(n): return (n as WoodLog).item_id == "wood" and (n as WoodLog).amount == 5), "contents are physical pick-ups")
+	check((boxes[0] as GiftParcel).open(game) == 0, "a parcel only opens once")
+	world.free()
+	return true
+
+
+func test_babble_and_reactions() -> bool:
+	check(Babble.vowel_for("a") == "a" and Babble.vowel_for("T") != "" and Babble.vowel_for(" ") == "" and Babble.vowel_for("!") == "", "letters speak, gaps do not")
+	for v in Babble.FORMANTS:
+		var w := Babble.syllable(v)
+		check(w.data.size() == int(Babble.RATE * Babble.SECONDS) * 2, "syllable %s length" % v)
+		var peak := 0
+		for i in w.data.size() / 2:
+			peak = maxi(peak, absi(w.data.decode_s16(i * 2)))
+		check(peak > 3000 and peak <= 26000, "syllable %s is audible and unclipped" % v)
+	check(Babble.syllable("a").data != Babble.syllable("i").data, "vowels differ")
+	check(Babble.pitch_for("a", 1.38) > Babble.pitch_for("a", 0.68), "each voice has its pitch")
+	check(Babble.pause_after(".") > Babble.pause_after(",") and Babble.pause_after("a") == 0.0, "punctuation pauses")
+	for kind in ["love", "like", "okay", "hate"]:
+		for t in [0.0, 1.0]:
+			var p := Npc.reaction_pose(kind, t)
+			check(p["hop"] == 0.0 and p["spin"] == 0.0 and p["shake"] == 0.0 and p["squash"] == 0.0, "%s pose rests at %.0f" % [kind, t])
+	check(Npc.reaction_pose("love", 0.25)["hop"] > Npc.reaction_pose("like", 0.25)["hop"], "love hops higher")
+	check(absf(Npc.reaction_pose("hate", 0.1)["shake"]) > 0.1 and Npc.reaction_pose("hate", 0.5)["hop"] == 0.0, "hate shakes its head")
+	return true
+
+
+func test_new_game_resets() -> bool:
+	game.money = 900
+	game.add_item("gem", 3)
+	Friendship.rec(game.friends, "Pip")["pts"] = 300
+	game.built.append({"id": "wood_floor", "x": 0, "z": 0, "r": 0})
+	game.new_game(false)   # leave any real save file on this machine alone
+	check(game.money == 50 and game.inventory == {"turnip_seed": 5} and game.day == 1, "new game resets pockets and money")
+	check(game.friends.is_empty() and game.built.is_empty() and not game.talking, "new game resets friends and buildings")
 	return true

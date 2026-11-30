@@ -35,6 +35,7 @@ Hen House: ring a Nest Box with fences + a Pen Gate, put hens in; leave 2 eggs o
 Treasure: bottle at the pond, [M] map, tool 1 twice = Shovel.
 Riding: {interact_click} headbutts. {whistle} blows the Goat Whistle.
 Heists: sneak to see sight cones. {throw_decoy} throws a Squeaky Chicken.
+Neighbours: {interact} chats; a daily gift and favour (see the roadside board) win hearts.
 
 {save} save (also saves every morning and on quit)
 G  graphics: %s  (switching restarts the game)

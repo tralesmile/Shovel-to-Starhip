@@ -60,6 +60,14 @@ func _run() -> void:
 		await _whistle_shot(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=n0"):
+		await _town_before(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=n1"):
+		await _town_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=h2"):
 		await _coop_real_input(p)
 		get_tree().quit()
@@ -2771,3 +2779,117 @@ func _coop_real_input(p: Player) -> void:
 	var again := get_tree().get_first_node_in_group("nest") as NestSpot
 	print("COOP reload: nests ", get_tree().get_nodes_in_group("nest").size(), " eggs ", again.eggs, " penned ", hen.penned)
 	Game.delete_save()
+
+
+## Run 40: what meeting a townsperson looked like, and the roadside where the notice board went.
+func _town_before(p: Player) -> void:
+	var npc := main.get_node("Npc_0") as Npc
+	npc.indoors = false
+	npc.work_spot = Vector3(2.0, 0, 11.0)
+	npc.global_position = npc.work_spot
+	npc.rotation.y = 0.0
+	npc.activity = 2
+	main.set_process(true)
+	await _view(p, 0.45, Vector3(2.0, 0.2, 12.4), 0.0, -0.25, 4.5, "n0_before.png")
+
+
+func _secs(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+## Run 40, played with real input actions: read the board, chat, hand in a favour, give gifts,
+## then the morning parcel.
+func _town_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var box := main.get_node("TalkBox") as TalkBox
+	var board := get_tree().get_first_node_in_group("townboard") as TownBoard
+	await _view(p, 0.45, board.global_position + Vector3(0.0, 0.2, 2.3), 0.0, -0.2, 3.6, "n1a_board.png")
+	p._model.rotation.y = PI
+	await _wait(10)
+	print("target at board: ", p.target)
+	await _tap("interact")
+	await _secs(3.0)
+	await _shot("n1b_board_read.png")
+	box.close()
+	var npc := main.get_node("Npc_0") as Npc
+	var spot := Vector3(-3.0, 0, 11.2)
+	npc.work_spot = spot
+	npc.indoors = false
+	npc.global_position = spot
+	var want := Friendship.favour("Pip", Game.day)
+	Game.add_item(want["item"], int(want["n"]))
+	Game.add_item("meadow_bouquet", 1)
+	Game.add_item("stone", 2)
+	await _view(p, 0.43, spot + Vector3(0.6, 0.2, 1.5), 0.35, -0.22, 4.2, "n1c_favour_flag.png")
+	p._model.rotation.y = atan2(-0.6, -1.5)
+	await _wait(10)
+	print("target at pip: ", p.target.get_prompt(Game) if p.target else "none")
+	var money := Game.money
+	await _tap("interact")
+	await _secs(0.5)
+	print("open=", box.is_open, " talking=", Game.talking, " favour paid ", Game.money - money)
+	await _shot("n1d_typing.png")
+	await _secs(2.8)
+	await _shot("n1e_favour_page.png")
+	var guard := 0
+	while box._page + 1 < box._pages.size() and guard < 12:
+		await _tap("interact")
+		guard += 1
+	await _secs(3.0)
+	var y := p.global_position.y
+	Engine.time_scale = 0.12   # software frames are slow; keep the hearts on screen for the camera
+	await _tap("jump")   # give the bouquet
+	await _wait(3)
+	print("gift left=", Game.count("meadow_bouquet"), " hearts=", Friendship.hearts(Game.friends, "Pip"), " pts=", Game.friends["Pip"]["pts"], " farmer jumped=", p.global_position.y - y > 0.2)
+	await _snap("n1f_gift_love.png")
+	await _wait(4)
+	await _snap("n1g_gift_love2.png")
+	for n in get_tree().get_root().find_children("*", "MeshInstance3D", true, false):
+		if n is HeartPop:
+			print("heart at ", n.global_position, " scale ", n.scale.x, " pip ", npc.global_position)
+	Engine.time_scale = 1.0
+	while box.is_open and guard < 30:
+		await _tap("interact")
+		await _secs(0.1)
+		guard += 1
+	print("closed=", not box.is_open, " talking=", Game.talking)
+	# A second heart, then the morning parcel on the doorstep.
+	Friendship.rec(Game.friends, "Pip")["pts"] = 230
+	Friendship.rec(Game.friends, "Bork")["pts"] = 310
+	Game.advance_day()
+	Game.time_of_day = 0.4
+	var door := board.parcel_spot
+	await _view(p, 0.4, door + Vector3(0.4, 0.2, 2.6), 0.0, -0.45, 4.2, "n1h_parcels.png")
+	var parcels := get_tree().get_nodes_in_group("parcel")
+	print("parcels=", parcels.size())
+	p.global_position = (parcels[0] as Node3D).global_position + Vector3(0, 0.2, 1.0)
+	p._model.rotation.y = PI
+	await _wait(20)
+	var wood := Game.count("turnip_seed")
+	await _tap("interact")
+	await _wait(3)
+	await _snap("n1i_parcel_burst.png")
+	await _secs(2.5)
+	print("seeds gained=", Game.count("turnip_seed") - wood, " parcels left=", Game.parcels.size())
+	Friendship.rec(Game.friends, "Bork")["chat_day"] = 0
+	var bork := main.get_node("Npc_2") as Npc
+	spot = Vector3(-3.0, 0, 9.5)
+	bork.work_spot = spot
+	bork.indoors = false
+	bork.global_position = spot
+	p.global_position = spot + Vector3(0.6, 0.2, 1.5)
+	await _wait(10)
+	Game.add_item("butterfly", 1)
+	box.talk_to(bork)
+	await _secs(2.5)
+	await _shot("n1j_bork.png")
+	print("bork talk open=", box.is_open)
+	for i in 20:
+		if box.gift_choice() == "butterfly":
+			break
+		box.cycle_gift()
+	Engine.time_scale = 0.12
+	box.give_gift()
+	await _wait(5)
+	await _snap("n1k_bork_hate.png")
+	box.close()

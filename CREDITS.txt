@@ -5,3 +5,5 @@ Shovel to Starship - art credits
 Grass models by Kenney (www.kenney.nl) - CC0
 CC0 means free for any use, including commercial. Credit given with thanks.
 Font: Lilita One by Juan Montoreano - SIL Open Font License 1.1 (assets/fonts/license.txt)
+Heart shape in shaders/heart*.gdshader: 2D heart distance function by Inigo Quilez
+  (iquilezles.org, 2D distance functions) - MIT licence, Copyright (c) Inigo Quilez.

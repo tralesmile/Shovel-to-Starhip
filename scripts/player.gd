@@ -24,6 +24,9 @@ const PAD_LOOK_SPEED := 2.6
 var _yaw: float = 0.0
 var _pitch: float = -0.45
 var _zoom: float = 7.0
+var talk_partner: Node3D = null   ## who the conversation camera frames
+var _chat_cam := 0.0
+var _chat_frame := {}
 var _pivot: Node3D
 var _arm: SpringArm3D
 var camera: Camera3D
@@ -524,6 +527,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				barrow.tip(Game, barrow.near_bin())
 			else:
 				_use()
+	elif Game.talking:
+		return   # the talk box has the floor
 	elif event.is_action_pressed("interact"):
 		_use()
 	elif event.is_action_pressed("drop_item"):
@@ -1381,7 +1386,7 @@ func _physics_process(delta: float) -> void:
 	if hauling != null and (not is_instance_valid(hauling) or hauling.hauler != self or Game.in_closet or gravity_scale < 1.0 \
 			or global_position.distance_to(_haul_from) > 3.0):
 		release_trunk()
-	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null and hauling == null, _coyote, _jump_buf, delta)
+	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null and hauling == null and not Game.talking, _coyote, _jump_buf, delta)
 	_coyote = jr["coyote"]
 	_jump_buf = jr["buffer"]
 	if not is_on_floor():
@@ -1403,7 +1408,7 @@ func _physics_process(delta: float) -> void:
 	if floating:
 		velocity.y = maxf(velocity.y, -Critter.CARRY_FALL)
 
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO if Game.talking else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis_yaw := Basis(Vector3.UP, _yaw)
 	var dir := (basis_yaw * Vector3(input.x, 0, input.y))
 	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null
@@ -1583,13 +1588,42 @@ func _ride_sync(delta: float, flat_speed: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
-	_pivot.global_position = _pivot.global_position.lerp(global_position + Vector3(0, 1.4, 0), 12.0 * delta)
-	_pivot.rotation = Vector3(_pitch, _yaw, 0)
-	_arm.spring_length = lerp(_arm.spring_length, Closet.camera_zoom(Game.in_closet, _zoom), 8.0 * delta)
+	# In a conversation the camera swings round to frame both of you above the talk box.
+	var other: Node3D = talk_partner
+	if other != null and (not Game.talking or not is_instance_valid(other)):
+		talk_partner = null
+		other = null
+	_chat_cam = move_toward(_chat_cam, 1.0 if other != null else 0.0, delta * 2.6)
+	if other != null:
+		_chat_frame = TalkBox.chat_frame(global_position, other.global_position, _yaw)
+	var w := smoothstep(0.0, 1.0, _chat_cam)
+	var focus := global_position + Vector3(0, 1.4, 0)
+	var yaw := _yaw
+	var pitch := _pitch
+	var zoom := Closet.camera_zoom(Game.in_closet, _zoom)
+	if w > 0.0 and not _chat_frame.is_empty():
+		focus = focus.lerp(_chat_frame["focus"], w)
+		yaw = lerp_angle(_yaw, _chat_frame["yaw"], w)
+		pitch = lerpf(_pitch, CHAT_PITCH, w)
+		zoom = lerpf(zoom, CHAT_ZOOM, w)
+	_pivot.global_position = _pivot.global_position.lerp(focus, 12.0 * delta)
+	_pivot.rotation = Vector3(pitch, yaw, 0)
+	_arm.spring_length = lerp(_arm.spring_length, zoom, 8.0 * delta)
 	_trauma = max(0.0, _trauma - delta * 1.5)
 	var k := _trauma * _trauma
 	camera.h_offset = randf_range(-1, 1) * 0.25 * k
 	camera.v_offset = randf_range(-1, 1) * 0.25 * k
+
+
+const CHAT_PITCH := -0.2
+const CHAT_ZOOM := 4.3
+
+
+## Face a townsperson and let the camera frame you both until the talk ends.
+func frame_talk(who: Node3D) -> void:
+	talk_partner = who
+	var face := who.global_position - global_position
+	_model.rotation.y = atan2(face.x, face.z)
 
 
 func _find_target() -> void:

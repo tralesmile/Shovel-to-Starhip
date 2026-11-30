@@ -13,6 +13,86 @@ var witness := Witness.new()
 var indoors: bool = true
 var speed: float = 2.0
 var _anim: AnimationPlayer
+var model_path := ""          ## for the talk box portrait
+
+# Conversation: they stop, face you, bob as they babble and react to presents.
+const REACT_TIME := 1.1
+const MODEL_SCALE := 0.72
+var chat_with: Node3D = null
+var talk_spot: TalkSpot = null
+var _chat_bob := 0.0
+var _react_t := 0.0
+var _react_kind := ""
+var _heart_flag: HeartPop = null
+var _flag: MeshInstance3D = null
+
+
+func start_chat(who: Node3D) -> void:
+	chat_with = who
+	chatter()
+
+
+func end_chat() -> void:
+	chat_with = null
+
+
+func chatter() -> void:
+	_chat_bob = 1.0
+
+
+func react(taste: String) -> void:
+	_react_kind = taste
+	_react_t = REACT_TIME
+
+
+## Pure (tested): body offsets for a gift reaction at progress t (0..1).
+## Returns {"hop", "spin", "shake", "squash"}; all zero at both ends.
+static func reaction_pose(kind: String, t: float) -> Dictionary:
+	var p := {"hop": 0.0, "spin": 0.0, "shake": 0.0, "squash": 0.0}
+	if t <= 0.0 or t >= 1.0:
+		return p
+	match kind:
+		"love":
+			p["hop"] = absf(sin(t * TAU)) * 0.55 * (1.0 - t * 0.4)
+			p["spin"] = smoothstep(0.0, 0.75, t) * TAU if t < 0.75 else 0.0
+			p["squash"] = -0.12 * cos(t * TAU * 2.0) * (1.0 - t)
+		"like", "okay":
+			p["hop"] = sin(t * PI) * (0.25 if kind == "like" else 0.1)
+			p["squash"] = -0.07 * sin(t * TAU) * (1.0 - t)
+		"hate":
+			p["shake"] = sin(t * TAU * 3.0) * 0.45 * (1.0 - t)
+			p["squash"] = 0.1 * sin(t * PI)
+	return p
+
+
+func _animate_body(delta: float) -> void:
+	if _body_model == null:
+		return
+	_chat_bob = maxf(0.0, _chat_bob - delta * 8.0)
+	_react_t = maxf(0.0, _react_t - delta)
+	var pose := reaction_pose(_react_kind, 1.0 - _react_t / REACT_TIME if _react_t > 0.0 else 0.0)
+	var sq: float = float(pose["squash"]) + sin(_chat_bob * PI) * 0.055
+	_body_model.scale = Vector3(1.0 + sq * 0.6, 1.0 - sq, 1.0 + sq * 0.6) * MODEL_SCALE
+	_body_model.position.y = CarPhysics.road_height(global_position.x, global_position.z) + float(pose["hop"])
+	_body_model.rotation.y = float(pose["spin"]) + float(pose["shake"])
+
+
+## A little gold heart bobs over their head while you carry what they asked for today.
+func show_favour_flag(on: bool) -> void:
+	if on and _flag == null:
+		_flag = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.4, 0.4)
+		_flag.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/shaders/heart.gdshader")
+		m.set_shader_parameter("colour", Color(1.0, 0.76, 0.16))
+		_flag.material_override = m
+		_flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_flag)
+	if _flag != null:
+		_flag.visible = on
+		_flag.position = Vector3(0, 2.35 + sin(Time.get_ticks_msec() * 0.004) * 0.08, 0)
 
 # Heist awareness: where the valuables are, what they hear and what shows over their head.
 const TURN_SPEED := 4.5
@@ -109,7 +189,8 @@ func _enter_tree() -> void:
 
 
 func setup(model_path: String) -> void:
-	var m := Models.put(self, model_path, Vector3.ZERO, 0.72, 0.0)
+	self.model_path = model_path
+	var m := Models.put(self, model_path, Vector3.ZERO, MODEL_SCALE, 0.0)
 	_body_model = m
 	var found := m.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
@@ -128,6 +209,14 @@ func update_routine(time_of_day: float, delta: float) -> void:
 	var act := Buildings.Schedule.activity_at(time_of_day, wake_shift)
 	var want_in := Buildings.Schedule.is_indoors(act)
 	activity = act
+	if chat_with != null and is_instance_valid(chat_with) and not is_asleep():
+		# Mid-conversation: stand still and look at who is talking.
+		var look := chat_with.global_position - global_position
+		if Vector2(look.x, look.z).length() > 0.1:
+			rotation.y = Stealth.turn_toward(rotation.y, atan2(look.x, look.z), TURN_SPEED * 1.6 * delta)
+		_play("Idle")
+		_animate_body(delta)
+		return
 	if indoors and not want_in:
 		indoors = false
 		global_position = door_outside
@@ -136,16 +225,15 @@ func update_routine(time_of_day: float, delta: float) -> void:
 		goal = home_spot if indoors else door_outside
 	if indoors:
 		global_position = home_spot
-		_stand_on_road()
 		_play("Idle")
 		update_awareness(delta)
+		_animate_body(delta)
 		return
 	var to := goal - global_position
 	to.y = 0.0
 	if to.length() > 0.2:
 		global_position += to.normalized() * min(speed * delta, to.length())
 		rotation.y = atan2(to.x, to.z)
-		_stand_on_road()
 		_play("Walking_A")
 	else:
 		_play("Idle")
@@ -153,11 +241,7 @@ func update_routine(time_of_day: float, delta: float) -> void:
 			indoors = true
 			global_position = home_spot
 	update_awareness(delta)
-
-
-func _stand_on_road() -> void:
-	if _body_model != null:
-		_body_model.position.y = CarPhysics.road_height(global_position.x, global_position.z)
+	_animate_body(delta)
 
 
 ## Sleeping neighbours see nothing (snoring is not a witness statement).
