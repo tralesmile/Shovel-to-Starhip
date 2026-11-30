@@ -102,6 +102,14 @@ func interact(game: GameState) -> void:
 	_refresh()
 
 
+## An arrow thunked into the bark: a shiver and a few leaves.
+func twang_hit() -> void:
+	if felled or _falling:
+		return
+	_wobble = maxf(_wobble, 0.5)
+	FX.burst(self, global_position + Vector3(0, 2.8, 0), Color(0.25, 0.7, 0.35), 8, 0.11, 1.4, -2.0, "box", 160.0)
+
+
 var _shaken_day := -1
 
 

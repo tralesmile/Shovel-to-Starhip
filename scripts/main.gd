@@ -71,6 +71,9 @@ func _ready() -> void:
 	_build_scenery()
 	_build_flowers()
 	_build_critters()
+	var boar := Boar.new()
+	boar.game = Game
+	add_child(boar)
 	_build_lamps()
 	_build_bounds()
 	Graphics.apply_high(env, sun)
@@ -122,8 +125,11 @@ func _ready() -> void:
 	_spawn_player_car()
 	if OS.get_cmdline_user_args().has("--launch-ready"):
 		_playtest_launch_ready()
+	boar.refresh_day()   # the loaded day decides his wallow
 	if OS.get_cmdline_user_args().has("--goose"):
 		_playtest_goose()
+	if OS.get_cmdline_user_args().has("--hunt"):
+		_playtest_hunt()
 	if OS.get_cmdline_user_args().has("--muncher"):
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--sawmill"):
@@ -162,6 +168,22 @@ func _playtest_launch_ready() -> void:
 		Game.add_item(spec[0], spec[1])
 	player.position = (get_node("Spaceport/LaunchConsole") as Node3D).global_position + Vector3(-1.2, 0.5, 1.8)
 	Game.say("Playtest: the Starship is ready. Use the launch console.")
+
+
+## Playtest shortcut (run with  -- --hunt): the Bonk Bow, 18 arrows, and you stand a short
+## walk from today's wallow.
+func _playtest_hunt() -> void:
+	if Game.count("bonk_bow") == 0:
+		Game.add_item("bonk_bow", 1)
+	Game.add_item("plunger_arrow", maxi(0, 18 - Game.count("plunger_arrow")))
+	Game.boar_beaten_day = -1
+	var boar := get_node("Boar") as Boar
+	boar.refresh_day()
+	var near := boar.lair * 0.72
+	player.position = Vector3(near.x, Critter.ground_y(near.x, near.y) + 0.5, near.y)
+	player._yaw = atan2(-(boar.lair.x - near.x), -(boar.lair.y - near.y))
+	Game.set_tool(GameState.Tool.BOW)
+	Game.say("HUNT: [click] hold to draw, release to loose. Follow the hoofprints.")
 
 
 ## Playtest shortcut (run with  -- --goose): ripe crops, a scarecrow to place and Lady

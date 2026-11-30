@@ -81,6 +81,15 @@ func _ready() -> void:
 	if item_id == "sunmint":
 		_build_herb()
 		return
+	if item_id == "truffle" or item_id == "golden_truffle":
+		_build_truffle()
+		return
+	if item_id == "boar_bristle":
+		_build_bristle()
+		return
+	if item_id == "plunger_arrow":
+		_build_loose_arrow()
+		return
 	if BuildWorld.PIECES.has(item_id):
 		_build_bundle()
 		return
@@ -241,6 +250,58 @@ func _build_herb() -> void:
 	add_child(bud)
 
 
+## A knobbly truffle: a cluster of warty lumps (the golden one glows).
+func _build_truffle() -> void:
+	mass = 0.4
+	angular_damp = 3.0
+	var cs := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.15
+	cs.shape = ball
+	add_child(cs)
+	var gold := item_id == "golden_truffle"
+	for k in 7:
+		var a := k * 2.39
+		var lump := Art.sphere(0.13 if k == 0 else 0.07, drop_color(item_id).lightened(0.12 * (k % 3)), 4, 7)
+		if gold:
+			lump.material_override = Art.mat(drop_color(item_id).lightened(0.1 * (k % 3)), true)
+		lump.position = Vector3.ZERO if k == 0 else Vector3(cos(a) * 0.09, sin(k * 1.9) * 0.08, sin(a) * 0.09)
+		add_child(lump)
+
+
+## A little tuft of stiff boar hair tied with red twine.
+func _build_bristle() -> void:
+	mass = 0.25
+	angular_damp = 3.0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.36, 0.14, 0.2)
+	cs.shape = bx
+	add_child(cs)
+	for k in 9:
+		var hair := Art.cylinder(0.004, 0.022, 0.36, drop_color(item_id).lightened(0.1 * (k % 3)), 4)
+		hair.rotation = Vector3(0, 0.16 * (k % 3 - 1), PI * 0.5 + 0.2 * (k / 3 - 1))
+		hair.position = Vector3(0.03, 0.02 * (k / 3 - 1), 0.03 * (k % 3 - 1))
+		add_child(hair)
+	var tie := Art.box(Vector3(0.05, 0.11, 0.13), Color(0.85, 0.2, 0.18))
+	tie.position.x = -0.1
+	add_child(tie)
+
+
+## A dropped arrow lies there looking like an arrow.
+func _build_loose_arrow() -> void:
+	mass = 0.15
+	angular_damp = 4.0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.14, 0.14, PlungerArrow.LENGTH)
+	cs.shape = bx
+	add_child(cs)
+	var m := PlungerArrow.model()
+	m.position.z = -PlungerArrow.LENGTH * 0.5
+	add_child(m)
+
+
 ## A pale board that tumbles out when a log is chopped.
 func _build_plank() -> void:
 	mass = 0.8
@@ -285,6 +346,10 @@ static func drop_color(id: String) -> Color:
 		"hay": return Color(0.93, 0.78, 0.3)
 		"sunmint": return Color(0.45, 0.95, 0.65)
 		"goose_feather": return Color(0.97, 0.96, 0.92)
+		"truffle": return Color(0.3, 0.2, 0.16)
+		"golden_truffle": return Color(1.0, 0.78, 0.2)
+		"boar_bristle": return Color(0.24, 0.14, 0.1)
+		"plunger_arrow": return Color(0.92, 0.16, 0.14)
 		"turnip_seed": return Color(0.7, 0.55, 0.3)
 		"egg":
 			return Color(0.98, 0.95, 0.85)
@@ -302,7 +367,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "hay", "sunmint", "turnip_seed", "goose_feather"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow"]
 
 
 ## Pure (tested): things that come out of a rock and look like it.

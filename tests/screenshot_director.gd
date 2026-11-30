@@ -60,6 +60,14 @@ func _run() -> void:
 		await _whistle_shot(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=a1")):
+		await _hunt_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=a0"):
+		await _hunt_before(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=n0"):
 		await _town_before(p)
 		get_tree().quit()
@@ -2893,3 +2901,163 @@ func _town_shots(p: Player) -> void:
 	await _wait(5)
 	await _snap("n1k_bork_hate.png")
 	box.close()
+
+
+## Run 41 baseline: hunting a rabbit with the slingshot.
+func _hunt_before(p: Player) -> void:
+	Game.add_item("slingshot", 1)
+	Game.add_item("stone", 5)
+	Game.set_tool(GameState.Tool.SLINGSHOT)
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var r := main.get_node("Rabbit_0") as Node3D
+	r.set_process(false)
+	await _view(p, 0.45, r.global_position + Vector3(0.6, 0.3, 5.5), 0.0, -0.25, 6.0, "a0_before.png")
+
+
+## Run 41: the Bonk Bow and Sir Snortsalot. Real physics, scripted string and steps.
+func _hunt_shots(p: Player) -> void:
+	Game.day = 1
+	Game.add_item("bonk_bow", 1)
+	Game.add_item("plunger_arrow", 20)
+	Game.add_item("carrot", 3)
+	Game.set_tool(GameState.Tool.BOW)
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var boar := main.get_node("Boar") as Boar
+	boar.refresh_day()
+	boar.set_process(false)
+	var lair := Vector3(boar.lair.x, 0, boar.lair.y)
+	var home := -lair.normalized()           # from the wallow back towards the farm
+	var yaw_to := atan2(home.x, home.z)      # camera yaw that looks at the wallow
+	var trail_at := boar.tracks.points[int(boar.tracks.points.size() * 0.62)]
+	var next_at := boar.tracks.points[int(boar.tracks.points.size() * 0.62) + 3]
+	var tdir := (next_at - trail_at).normalized()
+	await _view(p, 0.45, trail_at - tdir * 0.6, atan2(-tdir.x, -tdir.z), -0.62, 5.0, "a1_trail.png")
+	# Close-up of the boar rooting in the wallow.
+	boar.heading = atan2(home.x, home.z) + 1.0
+	for i in 8:
+		boar.step(0.05, null)
+		await get_tree().process_frame
+	await _view(p, 0.45, lair + home * 3.4 + Vector3(0, 0.1, 0), yaw_to + 0.25, -0.38, 3.2, "a2_wallow.png")
+	# Drawing the bow at him.
+	var spot := lair + home * 9.0
+	p.global_position = spot + Vector3(0, 0.1, 0)
+	p._yaw = yaw_to
+	p._pitch = -0.3
+	p._zoom = 6.0
+	boar.heading = atan2(home.x, home.z) + 1.4
+	await _wait(20)
+	p.bow_scripted = true
+	Engine.time_scale = 0.25
+	p.start_draw()
+	for i in 60:
+		p._pitch = -0.31
+		await get_tree().process_frame
+	p._bow_held = 1.2
+	await _wait(20)
+	await _shot("a3_draw.png")
+	p._yaw = yaw_to + 0.0
+	p._model.rotation.y = 0.0
+	# He notices and paws: the lane.
+	p.cancel_draw()
+	boar.heading = atan2(home.x, home.z)
+	boar._set_state("paw")
+	for i in 20:
+		boar.step(0.045, p)
+		await get_tree().process_frame
+	p._pitch = -0.55
+	p._zoom = 8.0
+	await _wait(30)
+	await _shot("a4_paw.png")
+	# Jump aside: he thunders past into something.
+	boar.step(0.5, p)
+	var side := Vector3(home.z, 0, -home.x)
+	p.global_position += side * 2.6
+	for i in 6:
+		boar.step(0.05, p)
+		await get_tree().process_frame
+	await _shot("a5_charge.png")
+	boar._crash(boar)
+	for i in 10:
+		boar.step(0.05, p)
+		await get_tree().process_frame
+	await _view(p, 0.45, boar.global_position + side * 2.8 + home * 2.6 + Vector3(0, 0.1, 0), yaw_to + 0.75, -0.42, 4.0, "a6_stunned.png")
+	# Real arrows into the stunned boar.
+	var from := boar.global_position + home * 6.0
+	p.global_position = from + Vector3(0, 0.1, 0)
+	p._yaw = yaw_to
+	p._pitch = -0.36
+	boar.grit = 2
+	boar.t = 0.0
+	await _wait(10)
+	Engine.time_scale = 1.0
+	p.start_draw()
+	await _wait(5)
+	p._bow_held = 1.0
+	var arrow := p.loose_arrow()
+	for i in 40:
+		await get_tree().physics_frame
+		if boar.state == "defeated":
+			break
+	print("arrow hit -> boar state ", boar.state, " grit ", boar.grit, " arrow ", arrow != null)
+	if boar.state != "defeated":
+		boar.take_hit(Game, "arrow", Vector3(0, 0, -1))
+	Engine.time_scale = 0.2
+	for i in 14:
+		boar.step(0.05, p)
+		await get_tree().process_frame
+	await _view(p, 0.45, boar.global_position + home * 3.6 + Vector3(0, 0.1, 0), yaw_to, -0.45, 4.5, "a7_defeat.png")
+	Engine.time_scale = 1.0
+	# Arrows stuck in the ground and a tree, then plucked.
+	var tree := main.get_node("Trees/Tree_00") as Node3D
+	p.global_position = tree.global_position + Vector3(0, 0.1, 7.0)
+	p._yaw = 0.0
+	p._pitch = -0.12
+	await _wait(20)
+	var have := Game.count("plunger_arrow")
+	for k in 5:
+		p._bow_cd = 0.0
+		p.start_draw()
+		await _wait(2)
+		p._bow_held = [1.0, 1.0, 0.3, 0.45, 0.6][k]
+		p._yaw = [0.0, 0.02, -0.12, 0.14, 0.22][k]
+		p.loose_arrow()
+		for i in 30:
+			await get_tree().physics_frame
+	var stuck := get_tree().get_nodes_in_group("arrow_stuck")
+	print("fired 5, arrows ", have, " -> ", Game.count("plunger_arrow"), ", stuck ", stuck.size(), " at ", stuck.map(func(a): return a.global_position))
+	await _view(p, 0.45, tree.global_position + Vector3(2.4, 0.1, 3.6), 0.55, -0.22, 4.0, "a8_stuck.png")
+	var got := Game.count("plunger_arrow")
+	for a in stuck:
+		if is_instance_valid(a):
+			p.global_position = Vector3(a.global_position.x, Critter.ground_y(a.global_position.x, a.global_position.z) + 0.1, a.global_position.z + 1.0)
+			for i in 20:
+				await get_tree().physics_frame
+	print("plucked ", Game.count("plunger_arrow") - got, " back")
+	# A charge that connects: the farmer somersaults.
+	boar.grit = Boar.GRIT
+	boar.scale = Vector3.ONE
+	boar._set_state("root")
+	boar.position = Vector3(44, 0, -3)
+	boar.lair = Vector2(44, -3)
+	boar.charge_dir = Vector3(0, 0, 1)
+	boar.heading = 0.0
+	p.global_position = Vector3(44, 0.1, 0.5)
+	p._yaw = 1.35
+	p._pitch = -0.2
+	p._zoom = 7.0
+	await _wait(30)
+	boar.run = 12.0
+	boar._tossed = false
+	boar._set_state("charge")
+	Engine.time_scale = 0.25
+	for i in 200:
+		boar.step(get_process_delta_time(), p)
+		await get_tree().process_frame
+		if boar.state == "gloat" and boar.t > 0.3:
+			break
+	print("toss -> ", boar.state, " player y ", p.global_position.y)
+	var img := get_viewport().get_texture().get_image()
+	print("airborne y ", p.global_position.y)
+	img.save_png(out_dir.path_join("a9_toss.png"))
+	Engine.time_scale = 1.0

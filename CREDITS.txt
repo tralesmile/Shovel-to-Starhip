@@ -7,3 +7,5 @@ CC0 means free for any use, including commercial. Credit given with thanks.
 Font: Lilita One by Juan Montoreano - SIL Open Font License 1.1 (assets/fonts/license.txt)
 Heart shape in shaders/heart*.gdshader: 2D heart distance function by Inigo Quilez
   (iquilezles.org, 2D distance functions) - MIT licence, Copyright (c) Inigo Quilez.
+
+Run 41 (2026-11-30): Bonk Bow, plunger arrows, Sir Snortsalot, hoofprint trail, mud wallow and aim marker are all original code-built models and shaders; sounds reuse the procedural synth. No third-party assets added.

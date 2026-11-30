@@ -175,6 +175,8 @@ static func make(kind_name: String, variant: int = 0) -> AnimalRig:
 			r._build_goose()
 		"chick":
 			r._build_chick()
+		"boar":
+			r._build_boar()
 		_:
 			r._build_chicken(variant)
 	if r.neck != null:
@@ -346,6 +348,58 @@ func _build_chick() -> void:
 		for toe in [-0.6, 0.0, 0.6]:
 			_rod(hip, Vector3(0, -0.072, 0), Vector3(sin(toe) * 0.035, -0.076, cos(toe) * 0.035), 0.008, 0.004, orange)
 		legs.append(hip)
+
+
+## Sir Snortsalot: a barrel with a bristle mohawk, a dinner-plate snout and two stubby tusks.
+func _build_boar() -> void:
+	var brown := Color(0.42, 0.25, 0.17)
+	var dark := Color(0.22, 0.13, 0.1)
+	var hide := coat(brown, dark, 0.38, 5.5, 8.0)
+	var soft := coat(brown, dark, 0.38, 5.5, 8.0, false)
+	var mane := coat(dark, Color(0.12, 0.07, 0.06), 0.4, 20.0, 1.0)
+	var pink := coat(Color(0.95, 0.55, 0.55), Color.WHITE, 0.0, 1.0, 0.0, false)
+	var ivory := coat(Color(1.0, 0.95, 0.8))
+	var hoof := coat(Color(0.13, 0.09, 0.07), Color.WHITE, 0.0, 1.0, 0.0, false)
+	_ball(body, Vector3(0, 0.56, -0.08), Vector3(0.36, 0.34, 0.5), hide)
+	_ball(body, Vector3(0, 0.66, 0.16), Vector3(0.37, 0.37, 0.34), hide)   # humped shoulders
+	_ball(body, Vector3(0, 0.52, -0.36), Vector3(0.3, 0.29, 0.27), soft)
+	for i in 11:   # mohawk, tallest over the shoulders
+		var z := 0.4 - i * 0.082
+		var top := 0.99 - absf(i - 2.5) * 0.028 - maxf(0.0, i - 6.0) * 0.012
+		var h := 0.23 - absf(i - 2.5) * 0.017
+		_rod(body, Vector3(0, top - 0.08, z), Vector3(0.03 * sin(i * 2.3), top - 0.08 + h, z - 0.09), 0.055, 0.004, mane)
+	neck = _pivot(body, Vector3(0, 0.62, 0.38))
+	head = _pivot(neck, Vector3(0, 0.01, 0.2))
+	_ball(head, Vector3.ZERO, Vector3(0.24, 0.23, 0.25), hide)
+	_ball(head, Vector3(0, -0.06, 0.19), Vector3(0.145, 0.13, 0.17), soft, Vector3(0.12, 0, 0))
+	_rod(head, Vector3(0, -0.065, 0.27), Vector3(0, -0.075, 0.38), 0.12, 0.125, pink)   # snout disc
+	for sx in [-1.0, 1.0]:
+		_ball(head, Vector3(sx * 0.048, -0.072, 0.381), Vector3(0.028, 0.038, 0.012), hoof)   # nostrils
+		_eye(head, Vector3(sx * 0.15, 0.07, 0.17), 0.045, Color(1.0, 0.92, 0.7), false)
+		_ball(head, Vector3(sx * 0.14, 0.145, 0.19), Vector3(0.085, 0.022, 0.05), mane, Vector3(0.2, 0, sx * 0.45))   # grumpy brow
+		var a := Vector3(sx * 0.11, -0.14, 0.24)
+		var b := Vector3(sx * 0.2, -0.13, 0.32)
+		_rod(head, a, b, 0.036, 0.026, ivory)
+		_rod(head, b, Vector3(sx * 0.215, -0.02, 0.35), 0.026, 0.004, ivory)
+		var ear := _pivot(head, Vector3(sx * 0.15, 0.17, -0.03))
+		ear.set_meta("side", sx)
+		_rod(ear, Vector3.ZERO, Vector3(sx * 0.09, 0.17, -0.02), 0.075, 0.006, hide)
+		_ball(ear, Vector3(sx * 0.04, 0.07, 0.035), Vector3(0.03, 0.062, 0.014), pink, Vector3(0, 0, -sx * 0.45))
+		ears.append(ear)
+	jaw = _pivot(head, Vector3(0, -0.17, 0.12))
+	_ball(jaw, Vector3(0, -0.01, 0.08), Vector3(0.09, 0.04, 0.13), soft)
+	tail = _pivot(body, Vector3(0, 0.66, -0.6))
+	_rod(tail, Vector3.ZERO, Vector3(0, 0.12, -0.09), 0.028, 0.018, soft)
+	_rod(tail, Vector3(0, 0.12, -0.09), Vector3(0.06, 0.12, -0.03), 0.018, 0.012, soft)
+	_ball(tail, Vector3(0.07, 0.11, -0.01), Vector3.ONE * 0.045, mane)
+	for pt in [Vector2(-0.2, 0.2), Vector2(0.2, 0.2), Vector2(-0.19, -0.34), Vector2(0.19, -0.34)]:
+		var hip := _pivot(body, Vector3(pt.x, 0.4, pt.y))
+		_rod(hip, Vector3(0, 0.06, 0), Vector3(0, -0.2, 0), 0.115, 0.056, soft)
+		var knee := _pivot(hip, Vector3(0, -0.2, 0))
+		_rod(knee, Vector3.ZERO, Vector3(0, -0.14, 0.01), 0.055, 0.045, soft)
+		_rod(knee, Vector3(0, -0.12, 0.01), Vector3(0, -0.2, 0.02), 0.055, 0.07, hoof)
+		legs.append(hip)
+		knees.append(knee)
 
 
 ## Lady Honksworth: a long S of a neck, orange bill and a very judgemental eye.

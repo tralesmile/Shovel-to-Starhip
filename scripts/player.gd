@@ -136,6 +136,7 @@ func _build_model() -> void:
 	_hand_items[GameState.Tool.BUILD] = _make_hammer()
 	_hand_items[GameState.Tool.SLINGSHOT] = _make_slingshot()
 	_hand_items[GameState.Tool.SHOVEL] = _make_shovel()
+	_hand_items[GameState.Tool.BOW] = _make_hand_bow()
 	_hand_items[GameState.Tool.WATER] = Models.put(_hand, Models.MED + "bucket_water.gltf", Vector3(0, -0.05, 0), 3.2)
 	_hand_items[GameState.Tool.SEEDS] = Models.put(_hand, Models.MED + "sack.gltf", Vector3(0, 0, 0), 3.0)
 
@@ -333,6 +334,196 @@ func _make_slingshot() -> Node3D:
 	band.position = Vector3(0, 0.55, 0)
 	s.add_child(band)
 	return s
+
+
+func _make_hand_bow() -> Node3D:
+	var holder := Node3D.new()
+	_hand.add_child(holder)
+	var bow := BowModel.new()
+	bow.set_draw(0.0, false)
+	bow.rotation = Vector3(0.5, PI * 0.5, 0)
+	bow.position = Vector3(0, 0.25, 0)
+	holder.add_child(bow)
+	return holder
+
+
+# ---------------------------------------------------------------- Gran's Bonk Bow
+
+const BOW_ZOOM := 3.8
+const BOW_FOV := 52.0
+const BOW_SHOULDER := 0.85
+const BOW_WALK := 0.45        ## walking pace while the string is back
+
+var _bow_held := -1.0         ## < 0 not drawing, else seconds on the string
+var _bow_rig: BowModel
+var _aim_arc: AimArc
+var _aim_w := 0.0             ## 0..1 blend into the over-the-shoulder camera
+var _bow_cd := 0.0
+var _bow_creak := 0
+
+
+func bow_drawing() -> bool:
+	return _bow_held >= 0.0
+
+
+func bow_power() -> float:
+	return PlungerArrow.draw_power(maxf(_bow_held, 0.0), Game.count("longshot_string") > 0)
+
+
+func bow_prompt() -> String:
+	var n := Game.count("plunger_arrow")
+	if bow_drawing():
+		return "Release to loose  -  {crouch} lets the string down  (%d arrows)" % n
+	if n <= 0:
+		return "No arrows! Craft more at the workbench, or pluck up the ones you shot."
+	return "Hold {use} to draw the bow  (%d arrows)" % n
+
+
+func start_draw() -> bool:
+	if bow_drawing() or _bow_cd > 0.0 or vehicle != null or mount != null:
+		return false
+	if Game.count("plunger_arrow") <= 0:
+		Game.say("No arrows! Craft Plunger Arrows at the workbench (1 wood + 1 stone).")
+		return false
+	_bow_held = 0.0
+	_bow_creak = 0
+	Sfx.play_on(self, "creak", 1.5)
+	return true
+
+
+func cancel_draw() -> void:
+	_bow_held = -1.0
+
+
+## The aim, including the wobble of tired arms.
+func _bow_aim() -> Array:
+	var longshot := Game.count("longshot_string") > 0
+	var sw := PlungerArrow.sway(maxf(_bow_held, 0.0), longshot)
+	var yaw := _yaw + sw.x
+	var v := PlungerArrow.launch_velocity(yaw, _pitch + sw.y, bow_power(), longshot)
+	var flat := Vector3(v.x, 0, v.z).normalized()
+	var right := Vector3(-flat.z, 0, flat.x)
+	var start := global_position + Vector3(0, 1.3, 0) + flat * 0.7 + right * 0.2
+	return [start, v, flat]
+
+
+## Let go of the string. Returns the arrow, or null if it was only a twitch.
+func loose_arrow() -> PlungerArrow:
+	if not bow_drawing():
+		return null
+	var longshot := Game.count("longshot_string") > 0
+	if not PlungerArrow.looses(_bow_held, longshot) or not Game.remove_item("plunger_arrow", 1):
+		_bow_held = -1.0
+		return null
+	var aim := _bow_aim()
+	var power := bow_power()
+	_bow_held = -1.0
+	_bow_cd = 0.35
+	var arrow := PlungerArrow.new()
+	arrow.game = Game
+	arrow.shooter = self
+	arrow.vel = aim[1]
+	get_parent().add_child(arrow)
+	arrow.global_position = aim[0]
+	arrow._point()
+	Game.shake.emit(0.05 + 0.12 * power)
+	Sfx.play_on(self, "swish", 1.3 + 0.4 * power)
+	Sfx.play_on(self, "boing", 2.1)
+	play_action("Throw", 0.3)
+	_squash = 0.93
+	return arrow
+
+
+func _bow_tick(delta: float) -> void:
+	_bow_cd = maxf(0.0, _bow_cd - delta)
+	if bow_drawing():
+		if Game.current_tool != GameState.Tool.BOW or vehicle != null or mount != null or Game.talking or Game.in_closet or _blast_time > 0.0:
+			cancel_draw()
+		elif Input.is_action_pressed("crouch") and Input.is_action_just_pressed("crouch"):
+			cancel_draw()
+		elif not _bow_input_held():
+			loose_arrow()
+		else:
+			_bow_held += delta
+			var p := bow_power()
+			var stage := int(p * 3.0)
+			if stage > _bow_creak:
+				_bow_creak = stage
+				if stage >= 3:
+					Sfx.play_on(self, "tick", 1.7)
+					FX.burst(self, global_position + Vector3(0, 1.9, 0), Color(0.8, 1.0, 0.6), 6, 0.05, 1.4, -1.0, "sphere", 180.0)
+				else:
+					Sfx.play_on(self, "creak", 1.5 + 0.25 * stage)
+	var drawing := bow_drawing()
+	_aim_w = move_toward(_aim_w, 1.0 if drawing else 0.0, delta * 5.0)
+	if drawing:
+		if _bow_rig == null:
+			_bow_rig = BowModel.new()
+			_model.add_child(_bow_rig)
+			_aim_arc = AimArc.new()
+			add_child(_aim_arc)
+		var aim := _bow_aim()
+		var v: Vector3 = aim[1]
+		_model.rotation.y = atan2(v.x, v.z)
+		_bow_rig.visible = true
+		# Model space is scaled and turned with the farmer: the bow sits out in front, tipped to the aim.
+		_bow_rig.position = Vector3(-0.72, 1.16, 0.45)
+		_bow_rig.scale = Vector3.ONE * 1.2
+		_bow_rig.rotation = Vector3(-atan2(v.y, Vector2(v.x, v.z).length()), 0, -0.22)
+		_bow_rig.set_draw(bow_power(), true)
+		_aim_arc.show_arc(aim[0], v, bow_power(), [get_rid()], delta)
+		var held: Node3D = _hand_items.get(GameState.Tool.BOW)
+		if held != null:
+			held.visible = false
+	elif _bow_rig != null and _bow_rig.visible:
+		_bow_rig.visible = false
+		_aim_arc.hide_arc()
+		_on_tool_changed(Game.current_tool)
+
+
+## Scripted runs and tests can hold the string without a real button.
+var bow_scripted := false
+
+
+func _bow_input_held() -> bool:
+	return bow_scripted or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_action_pressed("interact") \
+		or Input.is_action_pressed("interact_click")
+
+
+# ---------------------------------------------------------------- tossed by a boar
+
+var _flip := 0.0
+
+
+## Sir Snortsalot got you: up and over you go. Something falls out of your pockets.
+func boar_toss(v: Vector3) -> void:
+	cancel_draw()
+	blast_knock(v, false)
+	_blast_time = 0.7
+	_flip = TAU
+	Game.shake.emit(0.6)
+	FX.hit_stop(get_tree(), 0.7)
+	Sfx.play_on(self, "boing", 0.6)
+	FX.burst(self, global_position + Vector3(0, 0.8, 0), Color(1.0, 0.9, 0.3), 10, 0.1, 4.0, -5.0, "box", 160.0)
+	var loose: Array = []
+	for id in ["truffle", "turnip", "carrot", "tomato", "wood", "stone", "hay", "egg", "rabbit_meat", "plank"]:
+		if Game.count(id) > 0:
+			loose.append(id)
+	if loose.is_empty():
+		Game.say("WHEEEE! Sir Snortsalot is very pleased with himself.")
+		return
+	var lost: String = loose[randi() % loose.size()]
+	Game.remove_item(lost, 1)
+	var item := WoodLog.new()
+	item.game = Game
+	item.item_id = lost
+	item.chunk_color = Color(0, 0, 0, 0) if lost == "wood" else WoodLog.drop_color(lost)
+	get_parent().add_child(item)
+	# It must not collide with you on the way out, or it pins you to the grass.
+	item.add_collision_exception_with(self)
+	item.global_position = global_position + Vector3(0, 1.6, 0)
+	item.pop()
+	Game.say("WHEEEE! %s flies out of your pocket." % Game.item_name(lost))
 
 
 var _shovel_blade_mat: StandardMaterial3D
@@ -721,7 +912,7 @@ var _blast_time := 0.0
 
 
 ## Caught in your own blast: launched, eyebrows singed. No damage.
-func blast_knock(v: Vector3) -> void:
+func blast_knock(v: Vector3, singe: bool = true) -> void:
 	if barrow != null:
 		barrow.spill(5, 1.0 if randf() < 0.5 else -1.0)
 		release_barrow()
@@ -734,7 +925,7 @@ func blast_knock(v: Vector3) -> void:
 	velocity = v
 	_blast_time = 0.45
 	_coyote = 0.0
-	if v.length() > 7.0:
+	if singe and v.length() > 7.0:
 		Game.say("You have been rapidly relocated. Eyebrows: singed.")
 
 
@@ -1065,6 +1256,9 @@ func _use() -> void:
 			if a != "":
 				play_action(a, 0.45)
 		return
+	if Game.current_tool == GameState.Tool.BOW and target == null:
+		start_draw()
+		return
 	if Game.current_tool == GameState.Tool.SLINGSHOT:
 		if _sling_charge < 0.0 and Pebble.can_fire(Game.count("slingshot"), Game.count("stone"), _sling_cd):
 			_sling_charge = 0.0   # start drawing; release fires
@@ -1092,6 +1286,16 @@ func _use() -> void:
 			play_action("1H_Melee_Attack_Chop", 0.5)
 			gs.bonk(Game)
 			FX.hit_stop(get_tree(), 0.55)
+			return
+	if _action_time <= 0.0 and Game.current_tool != GameState.Tool.BUILD:
+		var hog := _boar_ahead()
+		if hog != null:
+			var th := hog.global_position - global_position
+			_model.rotation.y = atan2(th.x, th.z)
+			play_action("1H_Melee_Attack_Chop", 0.55)
+			if hog.take_hit(Game, "swing", th) > 0:
+				FX.hit_stop(get_tree(), 0.55)
+				Game.shake.emit(0.3)
 			return
 	if target == null and _action_time <= 0.0:
 		var rb := _rabbit_ahead()
@@ -1266,6 +1470,17 @@ func _crate_ahead() -> PropCrate:
 	return best
 
 
+## Sir Snortsalot, if his bulk is within swinging reach in front of you.
+func _boar_ahead() -> Boar:
+	var forward := Vector3(sin(_model.rotation.y), 0, cos(_model.rotation.y))
+	var probe := global_position + forward * 1.0
+	for n in get_tree().get_nodes_in_group("boar"):
+		var b := n as Boar
+		if b.can_be_hit() and Vector2(probe.x - b.global_position.x, probe.z - b.global_position.z).length() < 1.4:
+			return b
+	return null
+
+
 ## The goose, if she is on the ground within swatting reach in front of you.
 func _goose_ahead() -> Goose:
 	var forward := Vector3(sin(_model.rotation.y), 0, cos(_model.rotation.y))
@@ -1350,6 +1565,7 @@ func _drive(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_sling_cd = maxf(0.0, _sling_cd - delta)
+	_bow_tick(delta)
 	_bomb_cd = maxf(0.0, _bomb_cd - delta)
 	_blast_time = maxf(0.0, _blast_time - delta)
 	_ram_cd = maxf(0.0, _ram_cd - delta)
@@ -1424,6 +1640,8 @@ func _physics_process(delta: float) -> void:
 		speed *= FX.carry_speed_mult(Game.carry_weight(), Game.carry_free())
 	if hauling != null:
 		speed *= FelledTrunk.haul_speed_mult(hauling.sections)
+	if bow_drawing():
+		speed *= BOW_WALK
 	_squash = lerpf(_squash, 1.0, 10.0 * delta)
 	_model.scale.y = lerpf(_model.scale.y, (0.7 if crouching else 1.0) * _squash, 12.0 * delta)
 	speed *= Critter.CARRY_DRIFT if floating else FX.glide_speed_mult(gliding)
@@ -1454,7 +1672,8 @@ func _physics_process(delta: float) -> void:
 		velocity.x = next.x
 		velocity.z = next.y
 		if dir.length() > 0.01:
-			_model.rotation.y = lerp_angle(_model.rotation.y, atan2(dir.x, dir.z), 12.0 * delta)
+			if not bow_drawing():
+				_model.rotation.y = lerp_angle(_model.rotation.y, atan2(dir.x, dir.z), 12.0 * delta)
 	_skid_puff = maxf(0.0, _skid_puff - delta)
 	if skidding:
 		if not was_skid:
@@ -1513,7 +1732,9 @@ func _physics_process(delta: float) -> void:
 		_ram_tick(flat_speed)
 		fov_want = 82.0 if flat_speed > 10.0 else 68.0
 		_dust.emitting = false
-	camera.fov = lerp(camera.fov, fov_want, 4.0 * delta)
+	if _aim_w > 0.0:   # the world narrows as the string comes back
+		fov_want = lerpf(fov_want, BOW_FOV - 3.0 * bow_power(), smoothstep(0.0, 1.0, _aim_w))
+	camera.fov = lerp(camera.fov, fov_want, (9.0 if _aim_w > 0.0 else 4.0) * delta)
 	_update_camera(delta)
 	if mount != null or held_pet != null:
 		target = null
@@ -1542,6 +1763,15 @@ func _update_lean(delta: float, speed: float) -> void:
 	_lean = _lean.lerp(want, minf(1.0, 10.0 * delta))
 	_model.rotation.x = _lean.x
 	_model.rotation.z = _lean.y
+	if _flip > 0.0 and mount == null:
+		# A full somersault about his middle while airborne from a toss.
+		_flip = maxf(0.0, _flip - delta * 8.5)
+		var spin := TAU - _flip
+		_model.rotation.x += spin
+		var pivot := Vector3(0, 0.75, 0)
+		_model.position = pivot - Basis.from_euler(Vector3(spin, _model.rotation.y, 0)) * pivot
+		if _flip <= 0.0:
+			_model.position = Vector3.ZERO
 
 
 ## Landed on a hay bale? Boing.
@@ -1608,6 +1838,9 @@ func _update_camera(delta: float) -> void:
 		zoom = lerpf(zoom, CHAT_ZOOM, w)
 	_pivot.global_position = _pivot.global_position.lerp(focus, 12.0 * delta)
 	_pivot.rotation = Vector3(pitch, yaw, 0)
+	var aim := smoothstep(0.0, 1.0, _aim_w)
+	zoom = lerpf(zoom, BOW_ZOOM, aim)
+	_arm.position.x = BOW_SHOULDER * aim
 	_arm.spring_length = lerp(_arm.spring_length, zoom, 8.0 * delta)
 	_trauma = max(0.0, _trauma - delta * 1.5)
 	var k := _trauma * _trauma

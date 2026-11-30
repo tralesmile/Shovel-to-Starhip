@@ -171,6 +171,7 @@ func _build_icons() -> void:
 		_hammer_model(),
 		_slingshot_model(),
 		_shovel_model(),
+		_bow_icon(),
 	]
 	for m in models:
 		var root3d: Node3D = m.get_parent() if m.get_parent() else m
@@ -201,6 +202,15 @@ func _build_icons() -> void:
 		we.environment = e
 		vp.add_child(we)
 		_icons.append(vp.get_texture())
+
+
+func _bow_icon() -> Node3D:
+	var holder := Node3D.new()
+	var bow := BowModel.new()
+	bow.set_draw(0.55)
+	bow.rotation = Vector3(0, -PI * 0.5, -0.6)
+	holder.add_child(bow)
+	return holder
 
 
 func _pickaxe_model() -> Node3D:
@@ -415,6 +425,8 @@ func _process(delta: float) -> void:
 		_prompt.text = InputPrompts.format(InputPrompts.prompt_text(bw.prompt(), InputPrompts.use_pad), InputPrompts.use_pad)
 	elif player and player.mount != null:
 		_prompt.text = InputPrompts.format("[{interact}] Hop off  |  {interact_click} headbutt  |  {sprint} gallop  |  {jump} jump", InputPrompts.use_pad)
+	elif player and player.mount == null and Game.current_tool == GameState.Tool.BOW and player.target == null and player.is_on_foot_and_free():
+		_prompt.text = InputPrompts.format(player.bow_prompt(), InputPrompts.use_pad)
 	elif player and player.held_pet != null:
 		_prompt.text = InputPrompts.format("[{interact}] Throw chicken ({crouch} + {interact} sets it down)  |  hold {jump} to float", InputPrompts.use_pad)
 	elif player and player.target:
@@ -587,7 +599,8 @@ func _refresh() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.set_corner_radius_all(10)
 		var shovel := i == GameState.Tool.HOE and Game.current_tool == GameState.Tool.SHOVEL
-		if i == Game.current_tool or shovel:
+		var bow := i == GameState.Tool.SLINGSHOT and Game.tool_label(i) == "Bonk Bow"
+		if i == Game.current_tool or shovel or (bow and Game.current_tool == GameState.Tool.BOW):
 			sb.bg_color = Color(1.0, 0.75, 0.25, 0.9)
 			sb.set_border_width_all(3)
 			sb.border_color = Color.WHITE
@@ -598,6 +611,10 @@ func _refresh() -> void:
 			var pic := _slots[i].find_children("*", "TextureRect", true, false)
 			if not pic.is_empty():
 				(pic[0] as TextureRect).texture = _icons[GameState.Tool.SHOVEL] if shovel else _icons[GameState.Tool.HOE]
+		if i == GameState.Tool.SLINGSHOT:
+			var pic2 := _slots[i].find_children("*", "TextureRect", true, false)
+			if not pic2.is_empty():
+				(pic2[0] as TextureRect).texture = _icons[GameState.Tool.BOW] if bow else _icons[GameState.Tool.SLINGSHOT]
 		var lab := _slots[i].find_children("*", "Label", true, false)
 		if lab.size() > 1:
 			lab[1].text = Game.tool_label(i).replace(" ", "\n")

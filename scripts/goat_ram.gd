@@ -61,6 +61,12 @@ static func strike(tree: SceneTree, game: GameState, from: Vector3, yaw: float, 
 			done[r] = true
 			r.bonk(game)
 			n += 1
+	for node in tree.get_nodes_in_group("boar"):
+		var hog := node as Boar
+		if hog != null and not done.has(hog) and hog.can_be_hit() and in_front(from, yaw, hog.global_position, REACH + 0.6):
+			done[hog] = true
+			hog.take_hit(game, "ram", v)
+			n += 1
 	for group in ["pickup", "giantball", "boulder"]:
 		for node in tree.get_nodes_in_group(group):
 			var b := node as RigidBody3D

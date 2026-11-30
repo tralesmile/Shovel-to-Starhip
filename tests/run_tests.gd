@@ -25,6 +25,7 @@ func _run() -> void:
 		"test_haul_rules", "test_sawmill",
 		"test_treasure_rules", "test_treasure_hunt", "test_shovel_tool",
 		"test_hen_pen_rules", "test_hen_house",
+		"test_bow_rules", "test_bow_crafting_and_slot", "test_boar_rules", "test_boar_fight",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
@@ -70,6 +71,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_hauling_on_real_ground() == true, "test_hauling_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_hunt_on_real_ground() == true, "test_hunt_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -5112,4 +5116,226 @@ func test_new_game_resets() -> bool:
 	game.new_game(false)   # leave any real save file on this machine alone
 	check(game.money == 50 and game.inventory == {"turnip_seed": 5} and game.day == 1, "new game resets pockets and money")
 	check(game.friends.is_empty() and game.built.is_empty() and not game.talking, "new game resets friends and buildings")
+	return true
+
+
+# ---------------------------------------------------------------- Gran's Bonk Bow and Sir Snortsalot
+
+func test_bow_rules() -> bool:
+	check(PlungerArrow.draw_power(0.0) == 0.0 and PlungerArrow.draw_power(5.0) == 1.0, "draw runs 0..1")
+	check(PlungerArrow.draw_power(0.45, true) > PlungerArrow.draw_power(0.45), "the Longshot String draws quicker")
+	check(not PlungerArrow.looses(0.1) and PlungerArrow.looses(0.25), "a twitch lets the string down, a real pull shoots")
+	check(PlungerArrow.speed_for(1.0) > PlungerArrow.speed_for(0.3) and PlungerArrow.speed_for(1.0, true) > PlungerArrow.speed_for(1.0), "more draw and the Longshot fly faster")
+	check(PlungerArrow.sway(1.0) == Vector2.ZERO and PlungerArrow.sway(PlungerArrow.FULL_DRAW + PlungerArrow.STEADY_TIME - 0.05) == Vector2.ZERO, "steady at first")
+	var worst := 0.0
+	for i in 60:
+		worst = maxf(worst, PlungerArrow.sway(5.0 + i * 0.05).length())
+	check(worst > 0.015 and worst <= PlungerArrow.SWAY_MAX * 1.3, "tired arms wobble, but only a little (%.3f)" % worst)
+	var v := PlungerArrow.launch_velocity(0.0, -0.3, 1.0)
+	check(v.z < -30.0 and absf(v.x) < 0.01, "flies where the camera looks")
+	check(PlungerArrow.launch_velocity(0.0, -0.1, 1.0).y > v.y, "looking higher lofts it")
+	var arc := PlungerArrow.simulate(Vector3(0, 1.3, 0), PlungerArrow.launch_velocity(0.0, -0.3, 1.0), 0.0)
+	var weak := PlungerArrow.simulate(Vector3(0, 1.3, 0), PlungerArrow.launch_velocity(0.0, -0.3, 0.2), 0.0)
+	check(arc[arc.size() - 1].y < 0.0 and -arc[arc.size() - 1].z > -weak[weak.size() - 1].z + 5.0, "a full draw lands much farther")
+	check(PlungerArrow.twang(0.03) != 0.0 and absf(PlungerArrow.twang(0.75)) < 0.01 and PlungerArrow.twang(2.0) == 0.0, "it twangs and settles")
+	check(PlungerArrow.can_pluck(Vector3.ZERO, Vector3(1, 2.5, 0), 1.0), "pluck one out of a tree trunk")
+	check(not PlungerArrow.can_pluck(Vector3.ZERO, Vector3(1, 0, 0), 0.2) and not PlungerArrow.can_pluck(Vector3.ZERO, Vector3(3, 0, 0), 2.0) \
+		and not PlungerArrow.can_pluck(Vector3.ZERO, Vector3(0, 6, 0), 2.0), "not instantly, not from afar, not from up high")
+	var rest := BowModel.nock_point(0.0)
+	check(BowModel.nock_point(1.0).z < rest.z - 0.3, "the string pulls back")
+	check(BowModel.limb_point(1.0, 1.0, 1.0).z < BowModel.limb_point(1.0, 1.0, 0.0).z, "the limbs bend")
+	check(is_equal_approx(BowModel.limb_point(1.0, 0.7, 0.5).y, -BowModel.limb_point(-1.0, 0.7, 0.5).y), "limbs mirror")
+	var line := PackedVector3Array([Vector3.ZERO, Vector3(2, 0, 0), Vector3(4, 0, 0)])
+	var dots := AimArc.resample(line, 1.0, 0.5, 10)
+	check(dots.size() == 4 and is_equal_approx(dots[3].x, 3.5), "aim dots are evenly spaced")
+	check(AimArc.resample(line, 0.1, 0.0, 5).size() == 5, "and capped")
+	return true
+
+
+func test_bow_crafting_and_slot() -> bool:
+	var ids := {}
+	for i in GameState.RECIPES.size():
+		ids[GameState.RECIPES[i]["id"]] = i
+	game.add_item("plank", 3)
+	game.add_item("hay", 2)
+	game.add_item("stone", 2)
+	game.add_item("wood", 1)
+	check(game.craft(ids["plunger_arrow"]) and game.count("plunger_arrow") == 6, "six arrows from a log and a stone")
+	check(game.craft(ids["bonk_bow"]) and game.count("bonk_bow") == 1, "craft the bow (even after the arrows)")
+	check(ids["bonk_bow"] in game.owned_once_recipes(), "only one bow")
+	game.set_tool(GameState.Tool.HOE)
+	game.press_tool(GameState.Tool.SLINGSHOT)
+	check(game.current_tool == GameState.Tool.BOW, "with no slingshot, [7] is the bow")
+	check(game.tool_label(GameState.Tool.SLINGSHOT) == "Bonk Bow", "slot 7 names it")
+	game.add_item("slingshot", 1)
+	game.press_tool(GameState.Tool.SLINGSHOT)
+	check(game.current_tool == GameState.Tool.SLINGSHOT and game.tool_label(GameState.Tool.SLINGSHOT) == "Slingshot", "[7] again swaps back")
+	game.press_tool(GameState.Tool.SLINGSHOT)
+	check(game.current_tool == GameState.Tool.BOW, "and forth")
+	game.set_tool(GameState.Tool.HOE)
+	game.press_tool(GameState.Tool.SLINGSHOT)
+	check(game.current_tool == GameState.Tool.SLINGSHOT, "owning both, [7] starts on the slingshot")
+	game.remove_item("bonk_bow", 1)
+	game.set_tool(GameState.Tool.BOW)
+	check(game.current_tool == GameState.Tool.SLINGSHOT, "no bow, no bow tool")
+	game.boar_beaten_day = 4
+	game.boar_wins = 2
+	var data: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.from_dict({})
+	check(game.boar_beaten_day == -1 and game.boar_wins == 0, "an old save has a boar to hunt")
+	game.from_dict(data)
+	check(game.boar_beaten_day == 4 and game.boar_wins == 2, "the hunt is saved")
+	for id in ["truffle", "golden_truffle", "boar_bristle", "plunger_arrow"]:
+		check(game.item_name(id) != id and id in GameState.DROPPABLE, "%s is a real item" % id)
+	return true
+
+
+func test_boar_rules() -> bool:
+	for day in range(1, 12):
+		var i := Boar.lair_index(day)
+		check(i >= 0 and i < Boar.LAIRS.size() and i != Boar.lair_index(day + 1), "a new wallow each day")
+	for lair in Boar.LAIRS:
+		check(not Terrain.is_water(lair.x, lair.y) and lair.length() > 30.0 and lair.length() < Terrain.FLAT_RADIUS + 12.0, "wallow %s is dry meadow" % str(lair))
+		var pts := BoarTracks.trail(lair, 7)
+		check(pts.size() > 12, "a trail leads to %s" % str(lair))
+		check(pts[0].length() < lair.length() * 0.6 and pts[pts.size() - 1].distance_to(lair) < 4.5, "from near home to the wallow")
+		var gap := 0.0
+		for k in range(1, pts.size()):
+			gap = maxf(gap, pts[k].distance_to(pts[k - 1]))
+		check(gap < 2.0, "with no gaps to lose it in (%.2f)" % gap)
+	check(Boar.is_out(3, 2) and not Boar.is_out(3, 3), "beaten means gone for the day")
+	check(Boar.notice_range(true, true, false) < Boar.notice_range(true, false, false) and Boar.notice_range(true, false, false) < Boar.notice_range(false, false, false) \
+		and Boar.notice_range(false, false, true) > Boar.NOTICE, "sneak, hide in grass, or sprint and be heard")
+	check(Boar.grit_cost("root", "arrow") == 1 and Boar.grit_cost("stunned", "arrow") == 2 and Boar.grit_cost("stunned", "swing") == 2, "stars double a hit")
+	check(Boar.grit_cost("paw", "swing") == 0 and Boar.grit_cost("sulk", "arrow") == 0, "swings bounce off, a sulker is left alone")
+	var f := Vector3(0, 0, 1)
+	check(Boar.charge_catches(Vector3(0.3, 0, 0.8), f), "in the lane: caught")
+	check(not Boar.charge_catches(Vector3(1.6, 0, 0.8), f), "side-stepped")
+	check(not Boar.charge_catches(Vector3(0, 1.0, 0.8), f), "jumped clean over")
+	check(not Boar.charge_catches(Vector3(0, 0, -1.0), f), "behind him is safe")
+	check(PlungerArrow.LENGTH > 0.0 and Boar.charge_length(2.0) == 7.0 and Boar.charge_length(30.0) == Boar.CHARGE_RUN, "he overshoots, within limits")
+	var toss := Boar.toss_velocity(Vector3(0.4, 0, 0.5), f)
+	check(toss.y > 5.0 and toss.z > 0.0 and toss.x > 0.0, "tossed up, forward and off to your side")
+	var hoard := Boar.drops(0.1, 0.9, false)
+	check(hoard[0] == {"item": "truffle", "amount": 2} and hoard.size() == 2, "a modest hoard")
+	check(Boar.drops(0.9, 0.05, true).size() == 4, "a clean finish and a lucky roll pay more")
+	return true
+
+
+func test_boar_fight() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var hog := Boar.new()
+	hog.game = game
+	world.add_child(hog)
+	hog.set_process(false)
+	var lair: Vector2 = Boar.LAIRS[Boar.lair_index(game.day)]
+	check(hog.state == "root" and Vector2(hog.position.x, hog.position.z).distance_to(lair) < 0.1, "he starts in today's wallow")
+	check(hog.tracks.points.size() > 12 and hog.tracks.near_trail(hog.tracks.points[3]), "his prints are laid")
+	check(hog.hit_by(hog.global_position + Vector3(0, 0.6, 0)) and not hog.hit_by(hog.global_position + Vector3(0, 2.4, 0)), "arrows must hit his bulk")
+	check(hog.take_hit(game, "swing") == 0 and hog.grit == Boar.GRIT and hog.state == "alert", "a swing at a calm boar only annoys him")
+	for i in 20:
+		hog.step(0.05, null)
+	check(hog.state == "paw", "alert, then he paws the ground (%s)" % hog.state)
+	hog.step(Boar.PAW_TIME + 0.05, null)
+	check(hog.state == "charge", "then he charges")
+	var from := hog.position
+	for i in 60:
+		hog.step(0.05, null)
+		if hog.state != "charge":
+			break
+	check(hog.state == "skid" and from.distance_to(hog.position) > 5.0, "a miss ends in a skid")
+	check(hog.take_hit(game, "arrow") == 1 and hog.grit == Boar.GRIT - 1, "an arrow takes a point of grit")
+	hog._set_state("stunned")
+	check(hog.take_hit(game, "arrow") == 2 and hog.grit == 1, "stunned: two")
+	var before := world.get_children().filter(func(n): return n is WoodLog).size()
+	hog.take_hit(game, "arrow")
+	check(hog.state == "defeated" and game.boar_beaten_day == game.day and game.boar_wins == 1, "beaten")
+	var loot := world.get_children().filter(func(n): return n is WoodLog)
+	check(loot.size() - before >= 3 and loot.any(func(n): return n.item_id == "truffle") and loot.any(func(n): return n.item_id == "boar_bristle"), "his hoard pops out as pick-ups")
+	check(hog.take_hit(game, "arrow") == 0 and not hog.can_be_hit(), "no kicking a flopped boar")
+	for i in 220:
+		hog.step(0.05, null)
+		if hog.state == "gone":
+			break
+	check(hog.state == "gone", "he sulks off")
+	hog.refresh_day()
+	check(hog.state == "gone", "and stays gone today")
+	game.boar_beaten_day = -1
+	hog._process(0.016)
+	check(hog.state == "root", "a New Game brings him straight back")
+	game.boar_beaten_day = game.day
+	hog.refresh_day()
+	game.day += 1
+	hog.refresh_day()
+	check(hog.state == "root" and hog.grit == Boar.GRIT and hog.scale == Vector3.ONE, "back tomorrow, full of grit")
+	world.free()
+	return true
+
+
+func test_hunt_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	_flat_floor(world)
+	# An arrow loosed at a wall sticks, can be plucked back, and lets go if the wall moves.
+	var wall := StaticBody3D.new()
+	var ws := CollisionShape3D.new()
+	var wb := BoxShape3D.new()
+	wb.size = Vector3(6, 4, 0.4)
+	ws.shape = wb
+	wall.add_child(ws)
+	wall.position = Vector3(0, 2, -9)
+	world.add_child(wall)
+	for f in 3:
+		await physics_frame
+	var a := PlungerArrow.new()
+	a.game = game
+	a.vel = PlungerArrow.launch_velocity(0.0, -0.3, 1.0)
+	world.add_child(a)
+	a.global_position = Vector3(0, 1.3, 0)
+	for f in 60:
+		await physics_frame
+		if a.stuck:
+			break
+	check(a.stuck and absf(a.global_position.z + 8.8) < 0.25 and a.global_position.y > 0.5, "thwock: stuck on the wall (%s)" % str(a.global_position))
+	for f in 20:
+		await physics_frame
+	wall.position.x += 3.0
+	for f in 3:
+		await physics_frame
+	check(a.global_position.y < 0.15, "the wall moves and it drops to the ground (%.2f)" % a.global_position.y)
+	var had := game.count("plunger_arrow")
+	a.pluck()
+	await process_frame
+	check(game.count("plunger_arrow") == had + 1, "plucked back into the quiver")
+	# A charging boar meets a solid wall and sees stars.
+	var hog := Boar.new()
+	hog.game = game
+	world.add_child(hog)
+	hog.set_process(false)
+	hog.lair = Vector2(20, 0)
+	hog.position = Vector3(20, 0, 0)
+	var post := StaticBody3D.new()
+	var ps := CollisionShape3D.new()
+	var pc := CylinderShape3D.new()
+	pc.radius = 0.35
+	pc.height = 2.0
+	ps.shape = pc
+	ps.position.y = 1.0
+	post.add_child(ps)
+	post.position = Vector3(20, 0, 6)
+	world.add_child(post)
+	for f in 3:
+		await physics_frame
+	hog.heading = 0.0
+	hog.charge_dir = Vector3(0, 0, 1)
+	hog.run = 13.0
+	hog._set_state("charge")
+	for f in 120:
+		hog.step(1.0 / 60.0, null)
+		await physics_frame
+		if hog.state != "charge":
+			break
+	check(hog.state == "stunned" and hog.position.z < 5.4 and hog.position.z > 3.5, "CRUNCH into the post (%s at %.2f)" % [hog.state, hog.position.z])
+	world.free()
 	return true

@@ -17,8 +17,8 @@ const DAY_LENGTH := 120.0          ## real seconds per in-game day
 const START_TIME := 0.25           ## 0..1 of a day; 0.25 = 6:00
 const SAVE_PATH := "user://save.json"
 
-## SHOVEL has no hotbar slot of its own: it shares [1] with the Hoe.
-enum Tool { HOE, SEEDS, WATER, AXE, PICKAXE, BUILD, SLINGSHOT, SHOVEL }
+## SHOVEL has no hotbar slot of its own: it shares [1] with the Hoe. BOW shares [7] with the Slingshot.
+enum Tool { HOE, SEEDS, WATER, AXE, PICKAXE, BUILD, SLINGSHOT, SHOVEL, BOW }
 const TOOL_NAMES := ["Hoe", "Turnip Seeds", "Watering Can", "Axe", "Pickaxe", "Builder", "Slingshot"]
 
 ## Crop table: seed item, harvest item, watered nights to ripen, ripe model.
@@ -121,6 +121,12 @@ const ITEMS := {
 	"nest_box": {"name": "Hen Nest Box", "buy": 0, "sell": 0},
 	"pen_gate": {"name": "Pen Gate", "buy": 0, "sell": 0},
 	"goose_feather": {"name": "Goose Feather", "buy": 0, "sell": 18},
+	"bonk_bow": {"name": "Bonk Bow", "buy": 0, "sell": 0},
+	"plunger_arrow": {"name": "Plunger Arrow", "buy": 0, "sell": 0},
+	"longshot_string": {"name": "Longshot Bowstring", "buy": 0, "sell": 0},
+	"truffle": {"name": "Wallow Truffle", "buy": 0, "sell": 40},
+	"golden_truffle": {"name": "Golden Truffle", "buy": 0, "sell": 160},
+	"boar_bristle": {"name": "Boar Bristle", "buy": 0, "sell": 22},
 	"storage_chest": {"name": "Storage Chest", "buy": 0, "sell": 0},
 	# Handmade presents (each is somebody's favourite).
 	"meadow_bouquet": {"name": "Meadow Bouquet", "buy": 0, "sell": 20},
@@ -203,6 +209,9 @@ const RECIPES := [
 	{"id": "meadow_bouquet", "name": "Meadow Bouquet (gift)", "in": {"sunmint": 1, "hay": 2}, "out": {"meadow_bouquet": 1}},
 	{"id": "whittled_duck", "name": "Whittled Duck (gift)", "in": {"wood": 3, "plank": 1}, "out": {"whittled_duck": 1}},
 	{"id": "veggie_pie", "name": "Veggie Pie (gift)", "in": {"carrot": 1, "turnip": 1, "egg": 1}, "out": {"veggie_pie": 1}},
+	{"id": "bonk_bow", "name": "Gran's Bonk Bow", "in": {"plank": 3, "hay": 2, "stone": 1}, "out": {"bonk_bow": 1}, "once": true},
+	{"id": "plunger_arrow", "name": "Plunger Arrows x6", "in": {"wood": 1, "stone": 1}, "out": {"plunger_arrow": 6}},
+	{"id": "longshot_string", "name": "Longshot Bowstring", "in": {"boar_bristle": 2, "sunmint": 1}, "out": {"longshot_string": 1}, "once": true},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
@@ -213,7 +222,8 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"hay": 0.4, "sunmint": 0.1, "scythe": 0.0, "hay_bale": 4.0,
 	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "firefly_jar": 2.0,
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
-	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0}
+	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
+	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags
@@ -276,6 +286,8 @@ var story_act: int = 0   ## index into Story.ACTS (saved)
 var ship_design: Dictionary = StarshipDesign.default_design()   ## starship workshop (saved)
 var ship_unlocked: Array = []    ## "slot:id" parts already paid for (saved)
 var moon_landings: int = 0       ## saved
+var boar_beaten_day := -1   ## Sir Snortsalot sulks for the rest of the day he loses
+var boar_wins := 0
 var moon_flag := false           ## flag planted (saved)
 var ending := ""                 ## "hero" / "outlaw" once the Moon is reached (saved)
 var meadow_cut: Dictionary = {}  ## cut grass tuft index (as text) -> day it was cut (saved)
@@ -479,7 +491,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather"]
+const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).
@@ -499,7 +511,7 @@ func drop_candidate() -> String:
 
 
 ## Items that stay in your pockets: tools, mounts, car parts and stolen loot (the law can find a chest).
-const NO_STASH := ["copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring"]
+const NO_STASH := ["copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string"]
 
 
 ## Pure (tested): can this item go in a chest?
@@ -700,7 +712,9 @@ func set_tool(index: int) -> void:
 	if index == Tool.SEEDS and current_tool == Tool.SEEDS:
 		cycle_crop()
 		return
-	if index != Tool.SHOVEL:
+	if index == Tool.BOW and count("bonk_bow") <= 0:
+		return
+	if index != Tool.SHOVEL and index != Tool.BOW:
 		index = clampi(index, 0, TOOL_NAMES.size() - 1)
 	if index == Tool.SLINGSHOT and count("slingshot") <= 0:
 		say("Craft a Slingshot at the workbench first (2 planks + 1 rabbit pelt).")
@@ -713,6 +727,8 @@ func set_tool(index: int) -> void:
 func press_tool(index: int) -> void:
 	if index == Tool.HOE and current_tool == Tool.HOE:
 		set_tool(Tool.SHOVEL)
+	elif index == Tool.SLINGSHOT and count("bonk_bow") > 0 and (current_tool == Tool.SLINGSHOT or count("slingshot") <= 0):
+		set_tool(Tool.BOW)
 	else:
 		set_tool(index)
 
@@ -733,6 +749,8 @@ func tool_label(i: int) -> String:
 		return "%s Seeds" % selected_crop.capitalize()
 	if i == Tool.SHOVEL or (i == Tool.HOE and current_tool == Tool.SHOVEL):
 		return "Gold Shovel" if count("golden_shovel") > 0 else "Shovel"
+	if i == Tool.BOW or (i == Tool.SLINGSHOT and (current_tool == Tool.BOW or (count("slingshot") <= 0 and count("bonk_bow") > 0))):
+		return "Bonk Bow"
 	if i == Tool.HOE and count("scythe") > 0:
 		return "Hoe Scythe"
 	return TOOL_NAMES[i]
@@ -899,6 +917,8 @@ func to_dict() -> Dictionary:
 		"ship_unlocked": ship_unlocked.duplicate(),
 		"moon_landings": moon_landings,
 		"moon_flag": moon_flag,
+		"boar_beaten_day": boar_beaten_day,
+		"boar_wins": boar_wins,
 		"ending": ending,
 		"stash": stash,
 		"friends": friends.duplicate(true),
@@ -913,6 +933,8 @@ func to_dict() -> Dictionary:
 
 func from_dict(data: Dictionary) -> void:
 	goat_friend = false
+	boar_beaten_day = int(data.get("boar_beaten_day", -1))
+	boar_wins = int(data.get("boar_wins", 0))
 	money = int(data.get("money", 50))
 	inventory = {}
 	var inv: Dictionary = data.get("inventory", {})
