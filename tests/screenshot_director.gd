@@ -60,6 +60,14 @@ func _run() -> void:
 		await _whistle_shot(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=c0"):
+		await _crusher_before(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=c1"):
+		await _crusher_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=w"):
 		await _barrow_shots(p)
 		get_tree().quit()
@@ -877,6 +885,116 @@ func _farm_shots(p: Player) -> void:
 		n.spray(60.0)
 	await _wait(25)
 	await _shot("36_sprinklers.png")
+
+
+func _crusher_before(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	p.global_position = Vector3(2.0, 0.3, 16.0)
+	var road_cam := _free_cam(Vector3(4.6, 1.5, 18.6), Vector3(1.6, 0.6, 15.8), 45.0)
+	await _phys_wait(1.0)
+	await _wait(20)
+	await _snap("c0_road_before.png")
+	p.global_position = Vector3(6.0, 0.1, -4.0)
+	road_cam.global_position = Vector3(6.0, 7.5, 0.5)
+	road_cam.look_at(Vector3(15.0, 0.0, -13.0))
+	road_cam.fov = 60.0
+	await _wait(30)
+	await _snap("c0_site_before.png")
+
+
+## Real input: stand west of a boulder and walk east, steering round it, until the muncher has it.
+func _crusher_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	p.global_position = Vector3(2.0, 0.6, 16.0)
+	var cam := _free_cam(Vector3(4.6, 1.5, 18.6), Vector3(1.6, 0.6, 15.8), 45.0)
+	await _phys_wait(1.2)
+	await _wait(20)
+	print("ROAD y=", p.global_position.y)
+	await _snap("c1_road_after.png")
+	var yard: BoulderYard = main.get_node("BoulderYard")
+	var mill: RockCrusher = main.get_node("RockCrusher")
+	p.global_position = Vector3(-5.0, 0.1, -27.0)
+	cam.global_position = Vector3(5.0, 6.5, -20.5)
+	cam.look_at(Vector3(7.0, 0.4, -31.5))
+	cam.fov = 62.0
+	await _phys_wait(0.8)
+	await _wait(10)
+	await _snap("c2_yard_broken.png")
+	Game.add_item("plank", 6)
+	Game.add_item("copper_ingot", 2)
+	Game.add_item("stone", 8)
+	print("REPAIR ", mill.repair(Game))
+	await _phys_wait(1.2)
+	await _wait(10)
+	await _snap("c3_repaired.png")
+	# Push the copper boulder to the mouth with the real movement keys.
+	var b: Boulder = yard.boulders()[0]
+	var mouth := mill.to_global(RockCrusher.MOUTH)
+	p.global_position = b.global_position + Vector3(-1.2, -0.5, 0)
+	p._yaw = -PI * 0.5   # forward = +X
+	Input.action_press("move_forward")
+	var snapped := false
+	var frames := 0
+	while mill.feeding == null and mill.munched == 0 and frames < 900:
+		var to := Vector2(mouth.x - b.global_position.x, mouth.z - b.global_position.z).normalized()
+		# Walk to the far side of the boulder from the mouth, then lean in.
+		var want := Vector2(b.global_position.x, b.global_position.z) - to * 0.95
+		var me := Vector2(p.global_position.x, p.global_position.z)
+		var walk := to if me.distance_to(want) < 0.45 else (want - me).normalized()
+		p._yaw = atan2(-walk.x, -walk.y)
+		await get_tree().physics_frame
+		frames += 1
+		if not snapped and b.global_position.x > 6.0:
+			snapped = true
+			cam.global_position = b.global_position + Vector3(1.0, 2.0, 4.2)
+			cam.look_at(b.global_position + Vector3(0.3, 0.0, 0.0))
+			cam.fov = 52.0
+			await _snap("c4_pushing.png")
+	Input.action_release("move_forward")
+	print("PUSH frames=", frames, " fed=", mill.feeding != null, " boulder=", b.global_position if is_instance_valid(b) else Vector3.ZERO, " player=", p.global_position)
+	p.global_position = Vector3(8.0, 0.1, -27.0)
+	cam.global_position = mill.global_position + Vector3(-3.2, 3.2, 4.4)
+	cam.look_at(mill.global_position + Vector3(0.0, 0.8, 0.2))
+	cam.fov = 52.0
+	await _phys_wait(1.4)
+	await _snap("c5_munching.png")
+	await _phys_wait(2.2)
+	await _wait(6)
+	var ore := get_tree().get_nodes_in_group("pickup")
+	print("MUNCHED ", mill.munched, " pieces on ground ", ore.size(), " pockets stone=", Game.count("stone"), " cu=", Game.count("copper_ore"))
+	await _snap("c6_haul.png")
+	# Upgrades and the glinting boulder.
+	Game.add_item("crusher_jaws", 1)
+	Game.add_item("crusher_sieve", 1)
+	var g := yard.add_boulder("glint", Vector3(9.7, 0.05, -31.0))
+	g.game = Game
+	await _phys_wait(0.3)
+	g.global_position = mill.to_global(RockCrusher.MOUTH)
+	await _phys_wait(1.15)
+	cam.global_position = mill.global_position + Vector3(-2.7, 2.4, 3.6)
+	cam.look_at(mill.global_position + Vector3(0.0, 0.9, 0.2))
+	await _snap("c7_upgraded.png")
+	await _phys_wait(2.5)
+	# The player's own camera at the machine, with the prompt.
+	cam.current = false
+	p.camera.current = true
+	p.global_position = mill.to_global(Vector3(-0.9, 0.1, 3.2))
+	p._yaw = 0.35
+	p._pitch = -0.42
+	p._zoom = 6.5
+	await _phys_wait(1.0)
+	await _wait(10)
+	await _snap("c8_player_view.png")
+	Game.time_of_day = 0.93
+	cam.current = true
+	cam.global_position = mill.global_position + Vector3(-4.5, 3.0, 5.0)
+	cam.look_at(mill.global_position + Vector3(-0.4, 0.8, 0.0))
+	await _wait(60)
+	await _snap("c9_night.png")
 
 
 func _free_cam(from: Vector3, at: Vector3, fov: float = 65.0) -> Camera3D:

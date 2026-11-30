@@ -52,6 +52,7 @@ func _ready() -> void:
 	_build_trees()
 	_build_rocks()
 	_build_mine()
+	_build_rockfall()
 	_build_crates()
 	_build_street_props()
 	add_child(BuildWorld.new())
@@ -112,6 +113,8 @@ func _ready() -> void:
 		_playtest_launch_ready()
 	if OS.get_cmdline_user_args().has("--goose"):
 		_playtest_goose()
+	if OS.get_cmdline_user_args().has("--muncher"):
+		_playtest_muncher()
 	if loaded:
 		hud.set_help_visible(false)
 		Game.say("Welcome back to Bumpkin Bay! Day %d." % Game.day)
@@ -151,6 +154,15 @@ func _playtest_goose() -> void:
 	Game.add_item("scarecrow", 2)
 	player.position = Vector3(0, 0.5, 9.0)
 	get_tree().create_timer(6.0).timeout.connect(func(): goose.visit(Game))
+
+
+## Playtest shortcut (run with  -- --muncher): the parts to rebuild the Rock Muncher, and you
+## standing by the Rockfall. It changes the save it is used on.
+func _playtest_muncher() -> void:
+	for id in RockCrusher.REPAIR:
+		Game.add_item(id, int(RockCrusher.REPAIR[id]))
+	player.position = BoulderYard.SPOT + Vector3(7.0, 0.5, 3.0)
+	Game.say("Playtest: rebuild the Rock Muncher, then roll boulders into its funnel.")
 
 
 var _creak_t := 0.0
@@ -719,6 +731,16 @@ func _build_rocks() -> void:
 		rocks.add_child(r)
 
 
+## The Rockfall (loose boulders) and Gran's Rock Muncher a short roll to the east.
+func _build_rockfall() -> void:
+	var yard := BoulderYard.new()
+	yard.game = Game
+	add_child(yard)
+	var mill := RockCrusher.new()
+	mill.game = Game
+	add_child(mill)
+
+
 ## Gran's Old Mine: surface entrance plus the cave itself.
 func _build_mine() -> void:
 	var mine := MineCave.new()
@@ -774,8 +796,15 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
+		if on_rockfall_run(pos.x, pos.z):
+			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)
+
+
+## Pure: the open lane boulders are rolled along (kept clear of scenery).
+static func on_rockfall_run(x: float, z: float) -> bool:
+	return x > -6.0 and x < 17.0 and z > -37.0 and z < -26.0
 
 
 ## A few ambient cars loop the road, one lane each way.
@@ -813,6 +842,7 @@ func _build_road_and_signs() -> void:
 	var town := Node3D.new()
 	town.name = "Town"
 	add_child(town)
+	town.add_child(RoadBody.new())
 	var tile := 9.6
 	for k in range(-6, 7):
 		var piece := "road_straight_crossing.gltf" if k == 0 else "road_straight.gltf"
@@ -918,7 +948,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if Terrain.height_at(c.x, c.z) < -0.4:
+		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z):
 			continue
 		centers.append(c)
 	for c in centers:

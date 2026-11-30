@@ -406,12 +406,29 @@ func strike(game: GameState, toward: Vector3, roll: float) -> bool:
 		game.say(line)
 		_burst_apart(from_dir, 1.0)
 		_spawn_chunks(game, [clean_break_bonus(kind, ore_rich)] if sweet else [])
+		if sweet and kind == "":
+			free_heart(game, from_dir, randf())
 	else:
 		FX.hit_stop(get_tree() if is_inside_tree() else null, 0.7 if sweet else 0.35)
 		game.shake.emit(0.28 if sweet else 0.15)
 		_shed(RockMesh.shed_target(hits, need, _wedges.size()), from_dir, 1.15 if sweet else 0.8)
 	_refresh()
 	return sweet
+
+
+## A clean break on a surface rock sometimes frees its heart: a boulder for the Rock Muncher.
+func free_heart(game: GameState, toward: Vector3, roll: float) -> Boulder:
+	if roll >= BoulderYard.HEART_CHANCE or not is_inside_tree():
+		return null
+	var yard := get_tree().get_first_node_in_group("boulder_yard") as BoulderYard
+	if yard == null:
+		return null
+	var at := global_position - toward * 0.5
+	var b := yard.add_boulder("copper" if ore_rich else Boulder.kind_for(randf()), Vector3(at.x, 0.25, at.z))
+	if b != null:
+		b.linear_velocity = -toward * 1.8 + Vector3(0, 2.5, 0)
+		game.say("The rock's HEART rolls free! Push that boulder to the Rock Muncher by the Rockfall.")
+	return b
 
 
 ## The finishing blow: every wedge still standing flies apart.

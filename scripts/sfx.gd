@@ -41,6 +41,7 @@ const KINDS := {
 	"whistle": [1250.0, 2100.0, 0.34, 0.03],
 	"creak": [310.0, 190.0, 0.3, 0.35],
 	"honk": [392.0, 330.0, 0.26, 0.04],
+	"grind": [96.0, 52.0, 0.55, 0.68],
 }
 
 var _cache := {}
@@ -115,6 +116,41 @@ static func make_engine() -> AudioStreamWAV:
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	w.loop_begin = 0
 	w.loop_end = n
+	return w
+
+
+static var _rumble_wav: AudioStreamWAV
+
+
+## A seamless loop of low, gravelly noise for something heavy rolling.
+static func make_rumble() -> AudioStreamWAV:
+	if _rumble_wav != null:
+		return _rumble_wav
+	var n := int(RATE * 0.8)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var raw := PackedFloat32Array()
+	raw.resize(n)
+	for i in n:
+		raw[i] = rng.randf_range(-1.0, 1.0)
+	var low := 0.0
+	# Two passes over the loop so the filter's state matches at the seam.
+	for pass_i in 2:
+		for i in n:
+			low = lerpf(low, raw[i], 0.035)
+			if pass_i == 1:
+				var knock := 0.65 + 0.35 * absf(sin(TAU * 5.0 * float(i) / float(n)))
+				data.encode_s16(i * 2, int(clampf(low * 4.2 * knock, -1.0, 1.0) * 24000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	_rumble_wav = w
 	return w
 
 

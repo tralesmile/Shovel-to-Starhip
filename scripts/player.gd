@@ -1090,6 +1090,48 @@ func _smash_tool() -> bool:
 	return Game.current_tool == GameState.Tool.AXE or Game.current_tool == GameState.Tool.PICKAXE
 
 
+var _strain := 0.0      ## > 0 while leaning into something heavy
+var _strain_puff := 0.0
+
+
+## Lean into a boulder and it rolls. `intent` is the walk velocity before the rock stopped you.
+func _push_boulders(intent: Vector2, sprinting: bool, delta: float) -> void:
+	_strain = maxf(0.0, _strain - delta)
+	_strain_puff -= delta
+	if intent.length() < 0.5 or barrow != null:
+		return
+	for i in get_slide_collision_count():
+		var rock := get_slide_collision(i).get_collider() as Boulder
+		if rock == null:
+			continue
+		var me := Vector2(global_position.x, global_position.z)
+		var dir := Boulder.push_dir(me, Vector2(rock.global_position.x, rock.global_position.z), intent)
+		if dir == Vector2.ZERO:
+			continue
+		rock.shove(dir, Boulder.push_speed_for(sprinting, mount != null), delta)
+		if _strain <= 0.0 and mount == null:
+			grunt()
+		_strain = 0.35
+		if _strain_puff <= 0.0:
+			_strain_puff = 0.2
+			var feet := global_position - Vector3(dir.x, 0, dir.y) * 0.25 + Vector3(0, 0.06, 0)
+			FX.burst(self, feet, Color(0.76, 0.66, 0.48), 4, 0.1, 1.5, -2.0, "sphere", 75.0)
+		return
+
+
+var _grunt_cd := 0.0
+
+
+## A little effort noise with a squash.
+func grunt() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < _grunt_cd:
+		return
+	_grunt_cd = now + 1.3
+	_squash = 0.9
+	Sfx.play_on(self, "step_wood", randf_range(0.42, 0.52))
+
+
 ## Shove physics props you walk into (crates, barrels, loose logs).
 func _push_bodies() -> void:
 	var spd := Vector2(velocity.x, velocity.z).length()
@@ -1097,7 +1139,7 @@ func _push_bodies() -> void:
 		return
 	for i in get_slide_collision_count():
 		var rb := get_slide_collision(i).get_collider() as RigidBody3D
-		if rb == null:
+		if rb == null or rb is Boulder:
 			continue
 		var dir := Vector3(velocity.x, 0, velocity.z).normalized()
 		rb.apply_central_impulse(dir * PropCrate.push_strength(rb.mass, spd) * rb.mass * 0.35)
@@ -1324,8 +1366,10 @@ func _physics_process(delta: float) -> void:
 		velocity.x *= 0.2
 		velocity.z *= 0.2
 	_last_vy = velocity.y
+	var intent := Vector2(velocity.x, velocity.z)
 	move_and_slide()
 	_push_bodies()
+	_push_boulders(intent, bool(sr["sprinting"]), delta)
 	if barrow != null:
 		var real := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 		barrow.follow(global_position, real, delta)
@@ -1377,6 +1421,8 @@ func _update_lean(delta: float, speed: float) -> void:
 	var want := Vector2.ZERO
 	if mount == null and is_on_floor() and _action_time <= 0.0 and not crouching:
 		want = Vector2(FX.lean_pitch(speed, skidding), FX.lean_roll(turn, speed))
+		if _strain > 0.0:
+			want = Vector2(0.38, 0.0)   # shoulder into it
 	_lean = _lean.lerp(want, minf(1.0, 10.0 * delta))
 	_model.rotation.x = _lean.x
 	_model.rotation.z = _lean.y

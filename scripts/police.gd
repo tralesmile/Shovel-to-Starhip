@@ -60,6 +60,7 @@ var state: int = State.OFF
 var waypoints: Array[Vector3] = []
 var _wp: int = 0
 var _anim: AnimationPlayer
+var _body_model: Node3D
 
 
 ## Pure state machine. `sees` = player in view cone; `hidden` = player indoors.
@@ -84,6 +85,7 @@ static func is_hidden(player_pos: Vector3) -> bool:
 
 func setup() -> void:
 	var m := Models.put(self, Models.CHAR + "Knight.glb", Vector3.ZERO, 0.72, 0.0)
+	_body_model = m
 	var found := m.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
 		_anim = found[0]
@@ -101,6 +103,8 @@ func sees_player(player_pos: Vector3, crouched: bool = false, tod: float = 0.5, 
 
 
 func update_police(delta: float, player_pos: Vector3, heat: float, crouched: bool = false, tod: float = 0.5, cover: bool = false) -> bool:
+	if _body_model != null:
+		_body_model.position.y = CarPhysics.road_height(global_position.x, global_position.z)
 	var hidden := is_hidden(player_pos)
 	var to := player_pos - global_position
 	to.y = 0.0

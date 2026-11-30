@@ -194,6 +194,7 @@ func setup() -> void:
 	shape.shape = box
 	shape.position.y = 0.7
 	add_child(shape)
+	RoadBody.ignore(self)
 	_build_rig()
 	skids = SkidMarks.new()
 	add_child(skids)

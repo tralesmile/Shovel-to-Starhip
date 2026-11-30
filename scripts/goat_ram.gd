@@ -61,7 +61,7 @@ static func strike(tree: SceneTree, game: GameState, from: Vector3, yaw: float, 
 			done[r] = true
 			r.bonk(game)
 			n += 1
-	for group in ["pickup", "giantball"]:
+	for group in ["pickup", "giantball", "boulder"]:
 		for node in tree.get_nodes_in_group(group):
 			var b := node as RigidBody3D
 			if b == null or done.has(b) or b.freeze or not in_front(from, yaw, b.global_position):
@@ -72,7 +72,9 @@ static func strike(tree: SceneTree, game: GameState, from: Vector3, yaw: float, 
 				# Loose loot gets a hop rather than a launch, so it stays findable.
 				b.apply_central_impulse(v * 0.35 * b.mass)
 			else:
-				b.apply_central_impulse(v * 0.55 * b.mass)
+				# Boulders are heavy: a headbutt sends one off briskly but keeps it on the ground.
+				var kick := Vector3(v.x * 0.4, 1.2, v.z * 0.4) if group == "boulder" else v * 0.55
+				b.apply_central_impulse(kick * b.mass)
 				n += 1
 	for node in tree.get_nodes_in_group("trunk"):
 		var t := node as Node3D

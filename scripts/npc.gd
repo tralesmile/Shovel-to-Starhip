@@ -26,6 +26,7 @@ var _distract_at := Vector3.ZERO
 var _alarm_t := 0.0
 var _startle := 0.0
 var _base_y := 0.0
+var _body_model: Node3D   ## lifted onto the road surface when crossing it
 var marker: Label3D = null
 var cone: VisionCone = null
 
@@ -109,6 +110,7 @@ func _enter_tree() -> void:
 
 func setup(model_path: String) -> void:
 	var m := Models.put(self, model_path, Vector3.ZERO, 0.72, 0.0)
+	_body_model = m
 	var found := m.find_children("*", "AnimationPlayer", true, false)
 	if not found.is_empty():
 		_anim = found[0]
@@ -134,6 +136,7 @@ func update_routine(time_of_day: float, delta: float) -> void:
 		goal = home_spot if indoors else door_outside
 	if indoors:
 		global_position = home_spot
+		_stand_on_road()
 		_play("Idle")
 		update_awareness(delta)
 		return
@@ -142,6 +145,7 @@ func update_routine(time_of_day: float, delta: float) -> void:
 	if to.length() > 0.2:
 		global_position += to.normalized() * min(speed * delta, to.length())
 		rotation.y = atan2(to.x, to.z)
+		_stand_on_road()
 		_play("Walking_A")
 	else:
 		_play("Idle")
@@ -149,6 +153,11 @@ func update_routine(time_of_day: float, delta: float) -> void:
 			indoors = true
 			global_position = home_spot
 	update_awareness(delta)
+
+
+func _stand_on_road() -> void:
+	if _body_model != null:
+		_body_model.position.y = CarPhysics.road_height(global_position.x, global_position.z)
 
 
 ## Sleeping neighbours see nothing (snoring is not a witness statement).

@@ -21,6 +21,7 @@ func _run() -> void:
 		"test_edge_snapping", "test_support_and_collapse", "test_roof_shapes", "test_build_aim", "test_door_cutaway_comfort", "test_build_models",
 		"test_pet_friendship", "test_animal_rig", "test_chicken_flight_and_jobs_logic", "test_goat_ram", "test_mount_steer", "test_pet_gear_and_save",
 		"test_barrow_rules", "test_barrow_balance", "test_barrow_cargo",
+		"test_boulder_rules", "test_crusher", "test_boulder_yard", "test_road_body_profile",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -56,6 +57,12 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_barrow_on_real_ground() == true, "test_barrow_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_rockfall_on_real_ground() == true, "test_rockfall_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_road_on_real_ground() == true, "test_road_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -4141,4 +4148,278 @@ func test_barrow_on_real_ground() -> bool:
 	for f in 90:
 		await physics_frame
 	check(spilled == 1 and br.cargo.size() == 3, "a spilled log stays out for a while")
+	return true
+
+
+func test_boulder_rules() -> bool:
+	var plain := Boulder.haul("stone", false, false, 0.9, 0.9)
+	check(plain.count("stone") == 5 and plain.size() == 5, "grey boulder with a poor roll: 5 stone")
+	check(Boulder.haul("stone", false, false, 0.1, 0.9).count("copper_ore") == 1, "a grey boulder can hide copper")
+	check(Boulder.haul("copper", false, false, 0.9, 0.9).count("copper_ore") == 3, "copper boulder gives 3 ore")
+	check(Boulder.haul("glint", false, false, 0.9, 0.9).count("gem") == 1, "glinting boulder always has a gem")
+	check(Boulder.haul("glint", false, false, 0.9, 0.1).count("gem") == 2, "and sometimes two")
+	for k in Boulder.KINDS:
+		var base := Boulder.haul(k, false, false, 0.2, 0.2)
+		check(Boulder.haul(k, true, false, 0.2, 0.2).size() > base.size(), "iron jaws give more (%s)" % k)
+		check(Boulder.haul(k, false, true, 0.2, 0.2).count("gem") > base.count("gem"), "the sieve finds extra gems on a good roll (%s)" % k)
+		check(Boulder.hand_haul(k, 0.9).size() < Boulder.haul(k, false, false, 0.9, 0.9).size(), "cracking by hand pays less (%s)" % k)
+		for id in Boulder.haul(k, true, true, 0.0, 0.0):
+			check(GameState.ITEMS.has(id), "haul item exists: %s" % id)
+	check(Boulder.kind_for(0.1) == "stone" and Boulder.kind_for(0.7) == "copper" and Boulder.kind_for(0.95) == "glint", "kind odds")
+	var d := Boulder.push_dir(Vector2(0, 0), Vector2(1, 0), Vector2(1, 0))
+	check(d.is_equal_approx(Vector2(1, 0)), "pushing straight sends it straight")
+	var angled := Boulder.push_dir(Vector2(0, 0), Vector2(1, 0.4), Vector2(1, 0))
+	check(angled.y > 0.0 and angled.x > angled.y, "leaning on one side steers it the other way")
+	check(Boulder.push_dir(Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0)) == Vector2.ZERO, "walking away does not drag it")
+	check(Boulder.push_dir(Vector2(0, 0), Vector2(1, 0), Vector2.ZERO) == Vector2.ZERO, "standing still does not push")
+	var v := Vector2.ZERO
+	for i in 8:
+		v = Boulder.push_step(v, Vector2(1, 0), Boulder.PUSH_SPEED, 1.0 / 60.0)
+	check(v.x > 0.5 and v.x < Boulder.PUSH_SPEED * 0.6, "a boulder takes a moment to get going (%s)" % v.x)
+	for i in 60:
+		v = Boulder.push_step(v, Vector2(1, 0), Boulder.PUSH_SPEED, 1.0 / 60.0)
+	check(is_equal_approx(v.x, Boulder.PUSH_SPEED), "it tops out at pushing speed")
+	check(Boulder.push_step(Vector2(5, 0), Vector2(1, 0), 2.0, 0.1).x == 5.0, "pushing never slows a faster boulder")
+	check(Boulder.push_speed_for(false, false) < Boulder.push_speed_for(true, false) and Boulder.push_speed_for(true, false) < Boulder.push_speed_for(false, true), "walk < sprint < goat")
+	check(Boulder.heave_velocity(Vector2(3, 0)).x > 4.0 and Boulder.heave_velocity(Vector2.ZERO).length() > 4.0, "heave goes forward even point blank")
+	check(Boulder.rumble_volume(3.0, false, 1.0) == 0.0 and Boulder.rumble_volume(0.1, true, 1.0) == 0.0, "no rumble airborne or still")
+	check(Boulder.rumble_volume(3.0, true, 2.0) > Boulder.rumble_volume(3.0, true, 15.0), "rumble fades with distance")
+	check(Sfx.make_rumble().loop_mode == AudioStreamWAV.LOOP_FORWARD and Sfx.KINDS.has("grind"), "rumble loops and grind exists")
+	return true
+
+
+func test_crusher() -> bool:
+	var parts := RockCrusher.split_haul(["a", "b", "c", "d", "e", "f", "g"], 3)
+	check(parts.size() == 3 and parts[0].size() == 3 and parts[1].size() == 2 and parts[2].size() == 2, "haul is spread over the bites")
+	check(RockCrusher.bite_time(true) < RockCrusher.bite_time(false), "iron jaws chew faster")
+	check(RockCrusher.size_after(0) == 1.0 and RockCrusher.size_after(3) < RockCrusher.size_after(1), "the boulder shrinks")
+	check(RockCrusher.in_mouth(RockCrusher.MOUTH) and not RockCrusher.in_mouth(RockCrusher.MOUTH + Vector3(-2, 0, 0)), "only the mouth takes boulders")
+	for id in ["crusher_jaws", "crusher_sieve"]:
+		var found := GameState.RECIPES.filter(func(r): return r["id"] == id)
+		check(found.size() == 1 and found[0].get("once", false) and GameState.ITEMS.has(id), "%s is a one-off workbench upgrade" % id)
+	var host := Node3D.new()
+	root.add_child(host)
+	var mill := RockCrusher.new()
+	mill.game = game
+	host.add_child(mill)
+	check(not mill.repaired and mill.prompt(game).contains("Needs"), "starts broken and says what it needs")
+	var all_meshes: int = mill.find_children("*", "MeshInstance3D", true, false).filter(func(m): return not m.has_meta(MeshBake.GROUP_META)).size()
+	check(mill.visible_meshes() < all_meshes * 0.6, "parts are welded together (%d drawn of %d)" % [mill.visible_meshes(), all_meshes])
+	print("muncher meshes drawn ", mill.visible_meshes(), " of ", all_meshes)
+	var b := Boulder.new()
+	b.kind = "copper"
+	b.game = game
+	host.add_child(b)
+	b.global_position = mill.to_global(RockCrusher.MOUTH)
+	check(not mill.try_feed(b), "a broken muncher eats nothing")
+	check(not mill.repair(game), "cannot repair with empty pockets")
+	game.add_item("plank", 6)
+	game.add_item("copper_ingot", 1)
+	game.stash["copper_ingot"] = 1
+	game.add_item("stone", 10)
+	check(mill.prompt(game).begins_with("[E] Rebuild"), "offers the rebuild once the stash counts")
+	check(mill.repair(game) and mill.repaired, "repairs")
+	check(game.count("plank") == 0 and game.count("copper_ingot") == 0 and game.count("stone") == 2 and not game.stash.has("copper_ingot"), "takes exactly the parts, pockets then stash")
+	check(not mill.repair(game), "only once")
+	b.global_position = mill.to_global(RockCrusher.MOUTH + Vector3(-3, 0, 0))
+	check(not mill.try_feed(b), "too far from the mouth")
+	b.global_position = mill.to_global(RockCrusher.MOUTH)
+	check(mill.try_feed(b) and b.captured and b.freeze and b.collision_layer == 0, "captures it")
+	var other := Boulder.new()
+	other.game = game
+	host.add_child(other)
+	other.global_position = mill.to_global(RockCrusher.MOUTH)
+	check(not mill.try_feed(other), "one at a time")
+	other.free()
+	var ore := func(): return host.get_children().filter(func(n): return n is WoodLog)
+	for i in 6:
+		mill.step(0.1)
+	check(ore.call().is_empty(), "nothing comes out while it is still sliding in")
+	for i in 10:
+		mill.step(0.1)
+	var first: int = ore.call().size()
+	check(first > 0, "ore comes out with the first bite")
+	for i in 40:
+		mill.step(0.1)
+	var items: Array = ore.call().map(func(n): return n.item_id)
+	check(mill.feeding == null and mill.munched == 1, "finishes the meal")
+	check(items.count("copper_ore") >= 3 and items.count("stone") >= 3 and items.size() > first, "the whole copper haul is on the ground")
+	check(not is_instance_valid(b) or b.is_queued_for_deletion(), "the boulder is gone")
+	var saved := mill.to_dict()
+	var mill2 := RockCrusher.new()
+	host.add_child(mill2)
+	mill2.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	check(mill2.repaired and mill2.munched == 1, "repair is saved")
+	check(not mill._teeth_iron.visible and not mill._sieve.visible, "no upgrades yet")
+	game.add_item("crusher_jaws", 1)
+	game.add_item("crusher_sieve", 1)
+	mill.refresh_upgrades()
+	check(mill._teeth_iron.visible and mill._sieve.visible and not mill._teeth_plain.visible, "upgrades bolt on where you can see them")
+	host.free()
+	return true
+
+
+func test_boulder_yard() -> bool:
+	var yard := BoulderYard.new()
+	yard.game = game
+	root.add_child(yard)
+	check(yard.boulders().size() == BoulderYard.START.size(), "starts with a few boulders")
+	check(BoulderYard.morning_adds(1) == 1 and BoulderYard.morning_adds(BoulderYard.FRESH_UP_TO) == 0, "mornings top the pile up")
+	yard.on_new_day(game)
+	check(yard.boulders().size() == BoulderYard.START.size(), "a full pile gets nothing new")
+	yard.boulders()[0].crack_by_hand(game)
+	var target: Boulder = yard.boulders()[0]
+	var broke := false
+	for i in Boulder.HAND_HITS:
+		if target.crack_by_hand(game):
+			broke = true
+			break
+	check(broke and yard.boulders().size() == BoulderYard.START.size() - 1, "cracking by hand breaks it")
+	check(yard.get_parent().get_children().any(func(n): return n is WoodLog) or yard.get_children().any(func(n): return n is WoodLog), "and leaves pieces on the ground")
+	yard.on_new_day(game)
+	check(yard.boulders().size() == BoulderYard.START.size(), "a new one tumbles down next morning")
+	for i in 10:
+		yard.add_boulder("stone", Vector3(0, 0, -30))
+	check(yard.boulders().size() == BoulderYard.HARD_CAP, "never more than the cap")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(yard.to_dict()))
+	var yard2 := BoulderYard.new()
+	yard2.game = game
+	root.add_child(yard2)
+	yard2.from_dict(data)
+	check(yard2.boulders().size() == BoulderYard.HARD_CAP and yard2.boulders()[0].kind == yard.boulders()[0].kind, "boulders are saved")
+	yard2.from_dict({})
+	check(yard2.boulders().size() == BoulderYard.HARD_CAP, "an old save keeps the starting pile")
+	check(not Meadow.spot_ok(BoulderYard.SPOT.x, BoulderYard.SPOT.z) and not Meadow.spot_ok(RockCrusher.SPOT.x, RockCrusher.SPOT.z), "no tall grass in the yard or on the muncher")
+	var main_script = load("res://scripts/main.gd")
+	check(main_script.on_rockfall_run((BoulderYard.SPOT.x + RockCrusher.SPOT.x) * 0.5, BoulderYard.SPOT.z), "the rolling lane is kept clear of scenery")
+	yard2.boulders()[0].capture()
+	var row: Array = yard2.to_dict()["boulders"][0]
+	check(RockCrusher.in_mouth(Vector3(row[1], row[2], row[3]) - RockCrusher.SPOT), "saved mid-meal, it reloads in the funnel mouth")
+	yard2.free()
+	while yard.boulders().size() > 1:
+		var extra: Boulder = yard.boulders()[-1]
+		yard.remove_child(extra)
+		extra.free()
+	var rock := MineRock.new()
+	rock.name = "HeartRock"
+	root.add_child(rock)
+	rock.position = Vector3(-8, 0, -14)
+	check(rock.free_heart(game, Vector3.BACK, 0.99) == null and yard.boulders().size() == 1, "most clean breaks free nothing")
+	check(rock.free_heart(game, Vector3.BACK, 0.0) != null and yard.boulders().size() == 2, "sometimes the rock's heart rolls free")
+	rock.free()
+	yard.free()
+	return true
+
+
+func test_road_body_profile() -> bool:
+	var prof := RoadBody.kerb_profile()
+	var outer: Vector2 = prof[0]
+	var top: Vector2 = prof[1]
+	var slope := rad_to_deg(atan2(top.y - outer.y, outer.x - top.x))
+	check(slope < 40.0, "the kerb ramp is walkable (%.1f deg)" % slope)
+	check(is_equal_approx(top.y, CarPhysics.CURB_Y) and is_equal_approx(prof[3].y, CarPhysics.ASPHALT_Y), "heights match the drawn road")
+	return true
+
+
+## Real physics: you can walk up onto the road, and a dropped log rests on top of it.
+func test_road_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	_flat_floor(world)
+	var road := RoadBody.new()
+	world.add_child(road)
+	var walker := CharacterBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.35
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	walker.add_child(cs)
+	walker.floor_max_angle = deg_to_rad(52.0)
+	walker.position = Vector3(0, 0.05, 8.5)
+	world.add_child(walker)
+	var log_ := WoodLog.new()
+	log_.game = game
+	world.add_child(log_)
+	log_.global_position = Vector3(3, 1.5, 16.0)
+	for f in 200:
+		walker.velocity = Vector3(0, walker.velocity.y - 18.0 / 60.0, 4.0 if walker.position.z < 16.0 else 0.0)
+		walker.move_and_slide()
+		await physics_frame
+	check(walker.position.z > 15.5 and absf(walker.position.y - CarPhysics.ASPHALT_Y) < 0.06, "walked up onto the road (z %.2f y %.3f)" % [walker.position.z, walker.position.y])
+	check(log_.global_position.y > CarPhysics.ASPHALT_Y + 0.05, "a log rests on the road, not in it (%.2f)" % log_.global_position.y)
+	var car := AnimatableBody3D.new()
+	world.add_child(car)
+	RoadBody.ignore(car)
+	check(car.get_collision_exceptions().has(road), "cars ignore the road collider")
+	return true
+
+
+func _flat_floor(world: Node3D) -> void:
+	var ground := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(80, 1, 80)
+	cs.shape = bx
+	ground.add_child(cs)
+	ground.position.y = -0.5
+	world.add_child(ground)
+
+
+## Real physics: shove a boulder from the Rockfall down the lane; it rolls into the funnel,
+## gets munched, and the ore lands on the near side of the machine.
+func test_rockfall_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	_flat_floor(world)
+	var mill := RockCrusher.new()
+	mill.game = game
+	world.add_child(mill)
+	mill.set_repaired(true)
+	var b := Boulder.new()
+	b.kind = "copper"
+	b.game = game
+	b.home = Vector3(2, 1, -31)
+	b.position = RockCrusher.SPOT + Vector3(-11.0, Boulder.RADIUS + 0.05, 0.8)
+	world.add_child(b)
+	for f in 30:
+		await physics_frame
+	var rest := b.global_position
+	check(absf(rest.y - Boulder.RADIUS) < 0.08, "the boulder sits on the ground (%.2f)" % rest.y)
+	# Push it the way a player would: toward the mouth, from behind.
+	var frames := 0
+	var top := 0.0
+	while mill.feeding == null and mill.munched == 0 and frames < 600:
+		var to := mill.to_global(RockCrusher.MOUTH) - b.global_position
+		var d := Vector2(to.x, to.z).normalized()
+		if Vector2(to.x, to.z).length() > 2.0:
+			b.shove(d, Boulder.PUSH_SPEED, 1.0 / 60.0)
+		top = maxf(top, Vector2(b.linear_velocity.x, b.linear_velocity.z).length())
+		await physics_frame
+		frames += 1
+	check(mill.feeding != null, "it rolled into the muncher (frames %d, at %s)" % [frames, str(b.global_position)])
+	check(top > 2.0 and top < Boulder.PUSH_SPEED + 0.4, "at a heavy walking pace (%.2f)" % top)
+	for f in 300:
+		await physics_frame
+	var ore := world.get_children().filter(func(n): return n is WoodLog)
+	check(mill.munched == 1 and ore.size() >= 6, "munched into %d pieces" % ore.size())
+	var good := ore.filter(func(n):
+		var l: Vector3 = mill.to_local(n.global_position)
+		return l.z > 0.9 and l.y > 0.0 and l.y < 1.6 and l.length() < 7.0)
+	check(good.size() >= ore.size() - 1, "pieces land by the chute (%d of %d)" % [good.size(), ore.size()])
+	# A heave sends one a few metres, and it comes to rest.
+	var c := Boulder.new()
+	c.game = game
+	c.position = Vector3(-20, Boulder.RADIUS + 0.02, 0)
+	world.add_child(c)
+	for f in 20:
+		await physics_frame
+	var start := c.global_position
+	c.heave(game)
+	for f in 420:
+		await physics_frame
+	var went := start.distance_to(c.global_position)
+	check(went > 2.5 and went < 14.0, "a heave carries it a few metres (%.1f)" % went)
+	check(c.linear_velocity.length() < 0.8, "and it settles (%.2f)" % c.linear_velocity.length())
 	return true

@@ -142,7 +142,7 @@ func explode() -> int:
 		var c := n as Critter
 		if c != null and c.visible and c.global_position.distance_to(at) <= RADIUS:
 			c.bonk(game)
-	for group in ["pickup", "smashable", "rubble", "bomb"]:
+	for group in ["pickup", "smashable", "rubble", "bomb", "boulder"]:
 		for n in tree.get_nodes_in_group(group):
 			var rb := n as RigidBody3D
 			if rb == null or rb == self or rb.is_queued_for_deletion():

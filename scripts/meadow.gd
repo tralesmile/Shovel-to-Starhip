@@ -53,6 +53,10 @@ static func spot_ok(x: float, z: float) -> bool:
 		return false   # the player's house
 	if Terrain.height_at(x, z) < -0.6:
 		return false   # pond and river
+	if x > -4.5 and x < 4.5 and z > -35.5 and z < -27.5:
+		return false   # the Rockfall
+	if x > 8.5 and x < 15.5 and z > -33.5 and z < -28.3:
+		return false   # the Rock Muncher and its funnel
 	if Vector2(x - MineCave.ENTRANCE.x, z - MineCave.ENTRANCE.z + 1.0).length() < 4.0:
 		return false
 	return true
