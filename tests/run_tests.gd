@@ -24,6 +24,7 @@ func _run() -> void:
 		"test_boulder_rules", "test_crusher", "test_boulder_yard", "test_road_body_profile",
 		"test_haul_rules", "test_sawmill",
 		"test_treasure_rules", "test_treasure_hunt", "test_shovel_tool",
+		"test_hen_pen_rules", "test_hen_house",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -4738,4 +4739,185 @@ func test_shovel_tool() -> bool:
 	check(game.current_tool == GameState.Tool.SHOVEL, "shovel survives a save")
 	game.setup_input()
 	check(InputMap.has_action("treasure_map"), "map key bound")
+	return true
+
+
+func test_hen_pen_rules() -> bool:
+	var bw := BuildWorld.new()
+	root.add_child(bw)
+	game.add_item("fence_panel", 20)
+	game.add_item("pen_gate", 1)
+	var ring := [[Vector3(0, 0, -1), 0], [Vector3(2, 0, -1), 0], [Vector3(0, 0, 3), 0], [Vector3(-1, 0, 0), 1], [Vector3(-1, 0, 2), 1], [Vector3(3, 0, 0), 1], [Vector3(3, 0, 2), 1]]
+	for e in ring:
+		check(bw.place("fence_panel", e[0], e[1], game), "fence placed")
+	var shut := HenPen.walls(BuildWorld.grid_items(game.built))
+	check(HenPen.enclosure(shut, Vector2i(0, 0)).is_empty(), "a gap leaks into the world")
+	check(bw.place("pen_gate", Vector3(2, 0, 3), 0, game), "gate placed")
+	shut = HenPen.walls(BuildWorld.grid_items(game.built))
+	var cells := HenPen.enclosure(shut, Vector2i(0, 0))
+	check(cells.size() == 4, "the gate shuts a 2x2 pen (%d)" % cells.size())
+	check(not HenPen.open(shut, Vector2i(0, 0), Vector2i(-1, 0)) and HenPen.open(shut, Vector2i(0, 0), Vector2i(1, 0)), "walls block sides only where built")
+	check(BuildGrid.kind_of("gate") == "edge" and BuildWorld.is_furniture("nest_box"), "gate is a wall, nest is furniture")
+	# A fence down the middle with one gap: the route must go round through the gap.
+	var divided := shut.duplicate()
+	divided[HenPen._side(Vector2i(0, 0), Vector2i(1, 0))] = true
+	var way := HenPen.route(divided, cells, Vector2i(0, 0), Vector2i(1, 0))
+	check(way == [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 0)], "hens walk round a fence, never through it (%s)" % str(way))
+	check(HenPen.route(shut, cells, Vector2i(0, 0), Vector2i(9, 9)).is_empty(), "no route out of the pen")
+	var inside := HenPen.inside_tile(Vector2(5, -5), Vector2i(0, 0))
+	check(inside.distance_to(Vector2(0.45, -0.45)) < 0.001, "kept off the fence")
+	check(HenPen.will_hatch(2, 1, 4) and not HenPen.will_hatch(1, 1, 4) and not HenPen.will_hatch(3, 0, 4) and not HenPen.will_hatch(2, 2, HenPen.MAX_FLOCK), "hatching rules")
+	check(HenPen.grown(HenPen.GROW_NIGHTS) and not HenPen.grown(HenPen.GROW_NIGHTS - 1), "growing up")
+	check(HenPen.lay_interval(3) < Critter.egg_interval(3), "settled hens lay faster")
+	var trail := PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 1)])
+	check(HenPen.trail_point(trail, 0.5).is_equal_approx(Vector3(1, 0, 0.5)), "follows along the last leg")
+	check(HenPen.trail_point(trail, 1.5).is_equal_approx(Vector3(0.5, 0, 0)), "and round the corner, not across it")
+	check(HenPen.trail_point(trail, 9.0) == Vector3.ZERO, "short trail: wait at its start")
+	var braked := Vector3(0, -1, -8)
+	var travelled := 0.0
+	for i in 60:
+		braked = Critter.pen_brake(braked, 1.0 / 60.0)
+		travelled += absf(braked.z) / 60.0
+	check(travelled < 1.3 and braked.y == -1.0, "a hen brakes into her pen (%.2f m)" % travelled)
+	check(Critter.hop_arc(Vector3.ZERO, Vector3(2, 0, 0), 0.5, 0.4).is_equal_approx(Vector3(1, 0.4, 0)), "hop arc")
+	check(FeatherDrift.fall_step(Vector3(0, -3, 0), 0.0, 1.0, 0.05).y > -0.6, "feathers drift, they do not drop")
+	for id in ["nest_box", "pen_gate"]:
+		check(GameState.ITEMS.has(id) and GameState.RECIPES.any(func(r): return r["id"] == id) and BuildWorld.PIECE_ORDER.has(id), "craftable " + id)
+	check(Sfx.make("peep").data.size() > 500 and Sfx.make("tick").data.size() > 300, "new sounds")
+	var egg := WoodLog.new()
+	egg.item_id = "egg"
+	egg.chunk_color = WoodLog.drop_color("egg")
+	egg.game = game
+	root.add_child(egg)
+	check(egg.get_children().any(func(c): return c is MeshInstance3D and c.mesh is SphereMesh), "a loose egg looks like an egg, not a cube")
+	return true
+
+
+func _hen_pen(bw: BuildWorld) -> void:
+	game.add_item("fence_panel", 7)
+	game.add_item("pen_gate", 1)
+	game.add_item("nest_box", 1)
+	bw.place("nest_box", Vector3(0, 0, 0), 0, game)
+	for e in [[Vector3(0, 0, -1), 0], [Vector3(2, 0, -1), 0], [Vector3(0, 0, 3), 0], [Vector3(-1, 0, 0), 1], [Vector3(-1, 0, 2), 1], [Vector3(3, 0, 0), 1], [Vector3(3, 0, 2), 1]]:
+		bw.place("fence_panel", e[0], e[1], game)
+	bw.place("pen_gate", Vector3(2, 0, 3), 0, game)
+
+
+func _nest_of(bw: BuildWorld) -> NestSpot:
+	for p in bw.pieces.values():
+		for c in p.get_children():
+			if c is NestSpot and not p.is_queued_for_deletion():
+				return c
+	return null
+
+
+## The whole loop with real nodes: settle, walk in, lay, hatch, follow, grow, reload, escape.
+func test_hen_house() -> bool:
+	var farm := Node3D.new()
+	root.add_child(farm)
+	var bw := BuildWorld.new()
+	farm.add_child(bw)
+	var house := HenHouse.new()
+	house.game = game
+	farm.add_child(house)
+	var hen := Critter.new()
+	hen.name = "Chicken_0"
+	hen.kind = Critter.Kind.CHICKEN
+	hen.position = Vector3(2, 0, 2)
+	farm.add_child(hen)
+	check(not house.try_settle(hen, true), "a wild hen does not move in")
+	hen.tamed = true
+	hen.hearts = 2
+	check(not house.try_settle(hen, true), "no pen yet")
+	_hen_pen(bw)
+	var nest := _nest_of(bw)
+	check(nest != null and house.pen_at(nest.global_position).size() == 4, "pen found round the nest")
+	house.check_pens()
+	check(hen.penned, "a friendly hen standing inside moves in when the pen is shut")
+	check(not hen.call_to(Vector3(20, 0, 20), Vector3.BACK), "the whistle leaves settled hens at home")
+	hen._egg_t = 999.0
+	var states := {}
+	var stayed := true
+	for i in 1500:
+		hen.pen_tick(1.0 / 60.0)
+		states[hen.lay_state] = true
+		stayed = stayed and hen.position.x > -1.0 and hen.position.x < 3.0 and hen.position.z > -1.0 and hen.position.z < 3.0
+		if hen.lay_state == "" and nest.eggs == 1:
+			break
+	check(states.has("walk") and states.has("up") and states.has("sit") and states.has("down"), "she walks in, hops up, sits and hops down %s" % str(states.keys()))
+	check(nest.eggs == 1 and nest.sitter == null and stayed, "one egg in the straw, hen still in the pen")
+	check(int(nest.entry().get("eggs", 0)) == 1 or int(bw.entry_for(nest.get_parent(), game).get("eggs", 0)) == 1, "eggs are saved with the house")
+	for i in 900:
+		hen.pen_tick(1.0 / 60.0)
+		stayed = stayed and hen.position.x > -1.0 and hen.position.x < 3.0 and hen.position.z > -1.0 and hen.position.z < 3.0
+	check(stayed, "pottering never crosses the fence")
+	nest.add_egg(game)
+	nest.add_egg(game)
+	check(not nest.add_egg(game) and nest.eggs == HenPen.MAX_EGGS, "the nest holds three")
+	house.on_new_day(game)
+	check(nest.hatching and nest.eggs == 2 and nest.show != null, "overnight one egg starts to hatch")
+	check(bool(bw.entry_for(nest.get_parent(), game).get("hatch", false)), "and that is saved too")
+	var born := []
+	nest.show.done.connect(func(at): born.append(at))
+	for i in 400:
+		if born.is_empty():
+			nest.show.step(1.0 / 60.0)
+	check(born.size() == 1, "the shell bursts after the cracking")
+	if get_nodes_in_group("chick").is_empty():
+		house.chick_born(born[0])
+	check(get_nodes_in_group("chick").size() == 1, "a chick")
+	var chick: Chick = get_nodes_in_group("chick")[0]
+	if chick.leaping():
+		for i in 60:
+			chick.step(1.0 / 60.0)
+	check(chick.mum == hen and not chick.leaping(), "it imprints on the penned hen")
+	chick.position = Vector3(0, 0, 1.5)
+	hen.position = Vector3(2, 0, 1.5)
+	for i in 240:
+		chick.step(1.0 / 60.0)
+	var gap := Vector2(chick.position.x - hen.position.x, chick.position.z - hen.position.z).length()
+	check(gap < 1.7, "and keeps up (%.2f)" % gap)
+	house.save_chicks(game)
+	# Save, then load into a fresh farm.
+	game.flock = []
+	var data: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	check((data["chicks"] as Array).size() == 1 and data["world"]["Chicken_0"].has("pen"), "chick and pen saved")
+	game.from_dict(data)
+	house.restore()
+	check(get_nodes_in_group("chick").size() == 1, "the chick comes back")
+	check(hen.penned, "the hen is still at home")
+	nest = _nest_of(bw)
+	check(nest != null and nest.eggs == 2, "eggs come back")
+	# Three nights make a hen, and she survives another load.
+	chick = get_nodes_in_group("chick")[0]
+	var before := get_nodes_in_group("flock").size()
+	nest.gather(game)
+	for i in HenPen.GROW_NIGHTS:
+		house.on_new_day(game)
+	check(get_nodes_in_group("flock").size() == before + 1 and get_nodes_in_group("chick").is_empty(), "the chick grew into a hen")
+	check(game.flock.size() == 1 and farm.has_node(str(game.flock[0])), "she is remembered by name")
+	var young := farm.get_node(str(game.flock[0])) as Critter
+	check(young.tamed and young.penned, "friendly and at home")
+	var data2: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	young.free()
+	game.from_dict(data2)
+	house.restore()
+	check(farm.has_node("Chicken_4") and (farm.get_node("Chicken_4") as Critter).penned, "hatched hens are rebuilt on load")
+	check(house.flock_size() == 2, "flock count")
+	# Gathering pops real eggs; demolishing never loses them; opening the pen frees the hens.
+	nest = _nest_of(bw)
+	var pickups := get_nodes_in_group("pickup").size()
+	nest.add_egg(game)
+	nest.add_egg(game)
+	check(nest.gather(game) == 2 and get_nodes_in_group("pickup").size() == pickups + 2, "eggs pop out as pick-ups")
+	nest.add_egg(game)
+	var gate_key := BuildWorld.key_for("pen_gate", Vector3(2, 0, 3), 0)
+	check(bw.demolish(gate_key, game), "gate removed")
+	hen = farm.get_node("Chicken_0") as Critter
+	hen.pen_tick(0.1)
+	check(not hen.penned, "an open pen frees the hen")
+	pickups = get_nodes_in_group("pickup").size()
+	check(bw.demolish(BuildWorld.key_for("nest_box", Vector3.ZERO, 0), game), "nest removed")
+	check(get_nodes_in_group("pickup").size() == pickups + 1, "its egg pops out first")
+	farm.free()
 	return true

@@ -72,6 +72,9 @@ func _ready() -> void:
 	if CropModel.is_crop(item_id):
 		_build_produce()
 		return
+	if item_id == "egg":
+		_build_egg()
+		return
 	if item_id == "hay":
 		_build_hay()
 		return
@@ -183,6 +186,19 @@ func _build_bundle() -> void:
 	for x in [-0.2, 0.2]:
 		add_child(Art.box(Vector3(0.05, 0.27, 0.43), Color(0.85, 0.72, 0.45)))
 		(get_child(get_child_count() - 1) as Node3D).position.x = x
+
+
+## A real egg: speckled, egg-shaped, and it wobbles about as it rolls.
+func _build_egg() -> void:
+	mass = 0.2
+	angular_damp = 2.2
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.095
+	cap.height = 0.26
+	cs.shape = cap
+	add_child(cs)
+	add_child(NestSpot.egg_mesh(1.4))
 
 
 ## A tied sheaf of straw.

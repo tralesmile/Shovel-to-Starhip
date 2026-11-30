@@ -60,6 +60,18 @@ func _run() -> void:
 		await _whistle_shot(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=h2"):
+		await _coop_real_input(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=h1"):
+		await _coop_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=h0"):
+		await _coop_before(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=t0"):
 		await _treasure_before(p)
 		get_tree().quit()
@@ -2576,3 +2588,186 @@ func _treasure_shots(p: Player) -> void:
 	hunt.start_map()
 	var t2 := hunt.target_pos()
 	await _view(p, 0.88, Vector3(t2.x + 4.0, 0.1, t2.y), 0.35, -0.55, 6.0, "t1j_night.png")
+
+
+## Before the Hen House: a hand-built fence square and friendly hens with nowhere to live.
+func _coop_before(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	Game.add_item("fence_panel", 8)
+	for e in [[Vector3(-10, 0, 3), 0], [Vector3(-8, 0, 3), 0], [Vector3(-10, 0, 7), 0], [Vector3(-8, 0, 7), 0], [Vector3(-11, 0, 4), 1], [Vector3(-11, 0, 6), 1], [Vector3(-7, 0, 4), 1], [Vector3(-7, 0, 6), 1]]:
+		bw.place("fence_panel", e[0], e[1], Game)
+	var i := 0
+	for n in get_tree().get_nodes_in_group("flock"):
+		var hen := n as Critter
+		hen.befriend(Game)
+		hen.position = Vector3(-10.0 + (i % 2) * 1.6, 0, 4.2 + (i / 2) * 1.4)
+		i += 1
+	await _view(p, 0.42, Vector3(-9, 0.2, 9.0), 0.0, -0.7, 6.0, "h0_before.png")
+
+
+## The Hen House, played through: shut a pen, carry-throw hens in, watch one lay, gather,
+## leave a pair overnight, watch the hatch and the chick march after its mum.
+func _coop_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	var house := get_tree().get_first_node_in_group("henhouse") as HenHouse
+	var hens: Array = []
+	for n in get_tree().get_nodes_in_group("flock"):
+		(n as Critter).befriend(Game)
+		(n as Critter).position = Vector3(20, 0, 20)   # out of the way until they are put in
+		(n as Critter).tamed = false
+		hens.append(n)
+	Game.add_item("fence_panel", 9)
+	Game.add_item("pen_gate", 1)
+	Game.add_item("nest_box", 1)
+	bw.place("nest_box", Vector3(-14, 0, 4), 0, Game)
+	for e in [[Vector3(-14, 0, 3), 0], [Vector3(-12, 0, 3), 0], [Vector3(-12, 0, 7), 0], [Vector3(-15, 0, 4), 1], [Vector3(-15, 0, 6), 1], [Vector3(-11, 0, 4), 1], [Vector3(-11, 0, 6), 1]]:
+		bw.place("fence_panel", e[0], e[1], Game)
+	bw.place("pen_gate", Vector3(-14, 0, 7), 0, Game)
+	var cam := Vector3(-13, 0.2, 9.2)
+	await _view(p, 0.42, cam, 0.0, -0.75, 5.5, "h1a_pen.png")
+	house.celebrate(house.pen_at(Vector3(-14, 0, 4)))
+	await _game_wait(0.6)
+	await _snap("h1k_pen_complete.png")
+	for i in 2:
+		var h: Critter = hens[i + 1]
+		h.tamed = true
+		h.global_position = Vector3(-12.2 + i * 0.5, 0.1, 5.0 + i * 1.0)
+		house.try_settle(h)
+	await _game_wait(0.3)
+	var mum: Critter = hens[1]
+	mum._egg_t = 999.0
+	await _until(func(): return mum.lay_state == "up", 900)
+	await _snap("h1b_hop_in.png")
+	await _until(func(): return mum.lay_state == "sit" and mum._lay_t > 2.0, 900)
+	_free_cam(Vector3(-12.6, 2.0, 6.4), Vector3(-14, 0.35, 4.0), 42.0)
+	await _snap("h1c_sitting.png")
+	await _until(func(): return mum.lay_state == "sit" and mum._lay_t > Critter.SIT_LAY_AT + 0.35, 900)
+	await _snap("h1d_bawk.png")
+	await _until(func(): return mum.lay_state == "", 900)
+	var nest := get_tree().get_first_node_in_group("nest") as NestSpot
+	nest.add_egg(Game)
+	nest.add_egg(Game)
+	for h in hens:
+		(h as Critter)._egg_t = -999.0
+	await _game_wait(1.2)
+	var close := _free_cam(Vector3(-13.3, 1.35, 5.25), Vector3(-14, 0.28, 4.0), 40.0)
+	await _snap("h1e_eggs_in_straw.png")
+	p.global_position = Vector3(-13.2, 0.2, 9.6)
+	house.on_new_day(Game)
+	await _until(func(): return nest.show != null and nest.show.t > 2.7, 900)
+	await _snap("h1f_cracking.png")
+	await _until(func(): return not get_tree().get_nodes_in_group("chick").is_empty(), 900)
+	await _game_wait(0.3)
+	await _snap("h1g_hatched.png")
+	for i in 2:
+		house.chick_born(Vector3(-13.0 - i * 0.4, 0, 5.2))
+	for c in get_tree().get_nodes_in_group("chick"):
+		(c as Chick).mum = mum
+		(c as Chick).global_position = mum.global_position + Vector3(0.2, 0, 0.2)
+	house._line_up()
+	close.queue_free()
+	await _game_wait(5.0)
+	_free_cam(mum.global_position + Vector3(0.6, 2.4, 2.6), mum.global_position + Vector3(0, 0.1, 0), 42.0)
+	await _game_wait(0.1)
+	await _snap("h1h_chick_line.png")
+	print("COOP flock ", house.flock_size(), " penned ", house.hens_in(house.pen_at(nest.global_position)).size())
+	var had := nest.eggs
+	nest.gather(Game)
+	_free_cam(Vector3(-12.4, 2.4, 6.6), Vector3(-14, 0.4, 4.3), 45.0)
+	await _game_wait(0.18)
+	await _snap("h1i_gather.png")
+	print("COOP gathered ", had, " pickups ", get_tree().get_nodes_in_group("pickup").size())
+	get_viewport().get_camera_3d().queue_free()
+	p.global_position = Vector3(20, 0.5, 20)
+	await _view(p, 0.76, Vector3(-13, 0.2, 9.2), 0.0, -0.75, 5.5, "h1j_evening.png")
+
+
+## Real input only (E and walking): pick a hen up, throw her over the fence, go in through the
+## gate, gather an egg at the nest, then save and reload.
+##   godot --headless --path . -- --shots=/tmp/x --only=h2
+func _coop_real_input(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	var house := get_tree().get_first_node_in_group("henhouse") as HenHouse
+	var others := get_tree().get_nodes_in_group("flock") + get_tree().get_nodes_in_group("flock_goat")
+	var hen := get_tree().current_scene.find_child("Chicken_1", true, false) as Critter if get_tree().current_scene != null else null
+	if hen == null:
+		hen = main.get_node("Chicken_1") as Critter
+	for o in others:
+		if o != hen:
+			(o as Critter).position = Vector3(24, 0, 22)
+			(o as Critter).home = (o as Critter).position
+	Game.add_item("fence_panel", 7)
+	Game.add_item("pen_gate", 1)
+	Game.add_item("nest_box", 1)
+	bw.place("nest_box", Vector3(-14, 0, 4), 0, Game)
+	for e in [[Vector3(-14, 0, 3), 0], [Vector3(-12, 0, 3), 0], [Vector3(-12, 0, 7), 0], [Vector3(-15, 0, 4), 1], [Vector3(-15, 0, 6), 1], [Vector3(-11, 0, 4), 1], [Vector3(-11, 0, 6), 1]]:
+		bw.place("fence_panel", e[0], e[1], Game)
+	bw.place("pen_gate", Vector3(-14, 0, 7), 0, Game)
+	hen.befriend(Game)
+	hen.petted_day = Game.day
+	hen.global_position = Vector3(-12, 0.1, 10.0)
+	hen.home = hen.position
+	p.global_position = Vector3(-12, 0.3, 12.4)
+	await _phys_wait(0.5)
+	await _walk_route(p, [Vector2(-12, 9.0)], func(): return p.global_position.z < 11.0, 300)
+	await _phys_wait(0.4)
+	print("COOP prompt: ", p.target.get_prompt(Game) if p.target != null else "(none)")
+	await _tap("interact")
+	await _phys_wait(0.5)
+	print("COOP held ", p.held_pet != null)
+	await _snap("h2a_carry.png")
+	await _walk_route(p, [Vector2(-12, 9.0)], func(): return p.global_position.z < 9.1, 300)
+	p._yaw = 0.0
+	await _phys_wait(0.3)
+	await _tap("interact")
+	await _phys_wait(0.35)
+	await _snap("h2b_thrown.png")
+	await _phys_wait(2.0)
+	print("COOP penned after throw ", hen.penned, " at ", hen.global_position)
+	if not hen.penned:
+		get_tree().quit()
+		return
+	var gate: GateLeaf = null
+	for piece in bw.pieces.values():
+		for c in (piece as BuildPiece)._mesh.get_children():
+			if c is GateLeaf:
+				gate = c
+	var opened := [0.0]
+	await _walk_route(p, [Vector2(-14, 8.4), Vector2(-14, 6.0), Vector2(-14, 5.3)], func():
+		opened[0] = maxf(opened[0], absf(gate.angle))
+		return p.global_position.z < 5.6, 600)
+	print("COOP walked through gate, swung ", snappedf(opened[0], 0.01), " now at ", p.global_position)
+	var nest := get_tree().get_first_node_in_group("nest") as NestSpot
+	hen._egg_t = 999.0
+	await _until(func(): return nest.eggs > 0, 4000)
+	await _until(func(): return hen.lay_state == "", 2000)
+	hen._egg_t = -999.0
+	print("COOP nest eggs ", nest.eggs)
+	hen.global_position = Vector3(-12, hen.global_position.y, 4)
+	hen._target = hen.position
+	hen._wait = 30.0
+	var had := Game.count("egg")
+	await _walk_route(p, [Vector2(-14, 4.9)], func(): return p.global_position.z < 5.15, 300)
+	await _phys_wait(0.4)
+	print("COOP prompt: ", p.target.get_prompt(Game) if p.target != null else "(none)")
+	await _tap("interact")
+	await _phys_wait(0.4)
+	await _snap("h2c_gathered.png")
+	await _phys_wait(2.5)
+	if Game.count("egg") == had:
+		var left := get_tree().get_nodes_in_group("pickup").filter(func(n): return n.item_id == "egg")
+		if not left.is_empty():
+			var at: Vector3 = left[0].global_position
+			await _walk_route(p, [Vector2(at.x, at.z)], func(): return Game.count("egg") > had, 400)
+	print("COOP eggs in pockets ", had, " -> ", Game.count("egg"), " nest now ", nest.eggs)
+	nest.add_egg()
+	nest.add_egg()
+	Game.save_game()
+	Game.from_dict(JSON.parse_string(FileAccess.get_file_as_string(GameState.SAVE_PATH)))
+	await _phys_wait(1.0)
+	var again := get_tree().get_first_node_in_group("nest") as NestSpot
+	print("COOP reload: nests ", get_tree().get_nodes_in_group("nest").size(), " eggs ", again.eggs, " penned ", hen.penned)
+	Game.delete_save()

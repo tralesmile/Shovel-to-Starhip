@@ -27,6 +27,22 @@ var _flee_dir := Vector3.ZERO
 var _hop := 0.0
 var _gone := 0.0
 var rig: AnimalRig
+
+# --- The Hen House (see HenHouse / NestSpot) ---
+const SIT_LAY_AT := 2.4        ## seconds on the nest before the egg arrives
+const SIT_TIME := 3.5
+const NEST_HOP := 0.45
+var penned := false
+var pen_cell := Vector2i.ZERO  ## a tile of the pen she lives in
+var lay_state := ""            ## "", "walk", "up", "sit" or "down"
+var _lay_t := 0.0
+var _lay_from := Vector3.ZERO
+var _lay_off := Vector3.ZERO   ## where she stands to hop in and out
+var _nest: NestSpot
+var _path: Array = []
+var _pen_cells: Array = []
+var _pen_shut := {}
+var _pen_rev := -1
 var _prev_pos := Vector3.ZERO
 var _speed_now := 0.0
 
@@ -397,6 +413,8 @@ func can_be_carried() -> bool:
 func set_held(on: bool) -> void:
 	held = on
 	thrown = false
+	if on:
+		move_out()
 	_drop_cargo()
 	_body.rotation = Vector3.ZERO
 	_body.scale = Vector3.ONE
@@ -435,10 +453,19 @@ func set_down(at: Vector3) -> void:
 	set_held(false)
 	global_position = at
 	home = position
+	_settle_in()
+
+
+func _settle_in() -> void:
+	var house := get_tree().get_first_node_in_group("henhouse") as HenHouse if is_inside_tree() else null
+	if house != null:
+		house.try_settle(self)
 
 
 func _fly(delta: float) -> void:
 	fly_vel = flutter_step(fly_vel, delta)
+	if tamed and _over_home():
+		fly_vel = pen_brake(fly_vel, delta)
 	var from := global_position
 	var to := from + fly_vel * delta
 	var floor_y := ground_y(to.x, to.z) if to.x < 300.0 else -1000.0
@@ -480,7 +507,9 @@ func _land(floor_y: float) -> void:
 	_wait = 0.9
 	_startle_t = 0.5
 	Sfx.play_on(self, "cluck", 0.85)
-	FX.burst(get_parent(), global_position + Vector3(0, 0.15, 0), Color(1, 0.98, 0.92), 9, 0.07, 2.2, -2.5, "box", 80.0)
+	if is_inside_tree():
+		FeatherDrift.puff(get_parent(), global_position + Vector3(0, 0.4, 0), feather_tint(), 7)
+	_settle_in()
 
 
 ## A flying chicken is a legitimate hunting method.
@@ -501,8 +530,8 @@ func _bonk_rabbits() -> void:
 
 ## The Goat Whistle: a tamed pet sprints over (distant ones pop in just out of the way first).
 func call_to(at: Vector3, behind: Vector3) -> bool:
-	if not tamed or held or thrown or ridden:
-		return false
+	if not tamed or held or thrown or ridden or penned:
+		return false   # settled hens stay at home
 	_drop_cargo()
 	_wait = 0.0
 	if Vector2(at.x - global_position.x, at.z - global_position.z).length() > CALL_WARP_DIST:
@@ -613,6 +642,234 @@ func _run_toward(delta: float, to: Vector3, spd: float) -> void:
 	position.y = ground_y(position.x, position.z) if position.x < 300.0 else position.y
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, 10.0 * delta))
 	home = position
+
+
+# ---------------------------------------------------------------- living in a pen
+
+## Pure (tested): wings out! She sheds forward speed fast and settles into the pen below.
+static func pen_brake(v: Vector3, delta: float) -> Vector3:
+	var keep := exp(-7.0 * delta)
+	return Vector3(v.x * keep, v.y, v.z * keep)
+
+
+## Is there a shut pen with a nest under her? (A throw only has to be roughly right.)
+func _over_home() -> bool:
+	if not is_inside_tree():
+		return false
+	var house := get_tree().get_first_node_in_group("henhouse") as HenHouse
+	if house == null:
+		return false
+	var cells := house.pen_at(global_position)
+	return not cells.is_empty() and house.nest_in(cells) != null
+
+
+## Pure (tested): where a hopping hen is, `k` 0..1 of the way from `a` to `b`.
+static func hop_arc(a: Vector3, b: Vector3, k: float, lift: float = 0.42) -> Vector3:
+	var f := clampf(k, 0.0, 1.0)
+	return a.lerp(b, f) + Vector3(0, sin(f * PI) * lift, 0)
+
+
+func feather_tint() -> Color:
+	var variant := int(str(name).get_slice("_", 1)) if "_" in str(name) else 0
+	return AnimalRig.CHICKEN_COATS[posmod(variant, AnimalRig.CHICKEN_COATS.size())][0]
+
+
+func move_in(cell: Vector2i) -> void:
+	_drop_cargo()
+	penned = true
+	pen_cell = cell
+	home = position
+	_target = position
+	_called = 0.0
+	_wait = 0.6
+	_pen_rev = -1
+	_stop_laying()
+
+
+func move_out() -> void:
+	_stop_laying()
+	penned = false
+	_pen_rev = -1
+
+
+func _stop_laying() -> void:
+	if _nest != null and is_instance_valid(_nest) and _nest.sitter == self:
+		_nest.sitter = null
+	_nest = null
+	_path = []
+	lay_state = ""
+	_lay_t = 0.0
+	if _body != null:
+		_body.rotation = Vector3.ZERO
+		_body.scale = Vector3.ONE
+
+
+func _refresh_pen(house: HenHouse) -> bool:
+	var bw := house.world()
+	var rev := bw.revision if bw != null else 0
+	if rev != _pen_rev:
+		_pen_rev = rev
+		_pen_shut = house.shut_sides()
+		_pen_cells = HenPen.enclosure(_pen_shut, pen_cell)
+	return not _pen_cells.is_empty() and house.nest_in(_pen_cells) != null
+
+
+## Life in the pen: potter from tile to tile without crossing a fence and, when an egg is
+## due, march to the nest box, hop in, wiggle, lay it and hop out clucking about it.
+func pen_tick(delta: float) -> void:
+	var house := get_tree().get_first_node_in_group("henhouse") as HenHouse
+	if house == null:
+		return
+	if not _refresh_pen(house):
+		move_out()
+		home = position
+		var g := get_node_or_null("/root/Game") as GameState
+		if g != null:
+			g.say("The pen is open! Your hen is loose again.")
+		Sfx.play_on(self, "cluck", 1.5)
+		return
+	var cell := BuildGrid.cell_of(position.x, position.z)
+	if lay_state != "" and (_nest == null or not is_instance_valid(_nest) or _nest.is_queued_for_deletion() or _nest.get_parent().is_queued_for_deletion()):
+		_stop_laying()
+		position.y = ground_y(position.x, position.z)
+	if lay_state == "":
+		_egg_t += delta
+		if _egg_t >= HenPen.lay_interval(hearts) and _begin_laying(house, cell):
+			return
+		_potter(delta, cell)
+		return
+	_lay_t += delta
+	var seat := _nest.global_position + Vector3(0, NestSpot.SEAT_Y, 0)
+	match lay_state:
+		"walk":
+			var goal: Vector3 = _path[0]
+			var to := goal - position
+			to.y = 0
+			if to.length() < 0.12:
+				_path.pop_front()
+				if _path.is_empty():
+					lay_state = "up"
+					_lay_t = 0.0
+					_lay_from = position
+					Sfx.play_on(self, "flap", 1.15)
+			else:
+				_step_toward(delta, to, 1.7)
+			if _lay_t > 25.0:
+				_stop_laying()   # something odd in the way: try again later
+				_egg_t *= 0.5
+		"up":
+			position = hop_arc(_lay_from, seat, _lay_t / NEST_HOP)
+			rotation.y = lerp_angle(rotation.y, _nest.global_rotation.y, minf(1.0, 10.0 * delta))
+			if _lay_t >= NEST_HOP:
+				lay_state = "sit"
+				_lay_t = 0.0
+				_nest.thump(2.6)
+				Sfx.play_on(self, "rustle", 0.8)
+		"sit":
+			position = seat - Vector3(0, 0.07 + 0.11 * minf(1.0, _lay_t * 5.0), 0)   # tucks her legs into the straw
+			rotation.y = lerp_angle(rotation.y, _nest.global_rotation.y, minf(1.0, 8.0 * delta))
+			# Settle low, then wiggle harder and harder until the egg arrives.
+			var effort := clampf((_lay_t - 1.0) / (SIT_LAY_AT - 1.0), 0.0, 1.0) if _lay_t < SIT_LAY_AT else 0.0
+			_body.rotation.z = sin(_lay_t * 24.0) * 0.16 * effort
+			var puffed := 1.0 + 0.14 * effort
+			_body.scale = Vector3(puffed, 1.0 - 0.12 * effort, puffed)
+			if _lay_t - delta < SIT_LAY_AT and _lay_t >= SIT_LAY_AT:
+				_deliver()
+			if _lay_t >= SIT_TIME:
+				lay_state = "down"
+				_lay_t = 0.0
+				_body.scale = Vector3.ONE
+				_body.rotation = Vector3.ZERO
+				Sfx.play_on(self, "flap", 1.0)
+		"down":
+			position = hop_arc(seat, _lay_off, _lay_t / NEST_HOP)
+			if _lay_t >= NEST_HOP:
+				var nest := _nest
+				_stop_laying()
+				nest.thump(-1.0)
+				_egg_t = 0.0
+				_wait = 0.8
+				_target = position
+
+
+func _begin_laying(house: HenHouse, cell: Vector2i) -> bool:
+	var nest := house.nest_in(_pen_cells)
+	if nest == null or not nest.has_room() or (nest.sitter != null and is_instance_valid(nest.sitter)):
+		return false
+	var nest_cell := BuildGrid.cell_of(nest.global_position.x, nest.global_position.z)
+	var way := HenPen.route(_pen_shut, _pen_cells, cell, nest_cell)
+	if way.is_empty():
+		return false
+	var front := nest.global_basis.z
+	var off := HenPen.inside_tile(Vector2(nest.global_position.x + front.x * 0.7, nest.global_position.z + front.z * 0.7), nest_cell)
+	_lay_off = Vector3(off.x, ground_y(off.x, off.y), off.y)
+	_path = []
+	for i in range(1, way.size() - 1):
+		var mid := HenPen.cell_centre(way[i])
+		_path.append(Vector3(mid.x, 0, mid.y))
+	_path.append(_lay_off)
+	_nest = nest
+	nest.sitter = self
+	lay_state = "walk"
+	_lay_t = 0.0
+	Sfx.play_on(self, "cluck", 0.95)
+	return true
+
+
+func _deliver() -> void:
+	if not _nest.add_egg():
+		return
+	Sfx.play_on(self, "cluck", 1.15)
+	get_tree().create_timer(0.2).timeout.connect(func():
+		if is_inside_tree():
+			Sfx.play_on(self, "honk", 2.1))
+	FeatherDrift.puff(get_parent(), global_position + Vector3(0, 0.5, 0), feather_tint(), 6)
+	var l := Art.label("BAWK-GAWK!", 44, Color(1.0, 0.92, 0.35))
+	get_parent().add_child(l)
+	l.global_position = global_position + Vector3(0, 0.95, 0)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y + 0.7, 1.1).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.6)
+	tw.tween_callback(l.queue_free)
+
+
+func _potter(delta: float, cell: Vector2i) -> void:
+	position.y = ground_y(position.x, position.z)
+	if _wait > 0.0:
+		_wait -= delta
+		return
+	var to := _target - position
+	to.y = 0
+	if to.length() < 0.12:
+		_wait = randf_range(0.8, 3.5)
+		var next := cell
+		if randf() < 0.45:
+			var options: Array = HenPen.DIRS.map(func(d): return cell + d).filter(
+				func(c): return _pen_cells.has(c) and HenPen.open(_pen_shut, cell, c))
+			if not options.is_empty():
+				next = options[randi() % options.size()]
+		var p := HenPen.cell_centre(next) + Vector2(randf_range(-0.45, 0.45), randf_range(-0.45, 0.45))
+		p = _clear_of_nest(p, next)
+		_target = Vector3(p.x, position.y, p.y)
+		return
+	_step_toward(delta, to, 0.8)
+
+
+## Pottering hens keep off the nest box itself: in its tile they loiter out in front of it.
+func _clear_of_nest(p: Vector2, tile: Vector2i) -> Vector2:
+	for n in get_tree().get_nodes_in_group("nest"):
+		var nest := n as NestSpot
+		var at := Vector2(nest.global_position.x, nest.global_position.z)
+		if BuildGrid.cell_of(at.x, at.y) == tile and absf(p.x - at.x) < 0.7 and absf(p.y - at.y) < 0.7:
+			var f := Vector2(nest.global_basis.z.x, nest.global_basis.z.z)
+			return HenPen.inside_tile(at + f * 0.75 + Vector2(-f.y, f.x) * randf_range(-0.45, 0.45), tile)
+	return p
+
+
+func _step_toward(delta: float, to: Vector3, spd: float) -> void:
+	position += to.normalized() * minf(spd * delta, to.length())
+	position.y = ground_y(position.x, position.z)
+	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, 9.0 * delta))
 
 
 # ---------------------------------------------------------------- shapes
@@ -744,6 +1001,11 @@ func _pose(delta: float) -> void:
 			state["call"] = thrown or _startle_t > 0.0 or (idle and cycle > 8.4)
 			state["flap"] = 1.0 if thrown or _startle_t > 0.0 else (0.45 if _speed_now > 3.2 else 0.0)
 			state["gallop"] = false
+			if lay_state != "":
+				state["graze"] = false
+				state["air"] = lay_state == "up" or lay_state == "down"
+				state["flap"] = 0.75 if state["air"] else 0.0
+				state["call"] = lay_state == "sit" and _lay_t > SIT_LAY_AT and fmod(_lay_t, 0.34) < 0.2
 		Kind.GOAT:
 			state["graze"] = idle and cycle < 4.0
 			state["chew"] = idle and cycle >= 4.0 and cycle < 6.5
@@ -764,7 +1026,10 @@ func _refresh_bags() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"affection": affection, "tamed": tamed, "hearts": hearts, "petted_day": petted_day}
+	var d := {"affection": affection, "tamed": tamed, "hearts": hearts, "petted_day": petted_day}
+	if penned:
+		d["pen"] = [snappedf(position.x, 0.01), snappedf(position.z, 0.01), pen_cell.x, pen_cell.y]
+	return d
 
 
 func from_dict(d: Dictionary) -> void:
@@ -772,6 +1037,15 @@ func from_dict(d: Dictionary) -> void:
 	tamed = bool(d.get("tamed", false))
 	hearts = int(d.get("hearts", 1 if tamed else 0))
 	petted_day = int(d.get("petted_day", -1))
+	move_out()
+	var pen: Array = d.get("pen", [])
+	if tamed and kind == Kind.CHICKEN and pen.size() == 4:
+		move_in(Vector2i(int(pen[2]), int(pen[3])))
+		var mid := HenPen.cell_centre(pen_cell)
+		var at := HenPen.inside_tile(Vector2(float(pen[0]), float(pen[1])), pen_cell) if absf(float(pen[0]) - mid.x) <= 1.0 else mid
+		position = Vector3(at.x, ground_y(at.x, at.y), at.y)
+		home = position
+		_target = position
 	if tamed and kind == Kind.GOAT and is_inside_tree():
 		var game := get_node_or_null("/root/Game") as GameState
 		if game != null:
@@ -823,6 +1097,9 @@ func _lay_egg() -> void:
 
 
 func _walk(delta: float) -> void:
+	if penned:
+		pen_tick(delta)
+		return
 	if tamed:
 		var pl := get_tree().get_first_node_in_group("player") as Node3D
 		if pl != null and pl.visible:

@@ -118,6 +118,8 @@ const ITEMS := {
 	"lantern": {"name": "Lantern Post", "buy": 0, "sell": 0},
 	"crystal_lamp": {"name": "Crystal Lamp", "buy": 0, "sell": 0},
 	"scarecrow": {"name": "Scarecrow", "buy": 0, "sell": 0},
+	"nest_box": {"name": "Hen Nest Box", "buy": 0, "sell": 0},
+	"pen_gate": {"name": "Pen Gate", "buy": 0, "sell": 0},
 	"goose_feather": {"name": "Goose Feather", "buy": 0, "sell": 18},
 	"storage_chest": {"name": "Storage Chest", "buy": 0, "sell": 0},
 	# Fish: sell at the bin.
@@ -184,6 +186,8 @@ const RECIPES := [
 	{"id": "sprinkler", "name": "Copper Sprinkler", "in": {"copper_ingot": 1, "plank": 1, "stone": 2}, "out": {"sprinkler": 1}},
 	{"id": "crystal_lamp", "name": "Crystal Lamp", "in": {"glow_crystal": 1, "stone": 2, "copper_ingot": 1}, "out": {"crystal_lamp": 1}},
 	{"id": "scarecrow", "name": "Scarecrow", "in": {"hay": 4, "wood": 3, "turnip": 1}, "out": {"scarecrow": 1}},
+	{"id": "pen_gate", "name": "Pen Gate", "in": {"plank": 3}, "out": {"pen_gate": 1}},
+	{"id": "nest_box", "name": "Hen Nest Box", "in": {"hay": 4, "plank": 3}, "out": {"nest_box": 1}},
 	{"id": "saddle_bags", "name": "Saddle Bags", "in": {"hay": 4, "rabbit_pelt": 2, "plank": 1}, "out": {"saddle_bags": 1}, "once": true},
 	{"id": "goat_whistle", "name": "Goat Whistle", "in": {"wood": 3, "sunmint": 1}, "out": {"goat_whistle": 1}, "once": true},
 	{"id": "barrow_boards", "name": "Barrow Sideboards", "in": {"plank": 4, "hay": 2}, "out": {"barrow_boards": 1}, "once": true},
@@ -202,7 +206,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"hay": 0.4, "sunmint": 0.1, "scythe": 0.0, "hay_bale": 4.0,
 	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "firefly_jar": 2.0,
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
-	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0}
+	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags
@@ -265,6 +269,9 @@ var moon_landings: int = 0       ## saved
 var moon_flag := false           ## flag planted (saved)
 var ending := ""                 ## "hero" / "outlaw" once the Moon is reached (saved)
 var meadow_cut: Dictionary = {}  ## cut grass tuft index (as text) -> day it was cut (saved)
+var flock: Array = []      ## names of hens that hatched here (the first four come with the farm)
+var chicks: Array = []     ## [{x, z, age}] still growing up
+var saved_world := {}      ## last loaded per-node state, for hens re-created after a load
 var _story_timer := 0.0
 var car_parts: Array = []   ## installed Car.PARTS ids
 var car_damage: float = 0.0   ## 0 mint .. 1 wreck
@@ -864,6 +871,8 @@ func to_dict() -> Dictionary:
 		"ending": ending,
 		"stash": stash,
 		"meadow_cut": meadow_cut.duplicate(),
+		"flock": flock.duplicate(),
+		"chicks": chicks.duplicate(true),
 		"car_pos": car_pos,
 		"world": world,
 	}
@@ -915,7 +924,15 @@ func from_dict(data: Dictionary) -> void:
 	for k in mc.keys():
 		meadow_cut[str(k)] = int(mc[k])
 	car_pos = data.get("car_pos", [8.0, 0.0, 14.0, 1.5708])
+	flock = []
+	for nm in data.get("flock", []):
+		flock.append(str(nm))
+	chicks = []
+	for c in data.get("chicks", []):
+		if typeof(c) == TYPE_DICTIONARY:
+			chicks.append(c)
 	var world: Dictionary = data.get("world", {})
+	saved_world = world
 	for node in get_tree().get_nodes_in_group("saveable"):
 		if world.has(str(node.name)):
 			node.from_dict(world[str(node.name)])

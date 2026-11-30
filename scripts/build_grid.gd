@@ -19,7 +19,7 @@ const COMFORT_STYLES := ["table", "chair", "lantern", "firejar", "crystallamp", 
 
 ## "edge" (walls and fences), "floor", "roof" or "cell" (stairs and furniture).
 static func kind_of(style: String) -> String:
-	if style in ["fence", "block", "plank_wall", "doorway", "window"]:
+	if style in ["fence", "block", "plank_wall", "doorway", "window", "gate"]:
 		return "edge"
 	if style == "floor" or style == "roof":
 		return style
@@ -225,7 +225,7 @@ static func comfort(items: Array, x: float, z: float, l: int) -> int:
 			covered = true
 		if int(it["l"]) == l and it["kind"] == "floor":
 			floors[c] = true
-		if int(it["l"]) == l and it["kind"] == "edge" and str(it.get("style", "")) != "fence":
+		if int(it["l"]) == l and it["kind"] == "edge" and not str(it.get("style", "")) in ["fence", "gate"]:
 			walls.append(edge_cells(it["x"], it["z"], it["r"]) + [int(it["r"]) % 2])
 	if not covered:
 		return 0

@@ -123,6 +123,8 @@ func _ready() -> void:
 		_playtest_sawmill()
 	if OS.get_cmdline_user_args().has("--treasure"):
 		_playtest_treasure()
+	if OS.get_cmdline_user_args().has("--henhouse"):
+		_playtest_henhouse()
 	if loaded:
 		hud.set_help_visible(false)
 		Game.say("Welcome back to Bumpkin Bay! Day %d." % Game.day)
@@ -171,6 +173,20 @@ func _playtest_muncher() -> void:
 		Game.add_item(id, int(RockCrusher.REPAIR[id]))
 	player.position = BoulderYard.SPOT + Vector3(7.0, 0.5, 3.0)
 	Game.say("Playtest: rebuild the Rock Muncher, then roll boulders into its funnel.")
+
+
+## Playtest shortcut (run with  -- --henhouse): fence, gate and nest box in your pockets and
+## the hens already your friends. It changes the save it is used on.
+func _playtest_henhouse() -> void:
+	Game.add_item("fence_panel", 7)
+	Game.add_item("pen_gate", 1)
+	Game.add_item("nest_box", 1)
+	for h in get_tree().get_nodes_in_group("flock"):
+		(h as Critter).befriend(Game)
+	Game.current_tool = GameState.Tool.BUILD
+	Game.tool_changed.emit(Game.current_tool)
+	player.position = Vector3(-13, 0.5, 9.0)
+	Game.say("Playtest: fence a 2x2 pen (with the gate), put the nest inside, then carry hens in.")
 
 
 ## Playtest shortcut (run with  -- --sawmill): the parts to rebuild the sawmill, the Axe in
@@ -1040,6 +1056,9 @@ func _build_flowers() -> void:
 
 
 func _build_critters() -> void:
+	var coop := HenHouse.new()
+	coop.name = "HenHouse"
+	add_child(coop)
 	for k in 4:
 		var c := Critter.new()
 		c.name = "Chicken_%d" % k

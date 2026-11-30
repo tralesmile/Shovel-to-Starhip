@@ -33,6 +33,10 @@ func _ready() -> void:
 		var slope := atan2(top, 2.0)
 		var basis := Basis(Vector3.RIGHT, -slope)
 		_add_box(Vector3(1.5, 0.12, Vector2(2.0, top).length()), Transform3D(basis, Vector3(0, top * 0.5, 0) - basis.y * 0.06))
+	elif style == "gate":
+		# Only the posts are solid: you push through the swinging leaf.
+		for sx in [-0.82, 0.82]:
+			_add_box(Vector3(0.24, 1.0, 0.2), Transform3D(Basis(), Vector3(sx, 0.5, 0)))
 	elif style == "floor":
 		# Only ground floors need the bevel; upstairs it would snag people climbing the stairs.
 		if level == 0:
@@ -149,6 +153,17 @@ func _ready() -> void:
 		var jar := FireflyJar.new()
 		jar.position.y = 1.13
 		_mesh.add_child(jar)
+	elif def["style"] == "gate":
+		for sx4 in [-0.8, 0.8]:
+			BuildKit.board(_mesh, Vector3(0.2, 1.08, 0.2), Vector3(sx4, 0.54, 0), c.darkened(0.22))
+			var ball := Art.sphere(0.11, c.lightened(0.18), 5, 9)
+			ball.position = Vector3(sx4, 1.15, 0)
+			_mesh.add_child(ball)
+		_mesh.add_child(GateLeaf.new())
+	elif def["style"] == "nest":
+		var nest := NestSpot.new()
+		nest.interact_radius = 1.4
+		add_child(nest)
 	elif def["style"] == "scarecrow":
 		var crow := ScarecrowSpot.new()
 		crow.interact_radius = 1.4

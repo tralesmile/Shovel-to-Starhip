@@ -31,6 +31,7 @@ Cut tall grass with the Hoe (craft a Scythe!) for hay. Crouch in it to hide.
 Felled trees leave a trunk: buck it with the Axe. Catch meadow critters (craft a Bug Net!).
 Feed veg to chickens or the goat to befriend them, then pet daily.
 Friendly hens can be carried (hold {jump} to float) and thrown.
+Hen House: ring a Nest Box with fences + a Pen Gate, put hens in; leave 2 eggs overnight to hatch.
 Treasure: bottle at the pond, [M] map, tool 1 twice = Shovel.
 Riding: {interact_click} headbutts. {whistle} blows the Goat Whistle.
 Heists: sneak to see sight cones. {throw_decoy} throws a Squeaky Chicken.

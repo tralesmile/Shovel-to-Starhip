@@ -31,12 +31,15 @@ const PIECES := {
 	"wood_stairs": {"name": "Wood Stairs", "size": Vector3(1.6, 2.34, 2.0), "color": Color(0.72, 0.5, 0.3), "style": "stairs"},
 	"crystal_lamp": {"name": "Crystal Lamp", "size": Vector3(0.6, 1.1, 0.6), "color": Color(0.55, 0.56, 0.6), "style": "crystallamp"},
 	"scarecrow": {"name": "Scarecrow", "size": Vector3(0.4, 1.8, 0.4), "color": Color(0.82, 0.68, 0.43), "style": "scarecrow"},
+	"pen_gate": {"name": "Pen Gate", "size": Vector3(1.9, 0.9, 0.16), "color": Color(0.72, 0.5, 0.3), "style": "gate"},
+	"nest_box": {"name": "Hen Nest Box", "size": Vector3(0.9, 0.5, 0.86), "color": Color(0.66, 0.45, 0.26), "style": "nest"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
 var rot := 0
+var revision := 0       ## bumps whenever pieces change (pens re-check their fences)
 var level_offset := 0   ## storeys above where you stand (T cycles)
 var _ghost_r := 0
 var _ghost_level := 0
@@ -94,7 +97,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).
@@ -200,10 +203,19 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		BuildKit.roof(model, def["color"], shape[0], shape[1], shape[2], shape[3])
 	elif def["style"] in BuildKit.STYLES:
 		BuildKit.build(model, def["style"], sz, def["color"])
+	elif def["style"] == "gate":
+		model.add_child(GateLeaf.new())
+	elif def["style"] == "nest":
+		model.add_child(NestSpot.new())
 	else:
 		var box := Art.box(sz, def["color"])
 		box.position.y = sz.y * 0.5
 		model.add_child(box)
+	for n in model.get_children():
+		if n is GateLeaf or n is NestSpot:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+			n.remove_from_group("interactable")
+			n.remove_from_group("nest")
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = _ghost_mat
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -222,6 +234,7 @@ func rebuild_from_game(source: GameState = null) -> void:
 			pieces[k].queue_free()
 	pieces.clear()
 	_hidden.clear()
+	revision += 1
 	var g := source if source != null else _game()
 	if g == null:
 		return
@@ -316,6 +329,7 @@ func place(id: String, pos: Vector3, r: int, g: GameState, level: int = -1) -> b
 	if l != default_level(id):
 		entry["l"] = l
 	g.built.append(entry)
+	revision += 1
 	var made := _spawn(id, pos.x, pos.z, r % 4, true, l, g)
 	refresh_roofs(g, made)
 	_update_grass()
@@ -327,16 +341,23 @@ func place(id: String, pos: Vector3, r: int, g: GameState, level: int = -1) -> b
 	return true
 
 
-## Remember a piece's chosen colour in its saved entry.
-func save_tint(piece: BuildPiece, tint: int, g: GameState) -> void:
+## The saved entry behind a standing piece ({} if it has none).
+func entry_for(piece: BuildPiece, g: GameState) -> Dictionary:
 	var key = pieces.find_key(piece)
 	if key == null:
-		return
+		return {}
 	for d in g.built:
 		var id := str(d["id"])
 		if key_for(id, Vector3(d["x"], 0, d["z"]), int(d["r"]), int(d.get("l", default_level(id)))) == key:
-			d["c"] = tint
-			return
+			return d
+	return {}
+
+
+## Remember a piece's chosen colour in its saved entry.
+func save_tint(piece: BuildPiece, tint: int, g: GameState) -> void:
+	var d := entry_for(piece, g)
+	if not d.is_empty():
+		d["c"] = tint
 
 
 func _forget(key: String, g: GameState) -> void:
@@ -356,6 +377,10 @@ func demolish(key: String, g: GameState) -> bool:
 	var falling := BuildGrid.collapsed(grid_items(g.built), key)
 	var p: BuildPiece = pieces[key]
 	var origin := p.position
+	for c in p.get_children():
+		if c is NestSpot:
+			c.gather(g)   # never lose eggs to the hammer
+	revision += 1
 	pieces.erase(key)
 	_forget(key, g)
 	g.add_item(p.piece_id, 1)
@@ -366,6 +391,9 @@ func demolish(key: String, g: GameState) -> bool:
 		if not pieces.has(k):
 			continue
 		var f: BuildPiece = pieces[k]
+		for c in f.get_children():
+			if c is NestSpot:
+				c.gather(g)
 		pieces.erase(k)
 		_forget(k, g)
 		f.falling = true

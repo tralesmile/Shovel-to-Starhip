@@ -173,6 +173,8 @@ static func make(kind_name: String, variant: int = 0) -> AnimalRig:
 			r._build_rabbit(variant)
 		"goose":
 			r._build_goose()
+		"chick":
+			r._build_chick()
 		_:
 			r._build_chicken(variant)
 	if r.neck != null:
@@ -316,6 +318,36 @@ func _build_rabbit(variant: int) -> void:
 		_ball(body, Vector3(sx * 0.11, 0.035, -0.08), Vector3(0.045, 0.033, 0.12), white)   # long hind foot
 
 
+## A ball of yellow fluff on two tiny orange legs.
+func _build_chick() -> void:
+	var yellow := Color(1.0, 0.86, 0.22)
+	var fluff := coat(yellow, Color(1.0, 0.95, 0.55), 0.4, 26.0, 3.0)
+	var soft := coat(yellow, Color(1.0, 0.95, 0.55), 0.4, 26.0, 3.0, false)
+	var orange := coat(Color(1.0, 0.55, 0.08), Color.WHITE, 0.0, 1.0, 0.0, false)
+	_ball(body, Vector3(0, 0.14, -0.01), Vector3(0.095, 0.085, 0.11), fluff)
+	tail = _pivot(body, Vector3(0, 0.17, -0.1))
+	_ball(tail, Vector3(0, 0.025, -0.02), Vector3(0.025, 0.045, 0.025), soft, Vector3(-0.6, 0, 0))
+	neck = _pivot(body, Vector3(0, 0.19, 0.055))
+	head = _pivot(neck, Vector3(0, 0.07, 0.025))
+	_ball(head, Vector3.ZERO, Vector3(0.075, 0.072, 0.075), fluff)
+	for i in 3:
+		_ball(head, Vector3((i - 1) * 0.012, 0.082, -0.005), Vector3(0.007, 0.026, 0.007), soft, Vector3(0, 0, (1 - i) * 0.5))
+	_rod(head, Vector3(0, -0.008, 0.062), Vector3(0, -0.018, 0.115), 0.024, 0.002, orange)
+	jaw = _pivot(head, Vector3(0, -0.025, 0.06))
+	_rod(jaw, Vector3.ZERO, Vector3(0, -0.008, 0.038), 0.014, 0.002, orange)
+	for sx in [-1.0, 1.0]:
+		_eye(head, Vector3(sx * 0.052, 0.014, 0.048), 0.019, Color(0.16, 0.09, 0.07), false)
+		var w := _pivot(body, Vector3(sx * 0.085, 0.165, 0.0))
+		w.set_meta("side", sx)
+		_ball(w, Vector3(sx * 0.012, -0.025, -0.02), Vector3(0.022, 0.042, 0.065), soft, Vector3(-0.2, 0, 0))
+		wings.append(w)
+		var hip := _pivot(body, Vector3(sx * 0.04, 0.08, 0.0))
+		_rod(hip, Vector3.ZERO, Vector3(0, -0.072, 0), 0.01, 0.009, orange)
+		for toe in [-0.6, 0.0, 0.6]:
+			_rod(hip, Vector3(0, -0.072, 0), Vector3(sin(toe) * 0.035, -0.076, cos(toe) * 0.035), 0.008, 0.004, orange)
+		legs.append(hip)
+
+
 ## Lady Honksworth: a long S of a neck, orange bill and a very judgemental eye.
 func _build_goose() -> void:
 	var white := coat(Color(0.97, 0.96, 0.93), Color(0.86, 0.86, 0.88), 0.25, 11.0, 4.0)
@@ -367,7 +399,7 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 	var moving := speed > 0.15
 	var gallop: bool = state.get("gallop", false)
 	var air: bool = state.get("air", false)
-	var rate := (1.9 if species == "chicken" else 1.25) * clampf(speed, 0.0, 14.0) / (1.0 + speed * 0.09)
+	var rate := (1.9 if species == "chicken" or species == "chick" else 1.25) * clampf(speed, 0.0, 14.0) / (1.0 + speed * 0.09)
 	_stride = fposmod(_stride + delta * rate, 1.0) if moving else _stride
 	var amp := clampf(0.25 + speed * 0.12, 0.0, 0.85) if moving else 0.0
 	var blend := minf(1.0, 14.0 * delta)
@@ -393,7 +425,7 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 	if neck != null:
 		var pitch := 0.0
 		var push := 0.0
-		if species == "chicken":
+		if species == "chicken" or species == "chick":
 			if moving:
 				push = head_thrust(_stride * 2.0) * 0.07
 			if state.get("graze", false):
