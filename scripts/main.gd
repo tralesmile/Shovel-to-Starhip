@@ -43,6 +43,9 @@ func _ready() -> void:
 	var barrow := Barrow.new()
 	barrow.name = "Barrow"
 	add_child(barrow)
+	var cart := GoatCart.new()
+	cart.name = "GoatCart"
+	add_child(cart)
 	_build_fence()
 	_build_fishing_spot()
 	_build_delivery_depot()
@@ -180,6 +183,8 @@ func _ready() -> void:
 		_playtest_hollow()
 	if OS.get_cmdline_user_args().has("--puddles"):
 		_playtest_puddles()
+	if OS.get_cmdline_user_args().has("--goatcart"):
+		_playtest_goatcart()
 	if OS.get_cmdline_user_args().has("--muncher"):
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--sawmill"):
@@ -319,6 +324,33 @@ func _playtest_puddles() -> void:
 	player.position = Vector3(10.0, 0.5, 9.5)
 	player._yaw = PI / 2.0
 	Game.say("Playtest: sprint, then tap Crouch to belly-slide. Jump into a puddle. Build the Rain Barrel.")
+
+
+## Playtest shortcut (run with  -- --goatcart): a friendly saddled goat already in the shafts,
+## the cart yours, and a scatter of logs and stone ahead. It changes the save it is used on.
+func _playtest_goatcart() -> void:
+	var goat := get_tree().get_first_node_in_group("flock_goat") as Critter
+	var cart := get_node("GoatCart") as GoatCart
+	if goat == null:
+		return
+	goat.tamed = true
+	goat.hearts = maxi(goat.hearts, 3)
+	Game.goat_friend = true
+	for id in ["saddle", "goat_cart"]:
+		if Game.count(id) == 0:
+			Game.add_item(id, 1)
+	cart.unhitch()
+	cart.hitch(goat)
+	player.position = goat.position + Vector3(-1.4, 0.5, 0.0)
+	for k in 14:
+		var l := WoodLog.new()
+		l.item_id = ["wood", "stone", "wood", "hay"][k % 4]
+		if l.item_id != "wood":
+			l.chunk_color = WoodLog.drop_color(l.item_id)
+		l.game = Game
+		l.position = Vector3(-12.0 + k * 1.3, 0.8, 10.5 + sin(k * 1.3) * 1.2)
+		add_child(l)
+	Game.say("Playtest: [E] saddles up. Ride past the pile, gallop round a corner, jump, [G] at the sell bin.")
 
 
 ## Playtest shortcut (run with  -- --muncher): the parts to rebuild the Rock Muncher, and you

@@ -6,6 +6,7 @@ extends Node
 const RATE := 22050
 ## kind -> [start_hz, end_hz, seconds, noise_mix]
 const KINDS := {
+	"jingle": [2350.0, 2290.0, 0.16, 0.03],
 	"coin": [880.0, 1320.0, 0.18, 0.0],
 	"blip": [520.0, 640.0, 0.07, 0.0],
 	"thud": [120.0, 45.0, 0.22, 0.25],

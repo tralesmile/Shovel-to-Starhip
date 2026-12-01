@@ -153,6 +153,18 @@ func _run() -> void:
 		await _crusher_shots(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=gc0"):
+		await _cart_before(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=gc2"):
+		await _cart_corner(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=gc1"):
+		await _cart_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=w"):
 		await _barrow_shots(p)
 		get_tree().quit()
@@ -3709,3 +3721,246 @@ func _windmill_shots(p: Player) -> void:
 	dusk.look_at(Windmill.SPOT + Vector3(0, 8.0, 0))
 	dusk.current = true
 	await _shot("w17_night_portrait.png")
+
+
+## The goat before it had anything to pull.
+func _cart_before(p: Player) -> void:
+	_cart_setup(p)
+	var g := _cart_goat()
+	g.position = Vector3(-6.0, 0.0, 13.0)
+	p.global_position = g.position + Vector3(0, 0.1, 0)
+	await _wait(10)
+	print("MOUNT ", p.mount_critter(g))
+	p._model.rotation.y = PI * 0.5
+	await _wait(30)
+	_free_cam(Vector3(-5.0, 2.6, 18.2), Vector3(-6.8, 0.8, 13.0), 48.0)
+	await _wait(20)
+	await _snap("gc0_before.png")
+
+
+func _cart_goat() -> Critter:
+	return get_tree().get_first_node_in_group("flock_goat") as Critter
+
+
+func _cart_setup(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	var g := _cart_goat()
+	g.tamed = true
+	g.hearts = 3
+	Game.goat_friend = true
+	Game.add_item("saddle", 1)
+
+
+## The whole Goat Cart in real physics: parked, hitched and ridden past loose goods, loaded
+## with both upgrades, thrown round a corner, and tipped out at the sell bin.
+func _cart_shots(p: Player) -> void:
+	_cart_setup(p)
+	for n in main.get_children():
+		if n is TrafficCar:
+			n.queue_free()   # the open road for the test drive (traffic would queue and shove)
+	var cart: GoatCart = main.get_node("GoatCart")
+	var g := _cart_goat()
+	Game.add_item("goat_cart", 1)
+	p.global_position = Vector3(-10.0, 0.1, 4.0)
+	var cam := _free_cam(GoatCart.HOME + Vector3(3.4, 2.3, 3.6), GoatCart.HOME + Vector3(0, 0.6, 0.3), 46.0)
+	await _phys_wait(1.0)
+	await _snap("gc1_parked.png")
+	var start := Vector3(-24.0, 0.1, 13.0)
+	g.position = start
+	g.rotation.y = PI * 0.5
+	cart.axle = Vector2(start.x - 2.4, start.z)
+	cart.heading = PI * 0.5
+	p.global_position = start
+	await _wait(4)
+	print("MOUNT ", p.mount_critter(g))
+	p._model.rotation.y = PI * 0.5
+	p._yaw = -PI * 0.5
+	print("HITCH ", cart.saddle_action(Game, p.mount))
+	await _phys_wait(0.8)
+	cam.global_position = start + Vector3(1.5, 2.4, 5.6)
+	cam.look_at(start + Vector3(-1.0, 0.8, 0.0))
+	await _wait(8)
+	await _snap("gc2_hitched.png")
+	var kinds := ["wood", "wood", "stone", "copper_ore", "hay", "wood", "stone", "carrot", "turnip", "plank", "wood", "gem"]
+	for k in 24:
+		var l := WoodLog.new()
+		l.item_id = kinds[k % kinds.size()]
+		if l.item_id != "wood" and l.item_id != "plank":
+			l.chunk_color = WoodLog.drop_color(l.item_id)
+		l.game = Game
+		main.add_child(l)
+		l.global_position = start + Vector3(3.0 + k * 0.55, 0.5, 0.9 * ((k % 3) - 1))
+	await _phys_wait(1.0)
+	var pockets := Game.count("wood")
+	cam.global_position = start + Vector3(9.0, 2.6, 6.0)
+	cam.look_at(start + Vector3(7.0, 0.6, 0.0))
+	Input.action_press("move_forward")
+	for i in 5:
+		await _phys_wait(0.25)
+		print("RIDE goat=", g.position, " cart=", cart.position, " aboard=", cart.cargo.size(), " v=", p.velocity)
+	await _snap("gc3_scooping.png")
+	for i in 5:
+		await _phys_wait(0.24)
+		print("RIDE goat=", g.position, " cart=", cart.position, " aboard=", cart.cargo.size(), " v=", p.velocity)
+	Input.action_release("move_forward")
+	await _phys_wait(1.5)
+	print("CARGO ", cart.cargo.size(), " ", cart.cargo, " kg=", cart.load_kg(), " pocket_wood_gained=", Game.count("wood") - pockets, " goat=", g.position, " cart=", cart.position)
+	var f := cart.forward()
+	var side := Vector3(f.z, 0, -f.x)
+	cam.global_position = cart.global_position + side * 3.8 - f * 1.6 + Vector3(0, 2.3, 0)
+	cam.look_at(cart.global_position + f * 0.9 + Vector3(0, 0.8, 0))
+	await _wait(8)
+	await _snap("gc4_loaded.png")
+	Game.add_item("cart_rails", 1)
+	Game.add_item("cart_net", 1)
+	for k in 34:
+		cart.load_item(["wood", "hay", "plank", "stone"][k % 4])
+	cart.mud = 0.85
+	await _phys_wait(1.0)
+	cam.global_position = cart.global_position + side * 3.2 - f * 0.6 + Vector3(0, 1.7, 0)
+	cam.look_at(cart.global_position + Vector3(0, 0.9, 0))
+	await _wait(8)
+	await _snap("gc5_upgraded_muddy.png")
+	cam.current = false
+	p.camera.current = true
+	p._yaw = -PI * 0.5 + 0.5
+	p._pitch = -0.42
+	p._zoom = 9.0
+	await _wait(40)
+	await _snap("gc6_player_view.png")
+	# No net, a full load, flat out and a hard turn.
+	Game.remove_item("cart_net", 1)
+	cart.mud = 0.2
+	cart.unhitch()
+	p.global_position = Vector3(-24.0, 0.2, 13.0)
+	g.position = p.global_position
+	p._model.rotation.y = PI * 0.5
+	g.rotation.y = PI * 0.5
+	cart.axle = Vector2(-26.3, 13.0)
+	cart.heading = PI * 0.5
+	cart.cargo.clear()
+	cart._rebuild_cargo()
+	for k in 40:
+		cart.load_item(["wood", "stone"][k % 2])
+	p.velocity = Vector3.ZERO
+	p._yaw = -PI * 0.5
+	await _wait(4)
+	print("REHITCH ", cart.hitch(g), " load=", cart.load_frac())
+	await _phys_wait(0.8)
+	var had := cart.cargo.size()
+	cam.current = true
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	await _phys_wait(1.1)
+	Input.action_release("move_forward")
+	Input.action_press("move_left")
+	var peak := 0.0
+	var shot := false
+	for i in 70:
+		await get_tree().physics_frame
+		peak = maxf(peak, absf(cart.tilt))
+		if not shot and cart.cargo.size() < had and absf(cart.tilt) > 0.2:
+			shot = true
+			cam.global_position = cart.global_position - cart.forward() * 4.4 + Vector3(0, 2.0, 0)
+			cam.look_at(cart.global_position + Vector3(0, 0.8, 0))
+			await _wait(5)
+			await _snap("gc7_corner.png")
+	Input.action_release("move_left")
+	Input.action_release("sprint")
+	print("CORNER peak tilt=", peak, " spilled=", had - cart.cargo.size(), " shot=", shot)
+	await _phys_wait(1.0)
+	# A jump with no net: the bed lands hard.
+	var before_jump := cart.cargo.size()
+	Input.action_press("move_forward")
+	await _phys_wait(0.4)
+	Input.action_press("jump")
+	var top := 0.0
+	var gtop := 0.0
+	for i in 100:
+		await get_tree().physics_frame
+		top = maxf(top, cart.position.y)
+		gtop = maxf(gtop, g.position.y)
+	Input.action_release("jump")
+	Input.action_release("move_forward")
+	print("JUMP goat top=", gtop, " cart top y=", top, " spilled=", before_jump - cart.cargo.size())
+	# Sell it all at the bin.
+	var bin: Node3D = main.get_node("SellBin")
+	p.global_position = bin.global_position + Vector3(0.6, 0.1, 3.4)
+	g.position = p.global_position
+	p.velocity = Vector3.ZERO
+	p._model.rotation.y = PI * 0.5
+	g.rotation.y = PI * 0.5
+	await _phys_wait(1.0)
+	var money := Game.money
+	cam.global_position = bin.global_position + Vector3(4.2, 3.2, 6.2)
+	cam.look_at(bin.global_position + Vector3(-0.6, 0.8, 2.4))
+	print("NEAR BIN ", cart.near_bin(), " pieces=", cart.cargo.size())
+	cart.saddle_action(Game, p.mount)
+	await _phys_wait(0.28)
+	await _snap("gc8_sell.png")
+	print("SOLD for ", Game.money - money, " left=", cart.cargo.size())
+	# On foot, she follows you with the cart in tow.
+	p.dismount()
+	p.global_position += Vector3(7.0, 0.2, 2.0)
+	await _phys_wait(2.5)
+	cam.global_position = cart.global_position + Vector3(2.0, 2.6, 5.0)
+	cam.look_at((cart.global_position + p.global_position) * 0.5 + Vector3(0, 0.6, 0))
+	await _wait(8)
+	await _snap("gc9_follow.png")
+	print("FOLLOW goat-axle=", Vector2(g.position.x, g.position.z).distance_to(cart.axle), " goat-player=", g.position.distance_to(p.global_position))
+
+
+## A full load at a gallop into a hard turn, with a camera that rides along beside the cart.
+func _cart_corner(p: Player) -> void:
+	_cart_setup(p)
+	for n in main.get_children():
+		if n is TrafficCar:
+			n.queue_free()
+	var cart: GoatCart = main.get_node("GoatCart")
+	var g := _cart_goat()
+	Game.add_item("goat_cart", 1)
+	var start := Vector3(-26.0, 0.1, 13.0)
+	g.position = start
+	g.rotation.y = PI * 0.5
+	cart.axle = Vector2(start.x - 2.4, start.z)
+	cart.heading = PI * 0.5
+	p.global_position = start
+	await _wait(4)
+	p.mount_critter(g)
+	p._model.rotation.y = PI * 0.5
+	p._yaw = -PI * 0.5
+	cart.hitch(g)
+	for k in 44:
+		cart.load_item(["wood", "stone", "hay"][k % 3])
+	cart.mud = 0.35
+	var cam := _free_cam(start, start, 55.0)
+	await _phys_wait(0.6)
+	Input.action_press("sprint")
+	Input.action_press("move_forward")
+	var had := cart.cargo.size()
+	var t := 0.0
+	var turned := false
+	var shot := false
+	while t < 7.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		var f := cart.forward()
+		var side := Vector3(f.z, 0, -f.x)
+		cam.global_position = cart.global_position - f * 3.2 + side * 3.6 + Vector3(0, 1.7, 0)
+		cam.look_at(cart.global_position + Vector3(0, 0.8, 0))
+		if int(t * 4.0) != int((t - 1.0 / 60.0) * 4.0):
+			print("CORNER t=%.2f goat=%s speed=%.1f tilt=%.2f aboard=%d" % [t, g.position, cart.speed, cart.tilt, cart.cargo.size()])
+		if t > 1.4 and not turned:
+			turned = true
+			Input.action_press("move_left")
+		if turned and not shot and absf(cart.tilt) > 0.2:
+			shot = true
+			await _wait(2)
+			await _snap("gc2_corner.png")
+			print("CORNER tilt=", cart.tilt, " aboard=", cart.cargo.size(), "/", had)
+			break
+	Input.action_release("move_left")
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	print("CORNER done shot=", shot, " peak-ish tilt=", cart.tilt)

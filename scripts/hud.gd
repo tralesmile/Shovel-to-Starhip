@@ -434,7 +434,12 @@ func _process(delta: float) -> void:
 	elif Game.current_tool == GameState.Tool.BUILD and bw != null and player and player.vehicle == null:
 		_prompt.text = InputPrompts.format(InputPrompts.prompt_text(bw.prompt(), InputPrompts.use_pad), InputPrompts.use_pad)
 	elif player and player.mount != null:
-		_prompt.text = InputPrompts.format("[{interact}] Hop off  |  {interact_click} headbutt  |  {sprint} gallop  |  {jump} jump", InputPrompts.use_pad)
+		var ride := "[{interact}] Hop off  |  {interact_click} headbutt  |  {sprint} gallop  |  {jump} jump"
+		var cart := get_tree().get_first_node_in_group("goat_cart") as GoatCart
+		var cart_hint := cart.saddle_hint(player.mount) if cart != null else ""
+		if cart_hint != "":
+			ride = "[{interact}] Hop off  |  {interact_click} headbutt  |  " + cart_hint
+		_prompt.text = InputPrompts.format(ride, InputPrompts.use_pad)
 	elif player and player.mount == null and Game.current_tool == GameState.Tool.BOW and player.target == null and player.is_on_foot_and_free():
 		_prompt.text = InputPrompts.format(player.bow_prompt(), InputPrompts.use_pad)
 	elif player and player.held_pet != null:

@@ -108,6 +108,9 @@ const ITEMS := {
 	"wheelbarrow": {"name": "Wheelbarrow", "buy": 0, "sell": 0},
 	"barrow_boards": {"name": "Barrow Sideboards", "buy": 0, "sell": 0},
 	"barrow_spring": {"name": "Sprung Barrow Wheel", "buy": 0, "sell": 0},
+	"goat_cart": {"name": "Goat Cart", "buy": 0, "sell": 0},
+	"cart_rails": {"name": "Cart Harvest Rails", "buy": 0, "sell": 0},
+	"cart_net": {"name": "Cart Rope Net", "buy": 0, "sell": 0},
 	"crusher_jaws": {"name": "Muncher Iron Jaws", "buy": 0, "sell": 0},
 	"crusher_sieve": {"name": "Muncher Gem Sieve", "buy": 0, "sell": 0},
 	"sawmill_blade": {"name": "Sawmill Big Blade", "buy": 0, "sell": 0},
@@ -219,6 +222,9 @@ const RECIPES := [
 	{"id": "goat_whistle", "name": "Goat Whistle", "in": {"wood": 3, "sunmint": 1}, "out": {"goat_whistle": 1}, "once": true},
 	{"id": "barrow_boards", "name": "Barrow Sideboards", "in": {"plank": 4, "hay": 2}, "out": {"barrow_boards": 1}, "once": true},
 	{"id": "barrow_spring", "name": "Sprung Barrow Wheel", "in": {"copper_ingot": 2, "hay": 3}, "out": {"barrow_spring": 1}, "once": true},
+	{"id": "goat_cart", "name": "Goat Cart", "in": {"plank": 6, "copper_ingot": 2, "hay": 3}, "out": {"goat_cart": 1}, "once": true},
+	{"id": "cart_rails", "name": "Cart Harvest Rails", "in": {"plank": 4, "copper_ingot": 1}, "out": {"cart_rails": 1}, "once": true},
+	{"id": "cart_net", "name": "Cart Rope Net", "in": {"hay": 6, "wood": 2}, "out": {"cart_net": 1}, "once": true},
 	{"id": "crusher_jaws", "name": "Muncher Iron Jaws", "in": {"copper_ingot": 3, "stone": 6}, "out": {"crusher_jaws": 1}, "once": true},
 	{"id": "crusher_sieve", "name": "Muncher Gem Sieve", "in": {"copper_ingot": 2, "hay": 4, "plank": 2}, "out": {"crusher_sieve": 1}, "once": true},
 	{"id": "sawmill_blade", "name": "Sawmill Big Blade", "in": {"copper_ingot": 3, "stone": 4}, "out": {"sawmill_blade": 1}, "once": true},
@@ -242,7 +248,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"hay": 0.4, "sunmint": 0.1, "scythe": 0.0, "hay_bale": 4.0,
 	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "firefly_jar": 2.0,
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
-	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
+	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "goat_cart": 0.0, "cart_rails": 0.0, "cart_net": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
 	"venison": 0.8, "roast_venison": 0.8, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
 	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0, "zip_tall": 3.0, "zip_short": 2.0}
@@ -558,7 +564,7 @@ func drop_candidate() -> String:
 
 
 ## Items that stay in your pockets: tools, mounts, car parts and stolen loot (the law can find a chest).
-const NO_STASH := ["copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string"]
+const NO_STASH := ["copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net"]
 
 
 ## Pure (tested): can this item go in a chest?

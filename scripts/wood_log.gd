@@ -648,7 +648,7 @@ func _physics_process(delta: float) -> void:
 	_prev_vy = linear_velocity.y
 	_update_shadow()
 	barrow_cd = maxf(0.0, barrow_cd - delta)
-	if _barrow_tick(delta):
+	if _barrow_tick(delta) or _cart_tick(delta):
 		return
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl == null:
@@ -689,6 +689,24 @@ func _barrow_tick(delta: float) -> bool:
 	_magnet = true
 	gravity_scale = 0.0
 	linear_velocity = linear_velocity.lerp(to.normalized() * 8.0 + Vector3(0, 1.5, 0), min(1.0, delta * 12.0))
+	return true
+
+
+## Riding with the Goat Cart, loose goods fly into its bed. True if the cart claimed this one.
+func _cart_tick(delta: float) -> bool:
+	if barrow_cd > 0.0 or age < ARM_TIME:
+		return false
+	var cart := get_tree().get_first_node_in_group("goat_cart") as GoatCart
+	if cart == null or not cart.accepts(item_id) or not cart.claims(global_position, get_tree().get_first_node_in_group("player") as Node3D):
+		return false
+	var to := cart.tray_pos() - global_position
+	if to.length() < 0.75:
+		cart.load_pickup(self)
+		return true
+	_magnet = true
+	gravity_scale = 0.0
+	# Fast enough to catch a galloping cart.
+	linear_velocity = linear_velocity.lerp(to.normalized() * (9.0 + cart.speed) + Vector3(0, 1.8, 0), min(1.0, delta * 14.0))
 	return true
 
 

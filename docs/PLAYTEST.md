@@ -2,3 +2,5 @@
 Owner: add feedback here or tell Claude in chat. Runs read this file and treat items as top priority.
 
 (Run note) Driving is untested by eye: check Honest Hank's at the road, car spawn, handling and exiting.
+
+(Run 48 note) Goat Cart untested by hand: craft the Goat Cart at the workbench (6 planks, 2 copper ingots, 3 hay), tame and saddle the goat, press [E] at the cart (west of the farm), ride, drive over loose logs, gallop round a corner, then [G] at the sell bin. `-- --goatcart` sets all this up.

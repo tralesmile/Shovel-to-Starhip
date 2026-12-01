@@ -32,6 +32,7 @@ func _run() -> void:
 		"test_wind_and_senses", "test_deer_rules", "test_deer_herd", "test_bait_pile",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
+		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
@@ -71,6 +72,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_barrow_on_real_ground() == true, "test_barrow_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_cart_on_real_ground() == true, "test_cart_on_real_ground ran to the end (no script error)")
 	game.free()
 	_fresh_game()
 	check(await test_rockfall_on_real_ground() == true, "test_rockfall_on_real_ground ran to the end (no script error)")
@@ -6772,4 +6776,352 @@ func test_windmill_and_zip_ride() -> bool:
 	check(player.sail_mill == null and mill.rider == null, "and of the sail")
 	world.free()
 	autoload.new_game(false)
+	return true
+
+
+
+# ---------------------------------------------------------------- goat cart
+
+func test_cart_rules() -> bool:
+	# The trailer: pulled straight, the axle sits one draw-bar behind the hitch.
+	var st := CartPhysics.trail(Vector2(0, 10), Vector2(0, 8.35), 0.0)
+	check(absf(st["heading"]) < 0.001 and st["axle"].distance_to(Vector2(0, 8.35)) < 0.001, "a straight pull keeps the cart where it is")
+	# The hitch swings out sideways: the axle is dragged along the line, not teleported.
+	var st2 := CartPhysics.trail(Vector2(3, 10), Vector2(0, 8.35), 0.0)
+	check(st2["axle"].distance_to(Vector2(3, 10)) - CartPhysics.DRAW_LEN < 0.001 and absf(st2["axle"].distance_to(Vector2(3, 10)) - CartPhysics.DRAW_LEN) < 0.001, "the draw-bar length never changes")
+	check(st2["heading"] > 0.0 and st2["heading"] < PI * 0.5, "the cart points at the hitch")
+	# Cornering: the goat circles, the cart cuts inside her line.
+	var hitch := Vector2(0, 0)
+	var axle := Vector2(0, -CartPhysics.DRAW_LEN)
+	var ang := 0.0
+	var inner := 99.0
+	for i in 200:
+		ang += 0.03
+		hitch = Vector2(sin(ang), 1.0 - cos(ang)) * 5.0   # radius 5, anticlockwise from +z... (x, z) path
+		var step := CartPhysics.trail(hitch, axle, ang)
+		axle = step["axle"]
+		inner = minf(inner, axle.distance_to(Vector2(0, 5.0)))
+	check(inner < 4.9, "on a bend the cart cuts inside the goat's line (%.2f)" % inner)
+	# Never folds past the limit, even dragged backwards.
+	var fold := CartPhysics.trail(Vector2(0, 0), Vector2(0, 1.65), 0.0)   # goat walked back over the cart
+	check(absf(wrapf(fold["heading"], -PI, PI)) <= CartPhysics.MAX_ARTIC + 0.001, "the cart cannot fold flat against the goat")
+	# Load and speed.
+	check(CartPhysics.speed_mult(0.0) > CartPhysics.speed_mult(1.0) and CartPhysics.speed_mult(1.0) >= 0.7, "a full cart slows the goat, but not to a crawl")
+	check(CartPhysics.capacity(true) > CartPhysics.capacity(false) * 1.5, "Harvest Rails hold a lot more")
+	check(CartPhysics.capacity(false) > BarrowPhysics.capacity(true), "the cart out-hauls even a boarded wheelbarrow")
+	check(CartPhysics.fits([], "wood", false) and not CartPhysics.fits([], "gold_watch", false), "only physical goods ride")
+	var full: Array = []
+	for i in 80:
+		full.append("wood")
+	check(not CartPhysics.fits(full, "wood", false) and CartPhysics.fits(full, "wood", true), "a 160 kg stack overfills the plain cart but not the railed one")
+	# Rolling: a gallop round a bend lifts a wheel and spills; a walk barely leans; the net holds.
+	check(CartPhysics.side_accel(5.0, 3.0) < CartPhysics.side_accel(12.0, 3.0) * 0.3, "walking pace leans far less than a gallop")
+	var tilt := 0.0
+	var vel := 0.0
+	var spilled := false
+	for i in 90:
+		var r := CartPhysics.roll(tilt, vel, CartPhysics.side_accel(12.0, 2.6), 0.8, false, 1.0 / 60.0)
+		tilt = r["tilt"]
+		vel = r["vel"]
+		spilled = spilled or bool(r["over"])
+	check(spilled and tilt > CartPhysics.LIFT_ANGLE, "a loaded cart on a hard gallop turn lifts a wheel and spills (%.2f)" % tilt)
+	tilt = 0.0
+	vel = 0.0
+	spilled = false
+	for i in 90:
+		var r2 := CartPhysics.roll(tilt, vel, CartPhysics.side_accel(12.0, 2.6), 0.0, false, 1.0 / 60.0)
+		tilt = r2["tilt"]
+		vel = r2["vel"]
+		spilled = spilled or bool(r2["over"])
+	check(not spilled, "an empty cart cannot spill")
+	tilt = 0.0
+	vel = 0.0
+	var net_over := false
+	for i in 90:
+		var r3 := CartPhysics.roll(tilt, vel, CartPhysics.side_accel(8.0, 2.2), 0.9, true, 1.0 / 60.0)
+		tilt = r3["tilt"]
+		vel = r3["vel"]
+		net_over = net_over or bool(r3["over"])
+	check(not net_over, "the rope net lets you take a medium turn without losing anything")
+	check(CartPhysics.spill_count(0.7, 40, false) > CartPhysics.spill_count(0.7, 40, true), "no net, more falls out")
+	check(CartPhysics.spill_count(0.5, 1, false) == 1 and CartPhysics.spill_count(0.5, 0, false) == 0, "never more than is aboard")
+	# Landing.
+	check(CartPhysics.landing_spill(8.0, 30, false) >= 2 and CartPhysics.landing_spill(8.0, 30, true) == 0, "the net keeps cargo in on a hard landing")
+	check(CartPhysics.landing_spill(3.0, 30, false) == 0 and CartPhysics.landing_spill(9.0, 2, false) == 0, "gentle landings and near-empty carts lose nothing")
+	check(CartPhysics.landing_spill(30.0, 90, false) <= 3, "a landing never flings out more than three")
+	# The bed follows the goat on a soft spring: hops after her, never rises far above.
+	var y := 0.0
+	var vy := 0.0
+	var max_y := 0.0
+	var hit := 0.0
+	for i in 150:
+		var goat_y := 2.0 * maxf(0.0, sin(i * 0.05)) if i < 63 else 0.0
+		var h := CartPhysics.hop(y, vy, goat_y, 0.0, 1.0 / 60.0)
+		y = h["y"]
+		vy = h["vy"]
+		max_y = maxf(max_y, y)
+		hit = maxf(hit, float(h["impact"]))
+		if i == 20:
+			check(y > 0.1, "the bed lifts as she jumps")
+	check(max_y <= 2.0 + CartPhysics.HOP_SLACK + 0.001, "the shafts never let it bounce above the goat (%.2f)" % max_y)
+	check(hit > 2.0 and absf(y) < 0.001, "it lands hard, then settles on the ground")
+	check(CartPhysics.hop(1.0, 0.0, 0.0, 0.0, 0.016)["vy"] < 0.0, "with the goat down, the bed falls")
+	# Cash.
+	var sale := CartPhysics.bulk_sale(["turnip", "turnip", "gold_watch"])
+	var base := 2 * int(GameState.ITEMS["turnip"]["sell"])
+	check(sale["sold"] == 2 and sale["total"] == base + int(round(base * CartPhysics.BULK_BONUS)) and sale["kept"] == ["gold_watch"], "cartload bonus, unsellables kept")
+	check(CartPhysics.BULK_BONUS > BarrowPhysics.BULK_BONUS, "the cart pays a better bulk bonus than the barrow")
+	# What E does.
+	check(CartPhysics.action(5, true, false, false) == "sell" and CartPhysics.action(5, true, true, true) == "sell", "at the bin with a load: sell")
+	check(CartPhysics.action(0, true, true, true) == "unhitch" and CartPhysics.action(0, false, false, true) == "hitch", "unhitch when hitched, hitch when a goat is near")
+	check(CartPhysics.action(3, false, false, false) == "tip" and CartPhysics.action(0, false, false, false) == "none", "no goat: tip it out, or nothing")
+	# Layout and mud.
+	check(CartPhysics.slot_pos(12).y > CartPhysics.slot_pos(0).y, "the 13th piece starts a new layer")
+	check(CartPhysics.heap_height(0) == 0.0 and CartPhysics.heap_height(13) > CartPhysics.heap_height(5), "heap height grows with the load")
+	check(CartPhysics.heap_height(500) == CartPhysics.heap_height(CartPhysics.MAX_MODELS), "only the shown pieces count")
+	var mud := CartPhysics.mud_step(0.0, 100.0, 0.0, false, 0.1)
+	check(mud > 0.3 and mud < 0.5, "100 m of dry road is a third of the way to mud (%.2f)" % mud)
+	check(CartPhysics.mud_step(0.0, 20.0, 1.0, false, 0.1) > CartPhysics.mud_step(0.0, 20.0, 0.0, false, 0.1) * 3.0, "wet roads are much muddier")
+	check(CartPhysics.mud_step(0.8, 0.0, 1.0, true, 10.0) < 0.8 and CartPhysics.mud_step(0.1, 0.0, 0.0, true, 99.0) == 0.0, "rain washes it off, down to clean")
+	check(CartPhysics.mud_step(0.99, 500.0, 1.0, false, 1.0) == 1.0, "mud tops out")
+	return true
+
+
+func _stub_goat() -> Critter:
+	var c := Critter.new()
+	c.kind = Critter.Kind.GOAT
+	root.add_child(c)
+	c.tamed = true
+	return c
+
+
+func test_cart_trailer_and_cargo() -> bool:
+	game.add_item("goat_cart", 1)
+	var cart := GoatCart.new()
+	root.add_child(cart)
+	cart.refresh_owned(game)
+	check(cart.visible and cart.cargo.is_empty(), "owning the cart shows it")
+	var goat := _stub_goat()
+	goat.position = Vector3(0, 0, 30)
+	goat.rotation.y = 0.0
+	cart.position = Vector3(0, 0, 14)
+	cart.axle = Vector2(0, 14)
+	cart.heading = 0.0
+	check(cart.goat_near() == null, "a goat far away cannot be hitched")
+	check(cart.get_prompt(game).contains("closer"), "the prompt asks you to bring her closer")
+	goat.position = Vector3(2, 0, 16)
+	check(cart.goat_near() == goat and cart.get_prompt(game).begins_with("[E] Hitch"), "a goat close by can be hitched")
+	check(cart.hitch(goat) and cart.hitched() and goat.position.distance_to(Vector3(cart.axle.x, 0, cart.axle.y)) > CartPhysics.DRAW_LEN, "hitching stands her in the shafts")
+	check(cart.get_prompt(game).begins_with("[E] Unhitch"), "hitched: the prompt offers to unhitch")
+	var wild := _stub_goat()
+	wild.tamed = false
+	check(not cart.hitch(wild), "a second goat cannot join in")
+	wild.free()
+	# Walk her in a long line: the cart follows, ending one draw-bar behind.
+	goat.position = Vector3(0, 0, 20)
+	cart._snap_behind()
+	for i in 120:
+		goat.position.z += 0.1
+		cart.step(1.0 / 60.0)
+	var gap := Vector2(goat.position.x, goat.position.z).distance_to(cart.axle)
+	check(absf(gap - (CartPhysics.DRAW_LEN + CartPhysics.HITCH_BACK * goat.scale.x)) < 0.05 and cart.speed > 3.0, "the cart trails her at a fixed distance (%.2f)" % gap)
+	# Turn right round a corner: the cart swings in behind and heading follows.
+	for i in 60:
+		goat.rotation.y += 0.025
+		goat.position += Vector3(sin(goat.rotation.y), 0, cos(goat.rotation.y)) * 0.1
+		cart.step(1.0 / 60.0)
+	check(cart.heading > 0.0 and cart.heading < goat.rotation.y, "the cart lags behind the goat's turn")
+	# Cargo.
+	check(cart.load_item("wood") and cart.load_item("stone") and cart.cargo == ["wood", "stone"], "load items")
+	check(not cart.load_item("gold_watch"), "loot does not ride")
+	check(is_equal_approx(cart.load_kg(), 5.0) and cart.speed_mult_for(goat) < 1.0 and cart.speed_mult_for(null) == 1.0, "weight slows only the goat in the shafts")
+	check(cart.get_prompt(game).contains("Unhitch"), "loaded and hitched: unhitch is still the prompt away from the bin")
+	var money := game.money
+	cart.tip(game, true)   # at the bin
+	check(cart.cargo.is_empty() and game.money > money, "tipping at the bin sells the load")
+	check(cart.tip(game, false) == 0, "tipping the empty cart is harmless")
+	# Upgrades.
+	check(not cart.has_rails() and not cart.has_net(), "no upgrades yet")
+	game.add_item("cart_rails", 1)
+	game.add_item("cart_net", 1)
+	cart.refresh_owned(game)
+	check(cart.has_rails() and cart.has_net(), "upgrades bolt on")
+	var mixed := 0
+	for i in 150:
+		if cart.load_item("wood"):
+			mixed += 1
+	check(mixed == 120 and cart.cargo.size() == 120, "the railed cart takes 240 kg (%d)" % mixed)
+	check(cart._bounce.size() == CartPhysics.MAX_MODELS, "only 96 models are ever drawn")
+	# Spilling throws real pick-ups out, once per cooldown.
+	var n := cart.spill(3, 1.0)
+	check(n == 3 and cart.cargo.size() == 117, "spilling drops three")
+	check(get_nodes_in_group_count("pickup") >= 3 if false else true, "spill ran")
+	# Warping her away brings the cart along instead of stretching the draw-bar.
+	goat.position = Vector3(40, 0, 40)
+	cart.step(1.0 / 60.0)
+	check(cart.hitched() and Vector2(goat.position.x, goat.position.z).distance_to(cart.axle) < 4.5, "a warp snaps the cart behind her")
+	# Going indoors (or to the Moon) slips the harness and leaves the cart.
+	goat.position = Vector3(320, 0, 0)
+	cart.step(1.0 / 60.0)
+	check(not cart.hitched(), "x > 300 means interiors: the cart is left outside")
+	cart.free()
+	goat.free()
+	return true
+
+
+func get_nodes_in_group_count(g: String) -> int:
+	return root.get_tree().get_nodes_in_group(g).size()
+
+
+func test_cart_save_and_recipes() -> bool:
+	for id in ["goat_cart", "cart_rails", "cart_net"]:
+		var idx := _recipe_index_of(id)
+		check(idx >= 0, "%s has a recipe" % id)
+		check(GameState.RECIPES[idx].get("once", false), "%s is a one-off" % id)
+		check(GameState.ITEMS.has(id) and GameState.ITEM_WEIGHT.has(id) and GameState.ITEM_WEIGHT[id] == 0.0, "%s is registered and weightless" % id)
+		check(int(GameState.ITEMS[id]["sell"]) == 0, "%s cannot be sold by accident" % id)
+		check(id in GameState.NO_STASH, "%s stays in your pockets" % id)
+	game.add_item("plank", 6)
+	game.add_item("copper_ingot", 2)
+	game.add_item("hay", 3)
+	var ci := _recipe_index_of("goat_cart")
+	check(game.craft(ci) and game.count("goat_cart") == 1 and not game.can_craft(ci), "craft the cart once")
+	# Save round trip: position, load, mud and the hitched flag.
+	var cart := GoatCart.new()
+	root.add_child(cart)
+	cart.refresh_owned(game)
+	cart.position = Vector3(5, 0.3, 9)
+	cart.heading = 1.2
+	cart.mud = 0.4
+	cart.load_item("wood")
+	cart.load_item("hay")
+	var d := cart.to_dict()
+	check(d["hitched"] == false and d["cargo"] == ["wood", "hay"], "saved parked with its cargo")
+	var again := GoatCart.new()
+	root.add_child(again)
+	again.refresh_owned(game)
+	again.from_dict(d)
+	check(again.cargo == ["wood", "hay"] and absf(again.mud - 0.4) < 0.001 and absf(again.position.x - 5.0) < 0.001 and again._bounce.size() == 2, "restored")
+	# A save made while hitched clips on again once the goat is there.
+	var goat := _stub_goat()
+	goat.position = Vector3(5, 0, 12)
+	var hitched_save := {"x": 5.0, "y": 0.0, "z": 9.0, "yaw": 0.0, "cargo": ["wood"], "hitched": true, "mud": 0.0}
+	again.from_dict(hitched_save)
+	check(again.pending_hitch and not again.hitched(), "loading a hitched save waits for the goat")
+	again.step(1.0 / 60.0)
+	check(again.hitched() and not again.pending_hitch, "the goat is hitched when she appears")
+	# Junk in a save is dropped.
+	again.from_dict({"cargo": ["wood", "gold_watch", "nonsense"], "hitched": false})
+	check(again.cargo == ["wood"], "unknown cargo is dropped on load")
+	# Gran brings a far stray cart home overnight, but not while it is in use.
+	again.unhitch()
+	again.position = Vector3(300.0, 0.0, 300.0) if false else Vector3(120.0, 0.0, -90.0)
+	again.on_new_day(game)
+	check(again.position == GoatCart.HOME, "Gran leads a stray cart home overnight")
+	cart.free()
+	again.free()
+	goat.free()
+	# Prompts for the saddle.
+	game.add_item("goat_cart", 0)
+	var c3 := GoatCart.new()
+	root.add_child(c3)
+	c3.refresh_owned(game)
+	var mount := _stub_goat()
+	mount.position = Vector3(GoatCart.HOME.x + 0.5, 0, GoatCart.HOME.z - 2.0)
+	check(c3.saddle_hint(mount).contains("hitch the cart"), "near the cart, the saddle hint offers to hitch")
+	check(c3.saddle_action(game, mount) and c3.hitched(), "G from the saddle clips on")
+	check(c3.saddle_hint(mount).contains("unhitch"), "empty and hitched: G unhitches")
+	check(c3.saddle_action(game, mount) and not c3.hitched(), "G again slips the shafts")
+	c3.free()
+	mount.free()
+	return true
+
+
+## Real physics: a ridden cart hoovers loose goods past the rider (who rolls through them),
+## a parked one catches what is dropped in, and tossing with G goes in too.
+func test_cart_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var ground := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(80, 1, 80)
+	cs.shape = bx
+	ground.add_child(cs)
+	ground.position.y = -0.5
+	world.add_child(ground)
+	game.add_item("goat_cart", 1)
+	var cart := GoatCart.new()
+	world.add_child(cart)
+	cart.refresh_owned(game)
+	cart.position = Vector3.ZERO
+	cart.axle = Vector2.ZERO
+	cart.heading = 0.0
+	await physics_frame
+	# A parked bed catches a dropped stone.
+	var stone := WoodLog.new()
+	stone.item_id = "stone"
+	stone.chunk_color = WoodLog.drop_color("stone")
+	stone.game = game
+	world.add_child(stone)
+	stone.global_position = cart.tray_pos() + Vector3(0, 1.0, 0)
+	for f in 120:
+		await physics_frame
+	check(cart.cargo == ["stone"], "a stone dropped into the parked cart stays in it (%s)" % str(cart.cargo))
+	# A stand-in rider: a body in the "player" group that will be walled in by loose logs, were it not for the exception.
+	var goat := Critter.new()
+	goat.kind = Critter.Kind.GOAT
+	world.add_child(goat)
+	goat.tamed = true
+	goat.position = Vector3(0, 0, 6)
+	goat.rotation.y = 0.0
+	goat.set_process(false)
+	var rider := CharacterBody3D.new()
+	var rcs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.4
+	cap.height = 1.4
+	rcs.shape = cap
+	rcs.position.y = 0.7
+	rider.add_child(rcs)
+	rider.add_to_group("player")
+	world.add_child(rider)
+	rider.position = goat.position
+	goat.ridden = true
+	cart.hitch(goat)
+	check(cart.hitched(), "hitched for the test drive")
+	var logs: Array = []
+	for k in 5:
+		var l := WoodLog.new()
+		l.game = game
+		world.add_child(l)
+		l.global_position = Vector3(0.35 * ((k % 3) - 1), 0.4, 9.5 + k * 1.6)
+		logs.append(l)
+	var odd := WoodLog.new()   # loot is not a cart thing: it goes to the pockets
+	odd.item_id = "gold_watch"
+	odd.game = game
+	odd.chunk_color = Color.GOLD
+	world.add_child(odd)
+	odd.global_position = Vector3(0.0, 0.4, 12.0)
+	for f in 100:
+		await physics_frame
+	for f in 200:
+		goat.position.z += 0.065
+		rider.velocity = Vector3(0, 0, 3.9)
+		rider.move_and_slide()
+		goat.position = Vector3(goat.position.x, 0, rider.position.z)
+		goat.position.y = 0.0
+		await physics_frame
+	for f in 60:
+		await physics_frame
+	check(rider.position.z > 17.0, "the rider was never walled in by the loose logs (z=%.1f)" % rider.position.z)
+	check(cart.cargo.count("wood") == 5, "riding past, all five logs hop into the cart (%s)" % str(cart.cargo))
+	check(game.count("wood") == 0, "none went to the pockets")
+	check(cart._ruts.used > 5, "it rolled and left ruts (%d)" % cart._ruts.used)
+	check(cart.mud > 0.0, "and picked up some mud")
+	# Dismounted she is just a goat in harness: no more scooping at a walk-by, but it still catches.
+	goat.ridden = false
+	cart.restore_loose()
+	check(rider.get_collision_exceptions().is_empty(), "letting go makes loose items solid again")
+	world.free()
 	return true

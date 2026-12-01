@@ -788,7 +788,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif zipping() or sail_mill != null:
 		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
-		if barrow != null:
+		if mount != null and _cart() != null and _cart().saddle_action(Game, mount):
+			pass
+		elif barrow != null:
 			barrow.tip(Game, barrow.near_bin())
 		else:
 			drop_item()
@@ -824,6 +826,10 @@ func timber_bonk(side: Vector3) -> void:
 	winded = true
 	_trauma = minf(1.0, _trauma + 0.8)
 	FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(1.0, 0.9, 0.3), 8, 0.1, 3.5, -4.0, "box")  # cartoon stars
+
+
+func _cart() -> GoatCart:
+	return get_tree().get_first_node_in_group("goat_cart") as GoatCart
 
 
 ## Take the wheelbarrow by the handles. False if your hands (or legs) are busy.
@@ -910,6 +916,12 @@ func drop_item() -> bool:
 		return false
 	if not Game.remove_item(id, 1):
 		return false
+	var cart := _cart()
+	if cart != null and not cart.hitched() and cart.accepts(id) and cart.global_position.distance_to(global_position) < GoatCart.TOSS_RANGE:
+		cart.load_item(id)
+		Sfx.play_on(cart, "thud", 1.45)
+		Game.say("Tossed %s into the cart (%d/%d kg)." % [GameState.ITEMS.get(id, {}).get("name", id), int(round(cart.load_kg())), int(CartPhysics.capacity(cart.has_rails()))])
+		return true
 	var br := get_tree().get_first_node_in_group("barrow") as Barrow
 	if br != null and br.accepts(id) and br.global_position.distance_to(global_position) < Barrow.TOSS_RANGE:
 		br.load_item(id)
@@ -1895,6 +1907,8 @@ func _physics_process(delta: float) -> void:
 	var speed := CROUCH_SPEED if crouching else (RUN_SPEED if sr["sprinting"] else WALK_SPEED)
 	if mount != null:
 		speed = Critter.mount_speed(sr["sprinting"], FX.carry_speed_mult(Game.carry_weight(), Game.carry_free()))
+		if _cart() != null:
+			speed *= _cart().speed_mult_for(mount)
 	else:
 		speed *= FX.carry_speed_mult(Game.carry_weight(), Game.carry_free())
 	if hauling != null:
