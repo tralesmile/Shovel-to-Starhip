@@ -17,7 +17,7 @@ const ROCKET_THRUST := 620.0
 const PEDAL_FORCE := 360.0
 const MOTOR_FORCE := 420.0
 
-const ORDER := ["frame", "wheel", "big_wheel", "seat", "motor", "rocket", "balloon", "spring"]
+const ORDER := ["frame", "wheel", "big_wheel", "seat", "motor", "rocket", "balloon", "spring", "spoiler"]
 
 ## solid parts can carry other parts. cost is paid only when you have no spare in the bin.
 const PARTS := {
@@ -37,9 +37,11 @@ const PARTS := {
 		"line": "Goes on top. Each one carries some weight: floaty jumps."},
 	"spring": {"name": "Pogo Spring", "mass": 5.0, "solid": true, "cost": {"copper_ingot": 1, "stone": 2},
 		"line": "Space: the whole contraption hops."},
+	"spoiler": {"name": "Racing Spoiler", "mass": 3.0, "solid": false, "cost": {"plank": 2, "copper_ingot": 1},
+		"line": "Goes on top. The faster you go, the harder it grips."},
 }
 
-const LIMITS := {"seat": 1, "motor": 3, "rocket": 4, "balloon": 6, "spring": 2}
+const LIMITS := {"seat": 1, "motor": 3, "rocket": 4, "balloon": 6, "spring": 2, "spoiler": 2}
 
 ## What Gran leaves in the parts bin on your first visit.
 const STARTER_STOCK := {"frame": 5, "wheel": 4, "seat": 1, "balloon": 1, "rocket": 1}
@@ -99,7 +101,7 @@ static func attaches(child: String, c: Vector3i, n: Vector3i) -> bool:
 		return false
 	if is_wheel(child):
 		return d.x != 0                 # axles run sideways
-	if child == "balloon":
+	if child == "balloon" or child == "spoiler":
 		return d.y == -1                # tied on top of something
 	return true
 
@@ -125,6 +127,8 @@ static func place_problem(design: Array, k: String, c: Vector3i) -> String:
 		return "Bolt wheels to the left or right of a deck"
 	if k == "balloon":
 		return "Balloons tie on top of something solid"
+	if k == "spoiler":
+		return "Spoilers bolt on top of something solid"
 	return "It has to touch a deck (or another solid part)"
 
 
@@ -273,7 +277,17 @@ static func stats(design: Array) -> Dictionary:
 	return {"mass": mass, "com": com, "wheels": wheels, "track": track, "base": base,
 		"tip_deg": tip, "pitch_deg": pitch, "force": drive_force(design), "top": top_speed(design),
 		"accel": drive_force(design) / maxf(mass, 1.0), "lift": lift_fraction(design),
-		"rockets": count_of(design, "rocket"), "springs": count_of(design, "spring")}
+		"rockets": count_of(design, "rocket"), "springs": count_of(design, "spring"),
+		"wings": count_of(design, "spoiler")}
+
+
+const SPOILER_GRIP := 0.28     ## extra tyre grip per spoiler at full speed
+const SPOILER_FULL_SPEED := 11.0
+
+
+## How much more the tyres grip at this speed: spoilers only work when the air is moving.
+static func grip_mult(wings: int, speed: float) -> float:
+	return 1.0 + SPOILER_GRIP * wings * clampf((absf(speed) - 3.0) / (SPOILER_FULL_SPEED - 3.0), 0.0, 1.0)
 
 
 ## Off-centre rocket push as a yaw lever arm in metres (+ = shoves the nose round).

@@ -28,6 +28,11 @@ var design: Array = []
 var game: GameState
 var seat_spot: SoapSeat
 var driven := false
+## Race hooks: engine strength (rival catch-up), rivals that shed nothing, no seat prompt.
+var power_mult := 1.0
+var crash_toughness := 0.0   ## added to the speed change needed to break parts
+var unbreakable := false
+var autopilot := false       ## someone else is on the pedals (tests, screenshots)
 var speed := 0.0                ## forward speed, m/s (HUD, engine sound, camera)
 var fuel := 1.0
 var boosting := false
@@ -298,6 +303,9 @@ func halt_input() -> void:
 func _physics_process(delta: float) -> void:
 	_crash_cd = maxf(0.0, _crash_cd - delta)
 	_hop_cd = maxf(0.0, _hop_cd - delta)
+	if freeze:   # held on a start grid: forces applied now would pile up and fire at once
+		_prev_vel = Vector3.ZERO
+		return
 	var vel := linear_velocity
 	_check_crash(vel, delta)
 	if global_position.y < -15.0:   # fell out of the world: back to the garage
@@ -317,10 +325,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _check_crash(vel: Vector3, delta: float) -> void:
-	if _crash_cd > 0.0 or freeze:
+	if _crash_cd > 0.0 or freeze or unbreakable:
 		return
 	var change := vel - _prev_vel - Vector3(0, -SoapDesign.GRAVITY * delta, 0)
-	var lost := parts_lost(impact_strength(change, global_transform.basis.y.y > 0.75, _big_wheels))
+	var lost := parts_lost(impact_strength(change, global_transform.basis.y.y > 0.75, _big_wheels) - crash_toughness)
 	if lost <= 0 or _prev_vel.length() < 4.0:
 		return
 	_crash_cd = CRASH_COOLDOWN
@@ -393,7 +401,7 @@ func _apply_wheels(xf: Transform3D, up: Vector3) -> void:
 		var roll := (xf.basis * (Basis(Vector3.UP, steer) * Vector3.BACK)).slide(normal).normalized()
 		var side := normal.cross(roll).normalized()
 		var sliding: bool = in_handbrake and driven and not w["front"]
-		var mu := SLIDE_MU if sliding else GRIP_MU
+		var mu := (SLIDE_MU if sliding else GRIP_MU) * SoapDesign.grip_mult(int(_info["wings"]), speed)
 		var lateral := clampf(-point_vel.dot(side) * share * GRIP_RATE, -mu * maxf(load, share * 4.0), mu * maxf(load, share * 4.0))
 		var along := point_vel.dot(roll)
 		var push := 0.0
@@ -404,7 +412,7 @@ func _apply_wheels(xf: Transform3D, up: Vector3) -> void:
 		elif in_handbrake and _coils.is_empty():
 			push = clampf(-along * share * 3.0, -share * 5.0, share * 5.0)
 		else:
-			push = drive_push(float(_info["force"]), float(_info["top"]), along, in_throttle) / _wheels.size()
+			push = drive_push(float(_info["force"]) * power_mult, float(_info["top"]) * sqrt(power_mult), along, in_throttle) / _wheels.size()
 			push -= along * share * 0.05                      # rolling drag
 		# Push at hub height rather than the road, which keeps honest builds on their feet
 		# while tall narrow ones still go over.

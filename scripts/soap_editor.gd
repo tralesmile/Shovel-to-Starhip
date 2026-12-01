@@ -491,7 +491,7 @@ func _refresh() -> void:
 		"Zoom       %s" % bar(float(s["accel"]) / 10.0),
 		"Steadiness %s" % bar(minf(float(s["tip_deg"]), float(s["pitch_deg"]) * 2.0) / 45.0),
 		"Floatiness %s" % bar(float(s["lift"]) / SoapDesign.MAX_LIFT_FRACTION),
-		"Top speed about %d km/h   Wheels %d   Rockets %d   Springs %d" % [int(float(s["top"]) * 3.6), s["wheels"], s["rockets"], s["springs"]],
+		"Top speed about %d km/h   Wheels %d   Rockets %d   Springs %d   Wings %d" % [int(float(s["top"]) * 3.6), s["wheels"], s["rockets"], s["springs"], s["wings"]],
 	]
 	_stats.text = "\n".join(lines)
 	_verdict.text = SoapDesign.verdict(game.soap_design)
@@ -595,7 +595,7 @@ func _key(code: int) -> void:
 		KEY_ESCAPE:
 			done()
 		_:
-			if code >= KEY_1 and code <= KEY_8:
+			if code >= KEY_1 and code <= KEY_9:
 				select(SoapDesign.ORDER[code - KEY_1])
 
 

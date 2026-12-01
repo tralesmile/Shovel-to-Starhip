@@ -57,6 +57,16 @@ func _ready() -> void:
 	var garage := SoapGarage.new()
 	garage.game = Game
 	add_child(garage)
+	var course := RaceCourse.new()
+	course.game = Game
+	add_child(course)
+	var derby := SoapRace.new()
+	derby.game = Game
+	derby.course = course
+	add_child(derby)
+	var post := DerbyPost.new()
+	post.race = derby
+	add_child(post)
 	var glowcap := Glowcap.new()
 	glowcap.game = Game
 	add_child(glowcap)
@@ -145,6 +155,8 @@ func _ready() -> void:
 		_playtest_deer()
 	if OS.get_cmdline_user_args().has("--garage"):
 		_playtest_garage()
+	if OS.get_cmdline_user_args().has("--race"):
+		_playtest_race()
 	if OS.get_cmdline_user_args().has("--hollow"):
 		_playtest_hollow()
 	if OS.get_cmdline_user_args().has("--muncher"):
@@ -195,6 +207,17 @@ func _playtest_garage() -> void:
 	player.position = Vector3(SoapGarage.SPOT.x - 2.6, 0.5, SoapGarage.SPOT.y + 1.0)
 	player._yaw = -PI / 2.0
 	Game.say("GARAGE: [E] on the blueprint pad. Gran's Classic, then Drive It at the ramp.")
+
+
+## Playtest shortcut (run with  -- --race): a free Gran's Classic if you have no ride, and
+## you standing at the Derby sign-up board behind the town.
+func _playtest_race() -> void:
+	if SoapDesign.count_of(Game.soap_design, "seat") == 0:
+		Game.soap_design = SoapDesign.classic()
+		Game.soap_blueprint = SoapDesign.classic()
+	player.position = SoapRace.BOARD_POS + Vector3(0.0, 0.5, -1.4)
+	player._yaw = PI
+	Game.say("DERBY: [E] at the sign-up board. Pedal just before GREEN for a rocket start.")
 
 
 ## Playtest shortcut (run with  -- --hunt): the Bonk Bow, 18 arrows, and you stand a short
@@ -969,7 +992,7 @@ func _build_trees() -> void:
 		var clump := "trees_A_large.gltf" if k % 2 == 0 else "trees_B_large.gltf"
 		var clump_size := rng.randf_range(6.0, 8.0)
 		var clump_yaw := rng.randf() * TAU
-		if Glowcap.contains(pos.x, pos.z, 6.0):
+		if Glowcap.contains(pos.x, pos.z, 6.0) or RaceRules.on_track(pos.x, pos.z, 5.5):
 			continue
 		Models.solid(trees, Models.MED + clump, pos, clump_size, clump_yaw, 0.6)
 	# Rocks.

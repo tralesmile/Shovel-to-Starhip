@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=r1")):
+		await _derby_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=7")):
 		await _heist_before(p)
 		get_tree().quit()
@@ -3191,3 +3195,83 @@ func _hunt_shots(p: Player) -> void:
 	print("airborne y ", p.global_position.y)
 	img.save_png(out_dir.path_join("a9_toss.png"))
 	Engine.time_scale = 1.0
+
+
+## The Backfield Derby: board, course from above, grid, rocket start, racing, finish, ghost, night.
+func _derby_shots(p: Player) -> void:
+	if OS.get_cmdline_user_args().has("--debug"):
+		Game.soap_gift = true
+		Game.soap_design = SoapDesign.classic()
+		var r := main.get_node("SoapRace") as SoapRace
+		r.autopilot = true
+		r.start(0)
+		r.racer.contact_monitor = true
+		r.racer.max_contacts_reported = 8
+		for f in 600:
+			await get_tree().physics_frame
+			if f % 60 == 0:
+				print(f, " me ", r.racer.global_position.snappedf(0.1), " v ", snappedf(r.racer.speed, 0.1), " thr ", r.racer.in_throttle, " st ", snappedf(r.racer.in_steer,0.01), " gw ", r.racer.grounded_wheels, " frz ", r.racer.freeze, " pm ", r.racer.power_mult, " parts ", r.racer.design.size(), " hit ", r.racer.get_colliding_bodies().map(func(b): return str(b.get_path()) + str(b.global_position.snappedf(0.1))))
+		return
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	await _view(p, 0.45, Vector3(12.5, 0.2, 36.8), 0.0, -0.3, 7.0, "r1_board.png")
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.position = Vector3(1, 40, 77)
+	cam.look_at(Vector3(1, 0, 45))
+	cam.fov = 60.0
+	cam.far = 300.0
+	cam.current = true
+	await _shot("r2_aerial.png")
+	p.camera.current = true
+	await _view(p, 0.45, DerbyPost.POS + Vector3(-1.0, 0.2, 2.5), -0.5, -0.3, 7.0, "r13_flag.png")
+	var race := main.get_node("SoapRace") as SoapRace
+	Game.soap_gift = true
+	Game.soap_design = SoapDesign.classic()
+	Game.soap_design.append(SoapDesign.part("spoiler", Vector3i(0, 1, -1)))
+	p.global_position = SoapRace.BOARD_POS + Vector3(0, 0.3, -1.4)
+	race.autopilot = true
+	race.start(0)
+	var marks := [[1.4, "r3_grid.png"], [3.45, "r4_go.png"], [5.5, "r5_racing.png"], [11.8, "r6_gate.png"], [20.0, "r7_bend.png"], [35.0, "r8_lap2.png"]]
+	var from := Engine.get_physics_frames()
+	var limit := 60 * 90
+	while race.state != SoapRace.State.FINISHED and Engine.get_physics_frames() - from < limit:
+		await get_tree().physics_frame
+		var t := (Engine.get_physics_frames() - from) / 60.0
+		if not marks.is_empty() and t >= float(marks[0][0]):
+			var file: String = marks.pop_front()[1]
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out_dir.path_join(file))
+			print("saved ", file, " gate ", race.gate, " v ", snappedf(race.racer.speed, 0.1))
+	print("RESULT ", race.result.get("place"), " ", race.result.get("time"))
+	await _shot("r9_finish.png")
+	await get_tree().create_timer(9.0).timeout
+	# Second run: night, with the ghost of the first one.
+	p.exit_soapbox()
+	await _wait(60)
+	p.global_position = SoapRace.BOARD_POS + Vector3(0, 0.3, -1.4)
+	Game.time_of_day = 0.86
+	race.start(0)
+	from = Engine.get_physics_frames()
+	marks = [[6.0, "r10_night.png"], [9.5, "r11_night_ghost.png"]]
+	while not marks.is_empty() and Engine.get_physics_frames() - from < limit:
+		await get_tree().physics_frame
+		if (Engine.get_physics_frames() - from) / 60.0 >= float(marks[0][0]):
+			var file: String = marks.pop_front()[1]
+			race._held = -1.0
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out_dir.path_join(file))
+			print("saved ", file)
+	race.abort()
+	p.exit_soapbox()
+	Game.soap_design = SoapDesign.classic()
+	Game.soap_design.append(SoapDesign.part("spoiler", Vector3i(0, 1, -1)))
+	var garage := main.get_node("SoapGarage") as SoapGarage
+	p.global_position = Vector3(SoapGarage.SPOT.x - 2.0, 0.3, SoapGarage.SPOT.y)
+	Game.time_of_day = 0.45
+	var ed := garage.open_editor()
+	if ed != null:
+		ed.select("spoiler")
+	await _wait(60)
+	await _shot("r12_editor.png")

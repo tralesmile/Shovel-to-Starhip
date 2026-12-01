@@ -52,6 +52,12 @@ static func height_at(x: float, z: float) -> float:
 	var flat: float = 1.0 - clamp((hd - HOLLOW_RADIUS - 1.0) / 12.0, 0.0, 1.0)
 	flat = flat * flat * (3.0 - 2.0 * flat)
 	h = lerp(h, 0.0, flat)
+	# The Backfield Derby meadow behind town is level too.
+	var bx := maxf(absf(x) - 38.0, 0.0)
+	var bz := maxf(maxf(36.0 - z, z - 59.0), 0.0)
+	var derby: float = 1.0 - clamp(Vector2(bx, bz).length() / 10.0, 0.0, 1.0)
+	derby = derby * derby * (3.0 - 2.0 * derby)
+	h = lerp(h, 0.0, derby)
 	return h
 
 

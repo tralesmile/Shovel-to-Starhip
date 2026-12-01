@@ -1305,8 +1305,9 @@ func _ride_soapbox(delta: float) -> void:
 		return
 	var ride := soapbox
 	var quiet := Game.talking or Game.building
-	ride.in_throttle = 0.0 if quiet else Input.get_axis("move_back", "move_forward")
-	ride.in_steer = 0.0 if quiet else Input.get_axis("move_left", "move_right")
+	if not ride.autopilot:
+		ride.in_throttle = 0.0 if quiet else Input.get_axis("move_back", "move_forward")
+		ride.in_steer = 0.0 if quiet else Input.get_axis("move_left", "move_right")
 	ride.in_handbrake = Input.is_action_pressed("jump") and not quiet
 	ride.in_boost = Input.is_action_pressed("sprint") and not quiet
 	if Input.is_action_just_pressed("jump") and not quiet:

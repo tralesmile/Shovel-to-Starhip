@@ -28,6 +28,7 @@ func _run() -> void:
 		"test_bow_rules", "test_bow_crafting_and_slot", "test_boar_rules", "test_boar_fight",
 		"test_bounce_cap_rules", "test_glowcap_hollow", "test_glowcap_gather", "test_glowcap_crafting",
 		"test_soap_design_rules", "test_soap_parts_bin", "test_soap_handling_math", "test_soap_garage_editor",
+		"test_race_course_rules", "test_race_drivers_and_start", "test_race_scoring_and_save", "test_spoiler_part",
 		"test_wind_and_senses", "test_deer_rules", "test_deer_herd", "test_bait_pile",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
@@ -86,6 +87,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_soapbox_on_real_ground() == true, "test_soapbox_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_derby_on_real_ground() == true, "test_derby_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -6087,4 +6091,217 @@ func test_soapbox_on_real_ground() -> bool:
 	await physics_frame
 	check(player.soapbox == null and player.global_position.distance_to(Vector3(0, 2, 8)) < 1.5, "teleporting away (arrest) lets go")
 	world.free()
+	return true
+
+
+func test_race_course_rules() -> bool:
+	var length := RaceRules.length()
+	check(length > 130.0 and length < 180.0, "a lap is a sensible length (%.1f)" % length)
+	check(RaceRules.point_at(0.0).distance_to(RaceRules.POINTS[0]) < 0.3, "the lap starts on the line")
+	check(RaceRules.point_at(length + 3.0).distance_to(RaceRules.point_at(3.0)) < 0.05, "distances wrap")
+	var worst := 0.0
+	var flat := true
+	var south := true
+	var s := 0.0
+	var prev_yaw := RaceRules.yaw_at(0.0)
+	while s < length:
+		var at := RaceRules.point_at(s)
+		worst = maxf(worst, absf(angle_difference(prev_yaw, RaceRules.yaw_at(s))))
+		prev_yaw = RaceRules.yaw_at(s)
+		for across in [-RaceRules.HALF_WIDTH, 0.0, RaceRules.HALF_WIDTH]:
+			var edge: Vector2 = at + RaceRules.tangent_at(s).orthogonal() * across
+			flat = flat and absf(Terrain.height_at(edge.x, edge.y)) < 0.03
+			south = south and edge.y > 34.8
+		var n := RaceRules.nearest(at)
+		check(float(n["dist"]) < 0.3 and absf(RaceRules.step_s(s, n["s"])) < 0.6, "nearest finds the lap at %.0f" % s)
+		s += 7.0
+	check(worst < 1.9, "no hairpin kinks")
+	check(flat, "the whole track is level ground")
+	check(south, "the track stays clear of the town buildings")
+	check(RaceRules.on_track(8.0, 38.5) and not RaceRules.on_track(8.0, 20.0) and not RaceRules.on_track(60.0, 46.0), "on_track")
+	check(absf(RaceRules.step_s(length - 1.0, 2.0) - 3.0) < 0.001 and absf(RaceRules.step_s(2.0, length - 1.0) + 3.0) < 0.001, "short way round")
+	for i in RaceRules.GATES:
+		var gs := RaceRules.gate_s(i)
+		var before := RaceRules.point_at(gs - 0.4)
+		var after := RaceRules.point_at(gs + 0.4)
+		check(RaceRules.crossed_gate(before, after, i), "gate %d counts forwards" % i)
+		check(not RaceRules.crossed_gate(after, before, i), "gate %d not backwards" % i)
+		var wide := RaceRules.tangent_at(gs).orthogonal() * (RaceRules.GATE_HALF + 1.0)
+		check(not RaceRules.crossed_gate(before + wide, after + wide, i), "gate %d can be missed" % i)
+	check(RaceRules.gate_s(RaceRules.GATES - 1) < 0.001, "the last gate is the finish line")
+	for i in RaceRules.PAD_AT.size():
+		check(RaceRules.on_pad(RaceRules.point_at(RaceRules.pad_s(i)), i), "pad %d" % i)
+		check(not RaceRules.on_pad(RaceRules.point_at(RaceRules.pad_s(i) + 3.0), i), "pad %d ends" % i)
+	var slots: Array = []
+	for k in 3:
+		var slot := RaceRules.grid_slot(k)
+		check(RaceRules.on_track(slot["pos"].x, slot["pos"].y), "grid slot %d is on the track" % k)
+		for other in slots:
+			check((slot["pos"] as Vector2).distance_to(other) > 2.4, "grid slots do not overlap")
+		slots.append(slot["pos"])
+	return true
+
+
+func test_race_drivers_and_start() -> bool:
+	var s := 5.0
+	var at := RaceRules.point_at(s)
+	var yaw := RaceRules.yaw_at(s)
+	var straight := RaceRules.ai_drive(at, yaw, 4.0, s, 0.0)
+	check(absf(straight["steer"]) < 0.25 and straight["throttle"] == 1.0, "flat out and straight on the straight")
+	# Pointing too far towards +yaw needs steering right (positive), as the player's pedals do.
+	check(RaceRules.ai_drive(at, yaw + 0.6, 4.0, s, 0.0)["steer"] > 0.5, "steers back one way")
+	check(RaceRules.ai_drive(at, yaw - 0.6, 4.0, s, 0.0)["steer"] < -0.5, "and the other")
+	var braked := false
+	var u := 0.0
+	while u < RaceRules.length():
+		braked = braked or RaceRules.ai_drive(RaceRules.point_at(u), RaceRules.yaw_at(u), 16.0, u, 0.0)["throttle"] < 0.0
+		u += 3.0
+	check(braked, "rivals brake for bends when flying")
+	check(RaceRules.catch_up(0.0) == 1.0, "no help when level")
+	check(RaceRules.catch_up(40.0) > 1.0 and RaceRules.catch_up(500.0) <= 1.1401, "catch-up is capped")
+	check(RaceRules.catch_up(-40.0) < 1.0 and RaceRules.catch_up(-500.0) >= 0.8799, "easing off is capped")
+	check(RaceRules.in_wake(Vector2.ZERO, 0.0, Vector2(0.2, 4.0), 8.0), "tucked in behind")
+	check(not RaceRules.in_wake(Vector2.ZERO, 0.0, Vector2(0.0, -4.0), 8.0), "not when they are behind")
+	check(not RaceRules.in_wake(Vector2.ZERO, 0.0, Vector2(4.0, 1.0), 8.0), "not alongside")
+	check(not RaceRules.in_wake(Vector2.ZERO, 0.0, Vector2(0.0, 12.0), 8.0), "not from far away")
+	check(not RaceRules.in_wake(Vector2.ZERO, 0.0, Vector2(0.0, 4.0), 1.0), "not while crawling")
+	check(RaceRules.draft_step(0.0, true, 0.9) == 1.0 and RaceRules.draft_step(1.0, false, 0.5) == 0.0, "draft fills and drains")
+	check(RaceRules.start_verdict(-1.0) == "" and RaceRules.start_verdict(0.3) == "perfect" \
+		and RaceRules.start_verdict(1.0) == "good" and RaceRules.start_verdict(2.5) == "flooded", "rocket start window")
+	for cup in RaceRules.CUPS:
+		check(cup["rivals"].size() == 2 and cup["medals"][0] < cup["medals"][1] and cup["medals"][1] < cup["medals"][2], "cup data " + cup["name"])
+		for cfg in cup["rivals"]:
+			var d := RaceRules.design_for(cfg["build"])
+			check(SoapDesign.sanitize(d).size() == d.size(), "rival cart is a legal build " + cfg["build"])
+			var built: Array = []
+			var legal := true
+			var order := d.duplicate()
+			order.sort_custom(func(a, b): return int(SoapDesign.is_solid(a["k"])) > int(SoapDesign.is_solid(b["k"])))
+			for p in order.filter(func(q): return SoapDesign.is_solid(q["k"])):
+				built.append(p)
+			for p in order.filter(func(q): return not SoapDesign.is_solid(q["k"])):
+				legal = legal and SoapDesign.place_problem(built, p["k"], SoapDesign.cell_of(p)) == ""
+				built.append(p)
+			check(legal, "a player could bolt it together " + cfg["build"])
+	return true
+
+
+func test_race_scoring_and_save() -> bool:
+	check(RaceRules.medal_for(43.0, 0) == 3 and RaceRules.medal_for(47.0, 0) == 2 and RaceRules.medal_for(55.0, 0) == 1 and RaceRules.medal_for(90.0, 0) == 0, "medals")
+	check(RaceRules.place_of([-1.0, -1.0], 40.0) == 1 and RaceRules.place_of([39.0, -1.0], 40.0) == 2 and RaceRules.place_of([39.0, 39.5], 40.0) == 3, "placing")
+	check(RaceRules.purse(1, 0, false) == 60 and RaceRules.purse(1, 0, true) == 15 and RaceRules.purse(4, 0, false) == 0, "purse")
+	check(RaceRules.format_time(46.04) == "46.0 s" and RaceRules.format_time(75.26) == "1:15.3" and RaceRules.format_time(59.96) == "1:00.0", "times")
+	check(RaceRules.delta_text(-1.25).begins_with("-1.") and RaceRules.delta_text(0.4) == "+0.4", "split text")
+	var frames := [0.0, 0.0, 0.0, 3.1, 2.0, 0.0, 4.0, -3.1]
+	var mid := RaceRules.ghost_sample(frames, RaceRules.GHOST_STEP * 0.5)
+	check(absf(mid[0] - 1.0) < 0.001 and absf(mid[2] - 2.0) < 0.001 and absf(absf(mid[3]) - PI) < 0.05, "ghost blends, turning the short way")
+	check(RaceRules.ghost_sample(frames, 99.0)[0] == 2.0 and RaceRules.ghost_sample([], 1.0).is_empty(), "ghost ends")
+	var rec := RaceRules.sanitize_record({})
+	var lose := RaceRules.book_finish(rec, 0, 2, 52.0, 3, [3.0], frames, SoapDesign.classic())
+	check(lose["new_best"] and lose["cash"] == 25 and lose["unlocked_cup"] == -1 and not lose["first_win"], "second place pays but unlocks nothing")
+	var win := RaceRules.book_finish(rec, 0, 1, 55.0, 3, [2.0], [], [])
+	check(not win["new_best"] and win["cash"] == 15 and win["unlocked_cup"] == 1 and win["first_win"], "first win unlocks the next cup; same-day purse is small")
+	check(rec["cups"]["0"]["best"] == 52.0 and rec["cups"]["0"]["splits"] == [3.0] and rec["cups"]["0"]["ghost"].size() == 8, "a slower run keeps the old ghost")
+	var again := RaceRules.book_finish(rec, 0, 1, 43.0, 4, [1.0], frames, SoapDesign.classic())
+	check(again["cash"] == 60 and not again["first_win"] and again["unlocked_cup"] == -1 and again["medal"] == 3, "new day, full purse, no second spoiler")
+	game.race_record = rec
+	var data: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.race_record = RaceRules.sanitize_record({})
+	game.from_dict(data)
+	check(game.race_record["unlocked"] == 1 and game.race_record["wins"] == 2 and game.race_record["cups"]["0"]["best"] == 43.0 \
+		and game.race_record["cups"]["0"]["medal"] == 3 and game.race_record["cups"]["0"]["design"].size() == 7, "record survives a save")
+	var junk := RaceRules.sanitize_record({"unlocked": 99, "cups": {"7": {}, "0": {"ghost": [1, 2, 3]}}})
+	check(junk["unlocked"] == 2 and not junk["cups"].has("7") and junk["cups"]["0"]["ghost"].is_empty(), "junk is cleaned")
+	game.new_game(false)
+	check(game.race_record["unlocked"] == 0 and game.race_record["cups"].is_empty(), "new game wipes the record")
+	return true
+
+
+func test_spoiler_part() -> bool:
+	check(SoapDesign.ORDER.has("spoiler") and SoapDesign.ORDER.size() <= 9, "in the garage, still on a number key")
+	var d := SoapDesign.classic()
+	check(SoapDesign.place_problem(d, "spoiler", Vector3i(0, 1, -1)) == "", "on top of a deck")
+	check(SoapDesign.place_problem(d, "spoiler", Vector3i(1, 0, 0)) != "", "not on the side")
+	d.append(SoapDesign.part("spoiler", Vector3i(0, 1, -1)))
+	check(SoapDesign.stats(d)["wings"] == 1, "counted")
+	check(SoapDesign.grip_mult(0, 20.0) == 1.0 and SoapDesign.grip_mult(2, 0.0) == 1.0, "no air, no grip")
+	check(SoapDesign.grip_mult(1, 7.0) > 1.0 and SoapDesign.grip_mult(1, 7.0) < SoapDesign.grip_mult(1, 11.0), "grows with speed")
+	check(absf(SoapDesign.grip_mult(2, 30.0) - 1.56) < 0.001, "and tops out")
+	check(SoapDesign.remove_at(d, Vector3i(0, 0, -1))["removed"].has("spoiler"), "falls off with its deck")
+	var node := SoapParts.build("spoiler")
+	check(node.find_children("*", "MeshInstance3D", true, false).size() >= 8, "has a model")
+	node.free()
+	for id in SoapDesign.PARTS["spoiler"]["cost"]:
+		check(GameState.ITEMS.has(id), "craftable from real items")
+	return true
+
+
+## A whole race with real physics: the AI also drives the player's cart.
+func test_derby_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	world.add_child(Terrain.new())
+	var garage := SoapGarage.new()
+	garage.game = game
+	world.add_child(garage)
+	var course := RaceCourse.new()
+	course.game = game
+	world.add_child(course)
+	var race := SoapRace.new()
+	race.game = game
+	race.course = course
+	world.add_child(race)
+	await physics_frame
+	var overhead := course.find_children("*", "GeometryInstance3D", true, false).filter(func(n): return n.visibility_range_begin > 0.0)
+	check(overhead.size() >= 20, "the start arch gets out of the camera's way (%d pieces)" % overhead.size())
+	check(course.gate_mats.size() == RaceRules.GATES and course.pad_mats.size() == 3 and course.bales.size() == RaceCourse.BALES.size(), "course built")
+	check(not race.start(0), "no ride, no race")
+	var post := DerbyPost.new()
+	post.race = race
+	world.add_child(post)
+	check(post.get_prompt(game) == race.get_prompt(game) and race._is_entry(post) and race._is_entry(race), "the garage flag signs you up too")
+	check(not SoapGarage.in_yard(DerbyPost.POS.x, DerbyPost.POS.z) and DerbyPost.POS.distance_to(Vector3(SoapGarage.SPOT.x, 0, SoapGarage.SPOT.y)) > 4.0, "clear of the build pad")
+	game.soap_design = SoapDesign.classic()
+	var money := game.money
+	race.autopilot = true
+	check(race.start(0), "race starts")
+	check(race.rivals.size() == 2 and race.racer != null and race.racer.freeze and race.get_prompt(game) == "", "grid")
+	check(not race.rivals[0]["ride"].seat_spot.is_in_group("interactable"), "you cannot steal a rival's seat")
+	var top_y := 0.0
+	var frames := 0
+	while race.state != SoapRace.State.FINISHED and frames < 60 * 100:
+		await physics_frame
+		frames += 1
+		if is_instance_valid(race.racer):
+			top_y = maxf(top_y, race.racer.global_position.y)
+		for r in race.rivals:
+			top_y = maxf(top_y, (r["ride"] as Node3D).global_position.y)
+	check(race.state == SoapRace.State.FINISHED, "the cart gets round two laps")
+	check(top_y < 2.5, "nobody is catapulted off the grid (max height %.1f)" % top_y)
+	var time: float = race.result.get("time", 999.0)
+	check(time > 30.0 and time < 60.0, "a believable time for pedals (%.1f s)" % time)
+	check(race.splits.size() == RaceRules.GATES * RaceRules.LAPS, "every gate counted")
+	check(int(race.result["place"]) >= 1 and game.money > money, "prize paid")
+	var entry := RaceRules.cup_entry(game.race_record, 0)
+	check(entry["best"] > 0.0 and entry["ghost"].size() > 100, "ghost recorded")
+	for i in 600:
+		await physics_frame
+		if race.state == SoapRace.State.IDLE:
+			break
+		if race.rivals.size() == 2 and float(race.rivals[0]["time"]) > 0.0 and float(race.rivals[1]["time"]) > 0.0:
+			break
+	var home := 0
+	for r in race.rivals:
+		home += 1 if float(r["time"]) > 0.0 else 0
+	check(home == 2, "both rivals finish too")
+	race.abort()
+	await physics_frame
+	await process_frame
+	check(race.state == SoapRace.State.IDLE and get_nodes_in_group("soapbox").size() == 1, "rivals packed away, your cart stays")
+	check(race.racer.power_mult == 1.0 and race.racer.crash_toughness == 0.0 and not race.racer.autopilot, "cart handed back as it was")
+	check(race.start(0), "race again")
+	check(race._ghost != null, "your ghost joins in")
+	race.abort()
+	world.queue_free()
+	await process_frame
 	return true

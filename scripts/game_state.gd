@@ -301,6 +301,8 @@ var soap_stock: Dictionary = {}
 var soap_loose: Dictionary = {}  ## knocked off in a crash and not yet gathered
 var soap_gift := false           ## Gran's starter crate has been handed over
 var soap_best_jump := 0.0        ## metres
+## Backfield Derby: unlocked cup, wins, and per-cup best time, splits and ghost.
+var race_record: Dictionary = RaceRules.sanitize_record({})
 var building := false            ## the garage editor is open (not saved)
 var stash: Dictionary = {}  ## shared contents of every Storage Chest (Gran's magic stash)
 var friends: Dictionary = {}  ## townsfolk name -> friendship record (see Friendship)
@@ -942,6 +944,7 @@ func to_dict() -> Dictionary:
 		"soap_loose": soap_loose.duplicate(),
 		"soap_gift": soap_gift,
 		"soap_best_jump": soap_best_jump,
+		"race_record": race_record.duplicate(true),
 		"car_parts": car_parts,
 		"car_damage": car_damage,
 		"story_act": story_act,
@@ -1010,6 +1013,7 @@ func from_dict(data: Dictionary) -> void:
 	soap_loose = {}
 	soap_gift = bool(data.get("soap_gift", false))
 	soap_best_jump = clampf(float(data.get("soap_best_jump", 0.0)), 0.0, 500.0)
+	race_record = RaceRules.sanitize_record(data.get("race_record", {}))
 	building = false
 	car_parts = data.get("car_parts", [])
 	car_damage = clampf(float(data.get("car_damage", 0.0)), 0.0, 1.0)

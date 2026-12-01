@@ -45,7 +45,25 @@ static func build(k: String, cell: Vector3i = Vector3i.ZERO, r: int = 0) -> Node
 			_balloon(root, cell)
 		"spring":
 			_spring(root)
+		"spoiler":
+			_spoiler(root)
 	return root
+
+
+## Two iron struts and a tilted red-and-cream wing, sitting on whatever is below it.
+static func _spoiler(root: Node3D) -> void:
+	for x in [-0.2, 0.2]:
+		_add(root, Art.box(Vector3(0.05, 0.34, 0.07), IRON), Vector3(x, -0.15, -0.14), Vector3(-0.25, 0, 0))
+	var wing := Node3D.new()
+	wing.name = "wing"
+	wing.position = Vector3(0, 0.04, -0.2)
+	wing.rotation.x = 0.22
+	root.add_child(wing)
+	for i in 5:
+		_add(wing, Art.box(Vector3(0.15, 0.045, 0.3), Color(0.9, 0.25, 0.18) if i % 2 == 0 else Color(0.96, 0.92, 0.8)),
+			Vector3((i - 2) * 0.15, 0, 0))
+	for x in [-0.39, 0.39]:
+		_add(wing, Art.box(Vector3(0.035, 0.17, 0.34), IRON), Vector3(x, 0.03, 0))
 
 
 static func _deck(root: Node3D, cell: Vector3i) -> void:
