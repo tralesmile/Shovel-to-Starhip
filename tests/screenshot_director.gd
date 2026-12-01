@@ -56,6 +56,10 @@ func _run() -> void:
 		await _windmill_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=f1")):
+		await _flour_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=m0"):
 		await _map_before(p)
 		get_tree().quit()
@@ -3964,3 +3968,28 @@ func _cart_corner(p: Player) -> void:
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	print("CORNER done shot=", shot, " peak-ish tilt=", cart.tilt)
+
+
+## Gran's Millstone: wreck, mended, grinding with a full hopper, sacks on the ground.
+func _flour_shots(p: Player) -> void:
+	# (use --only=f1,f2,f3,f4)
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var mill := main.get_node("FlourMill") as FlourMill
+	p.visible = false
+	var look := func(pos: Vector3, yaw: float, file: String):
+		await _view(p, 0.4, mill.to_global(pos), yaw, -0.18, 7.0, file)
+	await _wait(30)
+	await look.call(Vector3(2.0, 0.3, 6.5), mill.rotation.y + 0.3, "f1_wreck.png")
+	for id in FlourMill.REPAIR:
+		Game.add_item(id, int(FlourMill.REPAIR[id]))
+	mill.repair(Game)
+	for k in 4:
+		mill.load_item("turnip" if k % 2 == 0 else "carrot")
+	await look.call(Vector3(2.0, 0.3, 6.5), mill.rotation.y + 0.3, "f2_mended.png")
+	for k in 40:
+		mill.advance(0.5)
+		await _wait(2)
+	await look.call(Vector3(-1.8, 0.3, 5.0), mill.rotation.y + 0.2, "f3_grinding.png")
+	await _wait(120)
+	await look.call(Vector3(5.0, 0.3, 8.5), mill.rotation.y + 0.6, "f4_far.png")

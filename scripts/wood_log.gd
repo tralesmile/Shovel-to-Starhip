@@ -75,6 +75,12 @@ func _ready() -> void:
 	if item_id == "egg":
 		_build_egg()
 		return
+	if item_id == "flour":
+		_build_flour_sack()
+		return
+	if item_id == "loaf":
+		_build_loaf()
+		return
 	if item_id == "hay":
 		_build_hay()
 		return
@@ -223,6 +229,53 @@ func _build_egg() -> void:
 	cs.shape = cap
 	add_child(cs)
 	add_child(NestSpot.egg_mesh(1.4))
+
+
+## A fat little hessian sack of flour with a tied neck (shared sack shader with a puff of dust).
+func _build_flour_sack() -> void:
+	mass = 0.7
+	angular_damp = 2.6
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.34, 0.38, 0.24)
+	cs.shape = bx
+	add_child(cs)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/shaders/flour_sack.gdshader")
+	var body := Art.sphere(0.2, Color.WHITE, 8, 12)
+	body.material_override = m
+	body.scale = Vector3(1.0, 1.05, 0.72)
+	add_child(body)
+	var neck := Art.cylinder(0.05, 0.1, 0.14, Color(0.8, 0.68, 0.46), 6)
+	neck.position = Vector3(0, 0.2, 0)
+	add_child(neck)
+	var tie := Art.cylinder(0.06, 0.06, 0.03, Color(0.72, 0.2, 0.22), 6)
+	tie.position = Vector3(0, 0.19, 0)
+	add_child(tie)
+	var ear := Art.sphere(0.05, Color(0.84, 0.72, 0.5), 4, 6)
+	ear.position = Vector3(0, 0.3, 0)
+	ear.scale = Vector3(1.4, 0.9, 1.0)
+	add_child(ear)
+
+
+## A crusty oval loaf with three slashes.
+func _build_loaf() -> void:
+	mass = 0.4
+	angular_damp = 2.6
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.44, 0.2, 0.26)
+	cs.shape = bx
+	add_child(cs)
+	var crust := Color(0.78, 0.5, 0.22)
+	var body := Art.sphere(0.2, crust, 6, 10)
+	body.scale = Vector3(1.15, 0.6, 0.72)
+	add_child(body)
+	for k in 3:
+		var slash := Art.box(Vector3(0.02, 0.012, 0.15), Color(0.95, 0.82, 0.55))
+		slash.position = Vector3(-0.1 + 0.1 * k, 0.116 - 0.01 * absf(k - 1.0), 0)
+		slash.rotation.y = 0.5
+		add_child(slash)
 
 
 ## A tied sheaf of straw.
@@ -502,13 +555,15 @@ static func drop_color(id: String) -> Color:
 		"glow_crystal": return Color(0.55, 0.95, 0.9)
 		"copper_ingot": return Color(0.95, 0.62, 0.32)
 		"turnip": return Color(0.92, 0.85, 0.95)
+		"flour": return Color(0.97, 0.95, 0.9)
+		"loaf": return Color(0.78, 0.5, 0.22)
 		"tomato": return Color(0.9, 0.2, 0.15)
 	return Color(0.6, 0.6, 0.62)
 
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Pure (tested): things that come out of a rock and look like it.

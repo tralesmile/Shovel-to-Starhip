@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7124,4 +7124,93 @@ func test_cart_on_real_ground() -> bool:
 	cart.restore_loose()
 	check(rider.get_collision_exceptions().is_empty(), "letting go makes loose items solid again")
 	world.free()
+	return true
+
+
+func test_flour_rules() -> bool:
+	check(FlourMill.millable("turnip") and FlourMill.millable("carrot") and not FlourMill.millable("stone"), "only crops go in the hopper")
+	check(FlourMill.yield_for("turnip", false) == 3 and FlourMill.yield_for("carrot", false) == 2 and FlourMill.yield_for("stone", true) == 0, "yields per crop")
+	check(FlourMill.yield_for("turnip", true) == 4, "the fine stone adds a sack")
+	check(FlourMill.grind_seconds(Windmill.PUMP_SPIN, false) < FlourMill.grind_seconds(Windmill.CALM_SPIN, false) * 0.5, "pumped sails grind more than twice as fast")
+	check(FlourMill.grind_seconds(0.0, false) < INF and FlourMill.speed_factor(0.0) >= 0.35, "a calm day never stops it dead")
+	check(FlourMill.grind_seconds(Windmill.CALM_SPIN, true) < FlourMill.grind_seconds(Windmill.CALM_SPIN, false), "fine stone is quicker")
+	check(FlourMill.dust_after(0.0, 2, 0.0) > 0.0 and FlourMill.dust_after(1.0, 0, 1000.0) < 1.0 and FlourMill.dust_after(0.0, 0, 5.0) == 0.0, "dust builds with grinding and blows away")
+	check(not FlourMill.in_yard(Windmill.SPOT.x, Windmill.SPOT.z + 12.0) and FlourMill.in_yard(FlourMill.SPOT.x + 1.0, FlourMill.SPOT.z), "yard is local")
+	check(Vector2(FlourMill.SPOT.x - Windmill.SPOT.x, FlourMill.SPOT.z - Windmill.SPOT.z).length() > 7.0, "the mill stands clear of the tower")
+	check(not Meadow.spot_ok(FlourMill.SPOT.x, FlourMill.SPOT.z), "no grass on the mill floor")
+	var sell: int = GameState.ITEMS["loaf"]["sell"]
+	check(sell > 3 * int(GameState.ITEMS["flour"]["sell"]) + int(GameState.ITEMS["egg"]["sell"]), "baking beats selling the sacks")
+	var recipe := GameState.RECIPES.filter(func(r): return r["id"] == "loaf")
+	check(recipe.size() == 1 and recipe[0]["in"].has("flour") and recipe[0]["in"].has("egg"), "loaf recipe is flour + egg")
+	return true
+
+
+func test_flour_mill() -> bool:
+	var host := Node3D.new()
+	root.add_child(host)
+	var mill := FlourMill.new()
+	mill.game = game
+	host.add_child(mill)
+	check(not mill.repaired and mill.prompt(game).begins_with("Cracked"), "starts cracked")
+	check(not mill.load_item("turnip"), "a cracked mill takes nothing")
+	for id in FlourMill.REPAIR:
+		game.add_item(id, int(FlourMill.REPAIR[id]) - 1)
+	check(not mill.repair(game) and not mill.repaired, "one part short")
+	for id in FlourMill.REPAIR:
+		game.add_item(id, 1)
+	check(mill.prompt(game).begins_with("[E] Mend") and mill.repair(game) and mill.repaired, "mended")
+	check(game.count("plank") == 0 and game.count("stone") == 0, "parts spent")
+	check(not mill.load_item("stone") and mill.queue.is_empty(), "rocks are refused")
+	for i in FlourMill.HOPPER_CAP:
+		check(mill.load_item("turnip"), "hopper takes %d" % i)
+	check(not mill.load_item("carrot"), "full hopper refuses more")
+	mill.work = 0.0
+	mill._crank_cd = 0.0
+	var before := mill.work
+	check(mill.crank() and mill.work > before and mill._crank_cd > 0.0, "a crank turn adds work and has a short gap")
+	check(not mill.crank(), "no double-cranking inside the gap")
+	# Grind one turnip fully.
+	var n_before := host.get_children().filter(func(c): return c is WoodLog).size()
+	var sacks := mill.advance(FlourMill.WORK_PER_ITEM)
+	check(sacks == 3 and mill.queue.size() == FlourMill.HOPPER_CAP - 1 and mill.ground == 1, "one turnip, three sacks")
+	var sacks_now := host.get_children().filter(func(c): return c is WoodLog and c.item_id == "flour").size()
+	check(sacks_now - n_before == 3, "three physical flour sacks spawned")
+	check(mill.dust > 0.0, "the stone gets floury")
+	# Saved state.
+	var d := mill.to_dict()
+	var again := FlourMill.new()
+	again.game = game
+	host.add_child(again)
+	again.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(again.repaired and again.queue.size() == mill.queue.size() and again.ground == 1 and is_equal_approx(again.dust, mill.dust), "state survives a save")
+	again.from_dict({"queue": ["turnip", "stone", "carrot"], "repaired": true})
+	check(again.queue == ["turnip", "carrot"], "bad saved items are dropped")
+	# Pockets and [E].
+	mill.queue.clear()
+	mill.work = 0.0
+	game.add_item("carrot", 2)
+	check(FlourMill.pocket_item(game) == "carrot" and mill.prompt(game).contains("Tip a Carrot"), "prompt offers to tip in")
+	mill.use(game)
+	check(game.count("carrot") == 1 and mill.queue == ["carrot"], "E tips one crop in")
+	game.remove_item("carrot", 1)
+	check(mill.prompt(game).contains("CRANK"), "with nothing to tip, E cranks")
+	# Loose crops tumbling in are slurped.
+	mill.queue.clear()
+	var wl := WoodLog.new()
+	wl.game = game
+	wl.item_id = "turnip"
+	host.add_child(wl)
+	wl.global_position = mill.to_global(FlourMill.HOPPER + Vector3(0.2, 0.1, 0.1))
+	mill._physics_process(0.016)
+	check(mill.queue == ["turnip"] and wl.is_queued_for_deletion(), "a turnip dropped in the hopper is eaten")
+	# Workbench loaf.
+	game.add_item("flour", 3)
+	game.add_item("egg", 1)
+	var idx := -1
+	for i in GameState.RECIPES.size():
+		if GameState.RECIPES[i]["id"] == "loaf":
+			idx = i
+	check(idx >= 0 and game.can_craft(idx) and game.craft(idx) and game.count("loaf") == 1 and game.count("flour") == 0, "bake a loaf")
+	check(FlourMill.STONE_SHADER != null, "shader loads")
+	host.queue_free()
 	return true
