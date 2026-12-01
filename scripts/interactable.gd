@@ -3,6 +3,8 @@ extends Node3D
 ## Base for anything the player can use with E / left click.
 
 @export var interact_radius: float = 1.6
+## How far above or below it you may stand (rope ends and crow's nests care; most do not).
+var height_reach := INF
 
 
 func _enter_tree() -> void:

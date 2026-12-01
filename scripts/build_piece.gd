@@ -76,6 +76,8 @@ func _ready() -> void:
 		var top := ShroomKit.cap("red", 0.78, 0.2)
 		top.position.y = sz.y - 0.2
 		_mesh.add_child(top)
+	elif def["style"] == "zippost":
+		_mesh.add_child(ZipLines.post_model(sz.y - 0.12))
 	elif def["style"] == "glowlamp":
 		var stalk := ShroomKit.stem(0.09, 1.05)
 		_mesh.add_child(stalk)

@@ -185,6 +185,35 @@ static var _rain_wav: AudioStreamWAV
 
 
 ## A seamless loop of rain: soft hiss with a patter of single drops on top.
+static var _zip_wav: AudioStreamWAV
+
+
+## A pulley wheel singing along a rope: a whine with a rattle in it (whole cycles, so it loops).
+static func make_zip_loop() -> AudioStreamWAV:
+	if _zip_wav != null:
+		return _zip_wav
+	var n := int(RATE * 0.5)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var grit := 0.0
+	for i in n:
+		var t := float(i) / float(RATE)
+		grit = lerpf(grit, rng.randf_range(-1.0, 1.0), 0.3)
+		var rattle := 0.6 + 0.4 * absf(sin(TAU * 18.0 * t))
+		var whine := sin(TAU * 330.0 * t) * 0.35 + sin(TAU * 662.0 * t) * 0.16 + sin(TAU * 990.0 * t) * 0.07
+		data.encode_s16(i * 2, int(clampf((whine + grit * 0.4) * rattle, -1.0, 1.0) * 15000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = n
+	w.data = data
+	_zip_wav = w
+	return w
+
+
 static func make_rain_loop() -> AudioStreamWAV:
 	if _rain_wav != null:
 		return _rain_wav

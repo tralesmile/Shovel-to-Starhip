@@ -123,7 +123,7 @@ func _ready() -> void:
 	_toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_toast_box)
-	_place(_toast_box, 0.5, 0, 0.5, 0, -450, 80, 450, 280)
+	_place(_toast_box, 0.5, 0, 0.5, 0, -450, 136, 450, 336)
 
 	_click_hint = _label(root, 24)
 	_click_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -349,7 +349,11 @@ func show_map(secs: float = 0.0) -> void:
 func toggle_map() -> void:
 	if _map.hunt == null or not _map.hunt.map_active:
 		_map_big = false
-		Game.say("No treasure map right now. Check the pond bank for a bottle.")
+		# No treasure chart in hand: [M] opens Gran's map of the whole valley instead.
+		var world := get_tree().get_first_node_in_group("worldmap") as WorldMap
+		if world != null:
+			world.set_open(true)
+			get_viewport().set_input_as_handled()
 		return
 	if _map_big:
 		_map_big = false
@@ -419,8 +423,12 @@ func _process(delta: float) -> void:
 		(_stam.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Color(0.95, 0.55, 0.3) if player.winded else Color(0.5, 0.9, 0.4)
 	_click_hint.visible = Input.mouse_mode != Input.MOUSE_MODE_CAPTURED
 	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
-	if Game.talking:
+	if Game.talking or Game.map_open:
 		_prompt.text = ""
+	elif player and player.zipping():
+		_prompt.text = InputPrompts.format("Zipping!  {move_forward} kick faster  |  {move_back} brake  |  {jump} let go", InputPrompts.use_pad)
+	elif player and player.sail_mill != null:
+		_prompt.text = InputPrompts.format("Hanging on!  {jump} let go and fly  |  hold {sprint} to wind up the sails  |  {interact} drop", InputPrompts.use_pad)
 	elif player and player.soapbox != null and is_instance_valid(player.soapbox):
 		_prompt.text = InputPrompts.format("[{interact}] Flip upright first: {jump}" if player.soapbox.is_flipped() else "[{interact}] Hop out", InputPrompts.use_pad)
 	elif Game.current_tool == GameState.Tool.BUILD and bw != null and player and player.vehicle == null:

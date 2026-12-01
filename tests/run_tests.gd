@@ -32,6 +32,7 @@ func _run() -> void:
 		"test_wind_and_senses", "test_deer_rules", "test_deer_herd", "test_bait_pile",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
+		"test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -49,6 +50,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_hen_on_real_ground() == true, "test_hen_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_windmill_and_zip_ride() == true, "test_windmill_and_zip_ride ran to the end (no script error)")
 	game.free()
 	_fresh_game()
 	check(await test_car_on_real_ground() == true, "test_car_on_real_ground ran to the end (no script error)")
@@ -6480,4 +6484,292 @@ func test_rain_barrel() -> bool:
 		p.watered = false
 	var got := SplashFx.soak(self, game, Vector3(-3, 0, -3), 2.1)
 	check(got["plots"] >= 2 and got["plots"] < 16, "a splash waters only what it reaches (%d)" % got["plots"])
+	return true
+
+
+## Rides a rope to an end, returning {t, v, end, secs, top}.
+func _zip_sim(a: Vector3, b: Vector3, from_a: bool, push: float, secs: float = 40.0) -> Dictionary:
+	var facing := 1 if from_a else -1
+	var t := 0.0 if from_a else 1.0
+	var v := ZipMath.KICK * facing
+	var top := 0.0
+	var dt := 1.0 / 60.0
+	for i in int(secs * 60.0):
+		var r := ZipMath.step(a, b, t, v, facing, push, dt)
+		t = r["t"]
+		v = r["v"]
+		top = maxf(top, absf(v))
+		if int(r["end"]) != 0:
+			return {"t": t, "v": v, "end": r["end"], "secs": (i + 1) * dt, "top": top}
+	return {"t": t, "v": v, "end": 0, "secs": secs, "top": top}
+
+
+func test_zip_rules() -> bool:
+	var hi := Vector3(0, 14, 0)
+	var lo := Vector3(0, 3, 40)
+	check(is_equal_approx(ZipMath.point(hi, lo, 0.0).y, 14.0) and is_equal_approx(ZipMath.point(hi, lo, 1.0).y, 3.0), "the rope starts and ends on its posts")
+	check(ZipMath.point(hi, lo, 0.5).y < 8.5 - 0.5, "and sags in the middle")
+	check(ZipMath.slope(hi, lo, 0.1) < 0.0, "downhill toward the low end")
+	var down := _zip_sim(hi, lo, true, 0.0)
+	check(down["end"] == 1 and down["top"] > 7.0 and down["secs"] < 9.0, "gravity alone takes you down (%.1f m/s, %.1f s)" % [down["top"], down["secs"]])
+	check(down["top"] < 20.0, "drag keeps it sane")
+	var braked := _zip_sim(hi, lo, true, -1.0, 6.0)
+	check(braked["top"] <= ZipMath.KICK + 0.01 and braked["t"] < 0.5, "braking holds you back")
+	var up := _zip_sim(hi, lo, false, 1.0)
+	check(up["end"] != 1 or up["t"] > 0.05, "you cannot haul yourself up a steep line")
+	check(up["end"] != -1 or up["v"] >= 0.0, "it never reaches the top")
+	var gentle_lo := Vector3(0, 2.6, 25)
+	var gentle_hi := Vector3(0, 4.7, 0)
+	check(_zip_sim(gentle_hi, gentle_lo, false, 1.0)["end"] == -1, "but a gentle line can be hauled up")
+	var flat := _zip_sim(Vector3(0, 3, 0), Vector3(0, 3, 20), true, 1.0)
+	check(flat["end"] == 1 and flat["top"] <= ZipMath.PUSH_MAX + 0.6, "a level line works by hand")
+	var lazy := _zip_sim(Vector3(0, 3, 0), Vector3(0, 3, 20), true, 0.0, 20.0)
+	check(lazy["end"] == 0 and absf(lazy["t"] - 0.5) < 0.2, "with no push you settle in the sag (%.2f)" % lazy["t"])
+	check(not ZipMath.can_link(Vector3.ZERO, Vector3(2, 0, 0)) and not ZipMath.can_link(Vector3.ZERO, Vector3(60, 0, 0)), "too close or too far")
+	check(not ZipMath.can_link(Vector3.ZERO, Vector3(6, 6, 0)), "too steep")
+	return true
+
+
+func test_zip_posts_and_crafting() -> bool:
+	for id in ["zip_tall", "zip_short"]:
+		var idx := -1
+		for i in GameState.RECIPES.size():
+			if GameState.RECIPES[i]["id"] == id:
+				idx = i
+		check(idx >= 0 and BuildWorld.is_furniture(id) and id in BuildWorld.PIECE_ORDER, "%s can be crafted and built" % id)
+		for k in GameState.RECIPES[idx]["in"]:
+			game.add_item(k, GameState.RECIPES[idx]["in"][k])
+		check(game.craft(idx) and game.count(id) == 1, "%s crafts" % id)
+	var zips := ZipLines.new()
+	zips.game = game
+	root.add_child(zips)
+	var bw := BuildWorld.new()
+	root.add_child(bw)
+	check(bw.place("zip_tall", Vector3(0, 0, 0), 0, game), "placed the tall post")
+	zips.rebuild()
+	check(zips.ropes.is_empty(), "one post has no rope")
+	check(bw.place("zip_short", Vector3(20, 0, 0), 0, game), "placed the short one")
+	zips._process(0.1)
+	check(zips.ropes.size() == 1 and zips.ropes[0]["a"].y > zips.ropes[0]["b"].y + 1.5, "a rope appears, running downhill")
+	var ends := get_nodes_in_group("interactable").filter(func(n): return n is ZipEnd and not n.is_queued_for_deletion())
+	check(ends.size() == 2 and ends[0].get_prompt(game).begins_with("[E] Zip down"), "with a grab spot at each end")
+	var posts := [{"top": Vector3(0, 5, 0), "tall": true}, {"top": Vector3(30, 3, 0), "tall": false},
+		{"top": Vector3(10, 3, 0), "tall": false}, {"top": Vector3(40, 5, 0), "tall": true}, {"top": Vector3(70, 3, 70), "tall": false}]
+	check(ZipMath.link_posts(posts) == [[0, 2], [3, 1]], "each tall post takes the nearest free one")
+	check(ZipMath.link_posts([{"top": Vector3(0, 3, 0), "tall": false}, {"top": Vector3(10, 3, 0), "tall": false}]).is_empty(), "two short posts need a tall one")
+	game.built.clear()
+	zips.rebuild()
+	check(zips.ropes.is_empty(), "knock the posts down and the rope goes")
+	zips.free()
+	bw.free()
+	return true
+
+
+func test_map_rules() -> bool:
+	var g := MapRules.fresh()
+	check(g.size() == MapRules.CELLS * MapRules.CELLS and MapRules.explored(g) == 0.0, "a blank map")
+	var n := MapRules.reveal(g, Vector2(0, 0), 13.0)
+	check(n > 60 and n < 110 and MapRules.is_seen(g, Vector2(5, 5)) and not MapRules.is_seen(g, Vector2(20, 0)), "walking uncovers a circle (%d)" % n)
+	check(MapRules.reveal(g, Vector2(0, 0), 13.0) == 0, "the same ground is not new twice")
+	MapRules.reveal(g, Vector2(79.5, -79.5), 30.0)
+	check(MapRules.is_seen(g, Vector2(79, -79)) and not MapRules.is_seen(g, Vector2(400, 0)), "edges are safe")
+	check(MapRules.decode(MapRules.encode(g)) == g, "the fog survives the save file")
+	check(MapRules.explored(MapRules.decode("nonsense")) == 0.0, "a bad save gives a blank map")
+	var found := MapRules.newly_found([], Vector2(0, 0), 15.0)
+	check("farm" in found and "store" in found and not "windmill" in found, "places pin themselves when near")
+	check(not "farm" in MapRules.newly_found(["farm"], Vector2.ZERO, 15.0), "only once")
+	var seen_from_mill := MapRules.newly_found([], Vector2(49, -20.5), MapRules.SURVEY_REVEAL)
+	check("farm" in seen_from_mill and "glowcap" in seen_from_mill and not "river" in seen_from_mill and not "derby" in seen_from_mill, "the spyglass shows a lot, but not everything")
+	var ids := {}
+	for m in MapRules.LANDMARKS:
+		ids[m["id"]] = true
+		check(MapRules.on_map(m["at"]), "%s is on the map" % m["id"])
+	check(ids.size() == MapRules.LANDMARKS.size(), "landmark ids are unique")
+	var pins := []
+	check(MapRules.toggle_pin(pins, Vector2(10, 10)) == "added" and pins.size() == 1, "pin it")
+	check(MapRules.toggle_pin(pins, Vector2(11, 11)) == "removed" and pins.is_empty(), "click again to unpin")
+	for i in MapRules.MAX_PINS + 2:
+		MapRules.toggle_pin(pins, Vector2(i * 8.0 - 40.0, 0))
+	check(pins.size() == MapRules.MAX_PINS and pins[0][0] > -39.0, "the oldest pin makes room")
+	check(MapRules.toggle_pin(pins, Vector2(500, 0)) == "", "no pins off the edge")
+	var r := Rect2(100, 50, 600, 600)
+	check(MapRules.from_view(MapRules.to_view(Vector2(23, -41), r), r).distance_to(Vector2(23, -41)) < 0.01, "screen and world agree")
+	check(is_equal_approx(MapRules.bearing(Vector2.ZERO, Vector2(0, -5)), 0.0) and is_equal_approx(MapRules.bearing(Vector2.ZERO, Vector2(5, 0)), PI / 2.0), "north is up, east is right")
+	check(absf(MapRules.heading_of(0.0)) < 0.001 and is_equal_approx(MapRules.heading_of(-PI / 2.0), PI / 2.0), "camera yaw to heading")
+	check(is_equal_approx(MapRules.compass_x(0.0, PI / 4.0), 0.5) and MapRules.compass_x(0.0, PI * 0.9) == 1.0 and MapRules.compass_x(3.0, -3.0) > 0.0, "compass strip positions")
+	return true
+
+
+func test_map_save() -> bool:
+	var map := WorldMap.new()
+	var holder := Node3D.new()
+	root.add_child(holder)
+	map.game = game
+	holder.add_child(map)
+	map.explore(Vector2(0, 2), false)
+	check("farm" in game.map_found and MapRules.is_seen(game.map_seen, Vector2(0, 2)), "exploring fills the map")
+	map.explore(Vector2(500, 0), false)
+	map.set_open(true)
+	check(game.map_open, "open map holds the farmer still")
+	var spot := MapRules.to_view(Vector2(20, 20), map.map_rect())
+	check(map.click_at(spot) == "added" and game.map_pins.size() == 1, "a click pins")
+	check(map.marks_from(Vector2.ZERO)[0]["pin"], "pins lead the compass")
+	var before := game.map_found.size()
+	map.survey(Vector2(Windmill.SPOT.x, Windmill.SPOT.z))
+	check(game.map_found.size() > before + 3 and "windmill" in game.map_found, "the spyglass pins places")
+	map.set_open(false)
+	check(not game.map_open, "closed again")
+	game.best_fling = 14.5
+	game.best_zip = 9.0
+	var share := MapRules.explored(game.map_seen)
+	var pins_before := game.map_pins.duplicate(true)
+	var kept := JSON.parse_string(JSON.stringify(game.to_dict())) as Dictionary
+	game.from_dict({})
+	check(game.map_found.is_empty() and game.map_pins.is_empty() and MapRules.explored(game.map_seen) == 0.0 and game.best_fling == 0.0, "New Game wipes the map")
+	game.from_dict(kept)
+	check(is_equal_approx(MapRules.explored(game.map_seen), share) and game.map_pins == pins_before and "farm" in game.map_found, "the map survives a reload")
+	check(game.best_fling == 14.5 and game.best_zip == 9.0, "records too")
+	holder.free()
+	return true
+
+
+func test_windmill_rules() -> bool:
+	check(Windmill.blade_at_bottom(-PI / 2.0) == 0 and Windmill.blade_at_bottom(0.0) == 3, "the blade at the bottom")
+	check(Windmill.blade_at_bottom(PI / 4.0) == -1, "or none between sails")
+	check(Windmill.feet_local(-PI / 2.0).y < 0.1, "you can reach a sail from the ground")
+	check(Windmill.feet_local(PI / 2.0).y >= Windmill.DECK_Y, "at the top your feet clear the crow's nest")
+	var rising := Windmill.fling_local(0.0, 1.5)
+	check(rising.y > 10.0 and rising.z > 0.0, "letting go on the way up throws you high and clear of the tower")
+	check(Windmill.fling_local(PI / 2.0, 1.5).x < -10.0, "letting go at the top throws you sideways")
+	check(Windmill.fling_local(0.0, 1.5).length() > Windmill.fling_local(0.0, 0.55).length() * 1.8, "wind the sails up to fly further")
+	var w := Windmill.CALM_SPIN
+	for i in 600:
+		w = Windmill.spin_step(w, true, Windmill.CALM_SPIN, 1.0 / 60.0)
+	check(is_equal_approx(w, Windmill.PUMP_SPIN), "pumping tops out")
+	for i in 600:
+		w = Windmill.spin_step(w, false, Windmill.CALM_SPIN, 1.0 / 60.0)
+	check(is_equal_approx(w, Windmill.CALM_SPIN), "and they calm down")
+	var at := Vector2(Windmill.SPOT.x, Windmill.SPOT.z)
+	check(absf(Terrain.height_at(at.x, at.y)) < 0.01 and MapRules.landmark("windmill")["at"].distance_to(at) < 0.1, "it stands on level ground and is on the map")
+	return true
+
+
+## The real farmer on the real windmill and zipline, with real physics.
+func test_windmill_and_zip_ride() -> bool:
+	var autoload := root.get_node("Game") as GameState
+	autoload.new_game(false)
+	autoload.clock_running = false
+	var world := Node3D.new()
+	root.add_child(world)
+	var ground := StaticBody3D.new()
+	var gs := CollisionShape3D.new()
+	var gb := BoxShape3D.new()
+	gb.size = Vector3(200, 1, 200)
+	gs.shape = gb
+	gs.position = Vector3(0, -0.5, 0)
+	ground.add_child(gs)
+	world.add_child(ground)
+	var mill := Windmill.new()
+	mill.game = autoload
+	world.add_child(mill)
+	var zips := ZipLines.new()
+	world.add_child(zips)
+	zips.add_fixed(mill.zip_top(), Windmill.zip_bottom())
+	var player = load("res://scripts/player.gd").new()
+	player.position = Windmill.to_world(Vector3(0, 0.1, Windmill.RIDER_Z))
+	world.add_child(player)
+	for f in 20:
+		await physics_frame
+	player._find_target()
+	player._model.rotation.y = Windmill.yaw() + PI
+	player._find_target()
+	check(player.target is SailGrab, "the sail grab is offered at the foot (%s)" % str(player.target))
+	mill.angle = -PI / 2.0 - 0.75
+	mill.ask_grab(player)
+	check(mill.waiting == player and player.sail_mill == null, "between sails you get ready")
+	for f in 200:
+		await physics_frame
+		if player.sail_mill != null:
+			break
+	check(player.sail_mill == mill and not player.is_on_foot_and_free(), "then a sail picks you up")
+	var highest := 0.0
+	for f in 600:
+		await physics_frame
+		highest = maxf(highest, player.global_position.y)
+		if player.sail_mill == null:
+			break
+	for f in 60:
+		await physics_frame
+	check(player.sail_mill == null and highest > Windmill.DECK_Y and absf(player.global_position.y - Windmill.DECK_Y) < 0.35 and player.is_on_floor(),
+		"it sets you down in the crow's nest (y %.2f, peak %.2f)" % [player.global_position.y, highest])
+	# The rope end up here is offered, and rides all the way down.
+	var top := mill.zip_top()
+	check(player.global_position.distance_to(top - Vector3(0, Windmill.ANCHOR_HEIGHT, 0)) < 3.5, "the rope is right there")
+	check(player.start_zip(top, Windmill.zip_bottom(), true), "grab the rope")
+	var fastest := 0.0
+	var lowest_gap := 99.0
+	for f in 900:
+		await physics_frame
+		if not player.zipping():
+			break
+		fastest = maxf(fastest, player.velocity.length())
+		lowest_gap = minf(lowest_gap, player.global_position.y)
+	for f in 60:
+		await physics_frame
+	var end := Windmill.zip_bottom()
+	check(not player.zipping() and Vector2(player.global_position.x - end.x, player.global_position.z - end.z).length() < 6.0,
+		"it carries you to the farm (%s, top speed %.1f)" % [str(player.global_position.snappedf(0.1)), fastest])
+	check(fastest > 7.0 and lowest_gap > -0.1 and autoload.best_zip > 7.0, "fast, and never through the ground")
+	check(player.is_on_floor() and player.velocity.length() < 1.0, "and you land on your feet")
+	# Leaping off keeps your speed.
+	player.global_position = top - Vector3(0, ZipMath.HANG, 0)
+	player.start_zip(top, end, true)
+	for f in 150:
+		await physics_frame
+	var ride_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	player.end_zip(true)
+	for f in 20:
+		await physics_frame
+	check(Vector2(player.velocity.x, player.velocity.z).length() > ride_speed * 0.85 and player.flying, "momentum is kept in the air (%.1f)" % ride_speed)
+	for f in 240:
+		await physics_frame
+	check(not player.flying and player.is_on_floor(), "and ends on landing")
+	# A fling off a wound-up sail goes a long way.
+	player.global_position = Windmill.to_world(Vector3(0, 0.1, Windmill.RIDER_Z))
+	for f in 20:
+		await physics_frame
+	mill.angle = -PI / 2.0
+	mill.ask_grab(player)
+	mill.spin = Windmill.PUMP_SPIN
+	for f in 40:
+		await physics_frame
+	var from: Vector3 = player.global_position
+	player.fling_from_sail()
+	for f in 400:
+		await physics_frame
+		if not player.flying:
+			break
+	var far := Vector2(player.global_position.x - from.x, player.global_position.z - from.z).length()
+	check(far > 9.0 and autoload.best_fling > 9.0, "flung %.1f m" % far)
+	# Teleports (arrest) let go of both.
+	player.global_position = top - Vector3(0, ZipMath.HANG, 0)
+	player.start_zip(top, end, true)
+	await physics_frame
+	player.global_position = Vector3(0, 1, 8)
+	for f in 4:
+		await physics_frame
+	check(not player.zipping() and player.global_position.distance_to(Vector3(0, 1, 8)) < 1.5, "teleporting lets go of the rope")
+	player.global_position = Windmill.to_world(Vector3(0, 0.1, Windmill.RIDER_Z))
+	player.velocity = Vector3.ZERO
+	for f in 20:
+		await physics_frame
+	mill.angle = -PI / 2.0
+	mill.ask_grab(player)
+	await physics_frame
+	player.global_position = Vector3(0, 1, 8)
+	for f in 4:
+		await physics_frame
+	check(player.sail_mill == null and mill.rider == null, "and of the sail")
+	world.free()
+	autoload.new_game(false)
 	return true

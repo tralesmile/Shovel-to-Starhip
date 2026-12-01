@@ -52,6 +52,14 @@ func _run() -> void:
 		await _find_spots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=w1")):
+		await _windmill_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=m0"):
+		await _map_before(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=p")):
 		await _puddle_shots(p)
 		get_tree().quit()
@@ -167,6 +175,10 @@ func _run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--only=20"):
 		await _pet_shots(p, "20")
+		get_tree().quit()
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=w1")):
+		await _windmill_shots(p)
 		get_tree().quit()
 		return
 	if OS.get_cmdline_user_args().has("--only=m0"):
@@ -3518,3 +3530,182 @@ func _find_spots(p: Player) -> void:
 					break
 			if done:
 				break
+
+
+## Before the windmill: the whole valley from above, and the view west over the farm.
+func _map_before(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.visible = false
+	Game.time_of_day = 0.45
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 150.0
+	cam.position = Vector3(0, 150, 0)
+	cam.rotation = Vector3(-PI / 2.0, 0, 0)
+	cam.far = 400.0
+	cam.current = true
+	main.env.fog_enabled = false
+	await _wait(30)
+	await _shot("m0_top.png")
+	main.env.fog_enabled = true
+	p.camera.current = true
+	await _view(p, 0.45, Vector3(0, 0.2, 12), 0.9, -0.2, 12.0, "m0_west.png")
+
+
+func _press(action: String, on: bool) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = on
+	Input.parse_input_event(ev)
+
+
+## Old Whirligig, the sail ride, the zipline and Gran's map, played with real input events.
+func _windmill_shots(p: Player) -> void:
+	# (use --only=w1,w2,w3,w4,w5,w6,w7,w8,w9 to save every still)
+	Game.toast.connect(func(t: String): print("  toast: ", t))
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var mill := main.get_node("Windmill") as Windmill
+	var map := main.get_node("WorldMap") as WorldMap
+	Game.time_of_day = 0.42
+	map.toasts_on = false
+	var air := Camera3D.new()
+	main.add_child(air)
+	air.position = Windmill.to_world(Vector3(-15.0, 13.0, 25.0))
+	air.look_at(Windmill.SPOT + Vector3(0, 7.5, 0))
+	air.fov = 52.0
+	air.far = 300.0
+	air.current = true
+	await _shot("w15_portrait.png")
+	air.global_position = Vector3(24, 34, 12)
+	air.look_at(Vector3(42, 0, -20))
+	await _shot("w16_aerial.png")
+	air.queue_free()
+	p.camera.current = true
+	await _view(p, 0.42, Vector3(6, 0.2, 10), -PI / 2.0 + 0.45, -0.07, 8.0, "w1_from_farm.png")
+	await _view(p, 0.42, Windmill.to_world(Vector3(-2.0, 0.2, 7.0)), Windmill.yaw() - 0.3, 0.12, 9.0, "w2_mill.png")
+	# Walk in under the sails and press [E] like a player.
+	p.global_position = Windmill.to_world(Vector3(0, 0.1, Windmill.RIDER_Z + 0.3))
+	p._model.rotation.y = Windmill.yaw() + PI
+	p._yaw = Windmill.yaw() - 0.75
+	p._pitch = -0.12
+	p._zoom = 13.0
+	mill.angle = -PI / 2.0 - 0.8
+	await _frames(20)
+	await _shot("w3_ready.png")
+	_press("interact", true)
+	await _frames(2)
+	_press("interact", false)
+	var f := 0
+	while p.sail_mill == null and f < 400:
+		await _frames(1)
+		f += 1
+	print("GRABBED ", p.sail_mill != null, " after ", f)
+	f = 0
+	while mill.rider_angle() < 0.0 and f < 400:
+		await _frames(1)
+		f += 1
+	await _pgrab("w4_riding.png")
+	f = 0
+	while p.sail_mill != null and f < 600:
+		await _frames(1)
+		f += 1
+	await _frames(40)
+	print("NEST at ", p.global_position.snappedf(0.1), " floor ", p.is_on_floor())
+	p._yaw = PI / 2.0 + 0.1
+	p._pitch = -0.28
+	p._zoom = 7.0
+	await _frames(40)
+	await _pgrab("w5_nest.png")
+	# The spyglass.
+	p.global_position = Windmill.to_world(Vector3(-0.8, Windmill.DECK_Y + 0.1, -0.2))
+	var glass := Windmill.to_world(Vector3(-1.5, Windmill.DECK_Y, -0.6))
+	p._model.rotation.y = atan2(glass.x - p.global_position.x, glass.z - p.global_position.z)
+	await _frames(20)
+	print("TARGET ", p.target, " ", p.target.get_prompt(Game) if p.target != null else "")
+	map.set_open(true)
+	await _wait(20)
+	await _shot("w6_map_before.png")
+	map.set_open(false)
+	_press("interact", true)
+	await _frames(2)
+	_press("interact", false)
+	await get_tree().create_timer(0.5).timeout
+	await _shot("w7_map_unrolling.png")
+	await get_tree().create_timer(2.0).timeout
+	# Click two pins with real mouse events.
+	for at in [Vector2(-27, 1), Vector2(1, -57)]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = MapRules.to_view(at, map.map_rect())
+		click.global_position = click.position
+		get_viewport().push_input(click, true)
+		await _wait(2)
+	print("PINS ", Game.map_pins)
+	await _shot("w8_map_pins.png")
+	_press("world_map", true)
+	await _wait(3)
+	_press("world_map", false)
+	await _wait(3)
+	print("MAP OPEN ", map.open)
+	# Take the rope home.
+	var top := mill.zip_top()
+	var to := Windmill.zip_bottom() - top
+	p.global_position = Vector3(top.x, Windmill.DECK_Y + 0.05, top.z) - Vector3(to.x, 0, to.z).normalized() * 0.7
+	p._model.rotation.y = atan2(to.x, to.z)
+	p._yaw = atan2(-to.x, -to.z) + 0.25
+	p._pitch = -0.32
+	await _frames(30)
+	print("TARGET ", p.target, " ", p.target.get_prompt(Game) if p.target != null else "")
+	await _pgrab("w9_rope_top.png")
+	_press("interact", true)
+	await _frames(2)
+	_press("interact", false)
+	await _frames(100)
+	p._yaw = atan2(-to.x, -to.z) + 0.75
+	p._pitch = -0.2
+	await _frames(35)
+	print("ZIP ", p.zipping(), " v ", p.velocity.length())
+	await _pgrab("w10_zipping.png")
+	f = 0
+	while p.zipping() and f < 600:
+		await _frames(1)
+		f += 1
+	await _frames(60)
+	print("ARRIVED ", p.global_position.snappedf(0.1), " best ", Game.best_zip)
+	await _view(p, 0.45, Vector3(-4, 0.2, 9), 1.15, -0.05, 8.0, "w11_beacons.png")
+	# Your own zipline between two posts.
+	var bw := main.get_node("BuildWorld") as BuildWorld
+	Game.add_item("zip_tall", 1)
+	Game.add_item("zip_short", 1)
+	print("BUILD ", bw.place("zip_tall", Vector3(-4, 0, -4), 0, Game), bw.place("zip_short", Vector3(10, 0, -6), 0, Game))
+	await _frames(40)
+	await _view(p, 0.45, Vector3(1, 0.2, 5), 0.1, -0.12, 11.0, "w12_posts.png")
+	p.global_position = Vector3(-4.6, 0.2, -4.0)
+	p._model.rotation.y = PI / 2.0
+	await _frames(20)
+	print("TARGET ", p.target, " ", p.target.get_prompt(Game) if p.target != null else "")
+	_press("interact", true)
+	await _frames(2)
+	_press("interact", false)
+	_press("move_forward", true)
+	await _frames(55)
+	await _pgrab("w13_own_zip.png")
+	await _frames(240)
+	_press("move_forward", false)
+	await _frames(60)
+	print("OWN ZIP done ", not p.zipping(), " at ", p.global_position.snappedf(0.1))
+	Game.time_of_day = 0.87
+	for c in main.get_children():
+		if c is Hud:
+			c.visible = false
+	await _view(p, 0.87, Windmill.to_world(Vector3(-2.5, 0.2, 7.5)), Windmill.yaw() - 0.35, 0.12, 9.0, "w14_night.png")
+	var dusk := Camera3D.new()
+	main.add_child(dusk)
+	dusk.position = Windmill.to_world(Vector3(-13.0, 7.0, 21.0))
+	dusk.look_at(Windmill.SPOT + Vector3(0, 8.0, 0))
+	dusk.current = true
+	await _shot("w17_night_portrait.png")

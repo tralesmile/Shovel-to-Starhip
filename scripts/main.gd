@@ -74,9 +74,21 @@ func _ready() -> void:
 	var hunt := TreasureHunt.new()
 	hunt.game = Game
 	add_child(hunt)
+	var mill := Windmill.new()
+	mill.game = Game
+	add_child(mill)
 	_build_crates()
 	_build_street_props()
 	add_child(BuildWorld.new())
+	var zips := ZipLines.new()
+	zips.game = Game
+	add_child(zips)
+	zips.add_fixed(mill.zip_top(), Windmill.zip_bottom())
+	var landing := ZipLines.post_model(ZipLines.GROUND_POST - 0.12)
+	landing.position = Windmill.zip_bottom() - Vector3(0, ZipLines.GROUND_POST - 0.12, 0)
+	var line := ZipLines.GROUND_END - Windmill.SPOT
+	landing.rotation.y = atan2(line.x, line.z)
+	add_child(landing)
 	var bug_life := BugLife.new()
 	bug_life.name = "BugLife"
 	bug_life.game = Game
@@ -120,6 +132,11 @@ func _ready() -> void:
 	hud.player = player
 	add_child(hud)
 
+	var world_map := WorldMap.new()
+	world_map.game = Game
+	world_map.player = player
+	add_child(world_map)
+
 	var talk := TalkBox.new()
 	talk.name = "TalkBox"
 	talk.game = Game
@@ -157,6 +174,8 @@ func _ready() -> void:
 		_playtest_garage()
 	if OS.get_cmdline_user_args().has("--race"):
 		_playtest_race()
+	if OS.get_cmdline_user_args().has("--windmill"):
+		_playtest_windmill()
 	if OS.get_cmdline_user_args().has("--hollow"):
 		_playtest_hollow()
 	if OS.get_cmdline_user_args().has("--puddles"):
@@ -267,6 +286,16 @@ func _playtest_goose() -> void:
 	Game.add_item("scarecrow", 2)
 	player.position = Vector3(0, 0.5, 9.0)
 	get_tree().create_timer(6.0).timeout.connect(func(): goose.visit(Game))
+
+
+## Playtest shortcut (run with  -- --windmill): zip post parts in your pockets and you under
+## Old Whirligig's sails. It changes the save it is used on.
+func _playtest_windmill() -> void:
+	Game.add_item("zip_tall", 2)
+	Game.add_item("zip_short", 2)
+	player.position = Windmill.to_world(Vector3(0.0, 0.5, Windmill.RIDER_Z + 0.4))
+	player._yaw = Windmill.yaw()
+	Game.say("Playtest: [E] grabs a sail. Ride to the top, or [Space] to be flung. [N] map.")
 
 
 ## Playtest shortcut (run with  -- --hollow): the Axe in hand, spring-pad parts in your pockets
@@ -1062,6 +1091,8 @@ func _build_trees() -> void:
 		var clump_yaw := rng.randf() * TAU
 		if Glowcap.contains(pos.x, pos.z, 6.0) or RaceRules.on_track(pos.x, pos.z, 5.5):
 			continue
+		if Vector2(pos.x - Windmill.SPOT.x, pos.z - Windmill.SPOT.z).length() < 15.0:
+			continue   # Old Whirligig needs room for its sails, and to be seen
 		Models.solid(trees, Models.MED + clump, pos, clump_size, clump_yaw, 0.6)
 	# Rocks.
 	for k in 14:
@@ -1156,8 +1187,8 @@ func _build_spaceport() -> void:
 	Models.solid(port, Models.SPACE + "structure_tall.gltf", Vector3(-11, 0, -2), 5.0, 0.0, 0.8)
 	Models.solid(port, Models.SPACE + "windturbine_tall.gltf", Vector3(11, 0, -6), 4.5, -0.5, 0.4)
 	Models.solid(port, Models.SPACE + "cargo_B_stacked.gltf", Vector3(-9, 0, 7), 3.0, 0.3)
-	Models.solid(port, Models.SPACE + "solarpanel.gltf", Vector3(9, 0, 6), 4.0, 0.2)
-	Models.solid(port, Models.SPACE + "spacetruck.gltf", Vector3(6, 0, 10), 4.4, 2.6)
+	Models.solid(port, Models.SPACE + "solarpanel.gltf", Vector3(-3, 0, -11), 4.0, 0.2)
+	Models.solid(port, Models.SPACE + "spacetruck.gltf", Vector3(-1, 0, 10), 4.4, 2.6)
 	var gran := GranRocket.new()
 	gran.name = "GranRocket"
 	gran.position = Vector3(-9.0, 0, 13.0)   # out front where you can see it
@@ -1222,7 +1253,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z):
+		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z):
 			continue
 		centers.append(c)
 	for c in centers:

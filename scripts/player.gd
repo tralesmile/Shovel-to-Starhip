@@ -171,6 +171,8 @@ var _net: Node3D
 
 ## Whoosh the Bug Net through the air: the net pops into your hand for the swing.
 func swing_net() -> void:
+	if zipping() or sail_mill != null:
+		return
 	if soapbox != null:
 		return
 	if mount != null or vehicle != null:
@@ -608,6 +610,8 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
+	if zipping() or sail_mill != null:
+		return false
 	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
 
@@ -752,8 +756,8 @@ func _update_animation(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Game.building:
-		return   # the garage editor has the controls
+	if Game.building or Game.map_open:
+		return   # the garage editor (or Gran's map) has the controls
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and captured:
 		_yaw -= event.relative.x * MOUSE_SENS
@@ -767,7 +771,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not captured:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
-			elif soapbox != null:
+			elif soapbox != null or zipping() or sail_mill != null:
 				pass   # no accidental bail-outs
 			elif mount != null:
 				headbutt()
@@ -779,6 +783,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return   # the talk box has the floor
 	elif event.is_action_pressed("interact"):
 		_use()
+	elif event.is_action_pressed("pause"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif zipping() or sail_mill != null:
+		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
 		if barrow != null:
 			barrow.tip(Game, barrow.near_bin())
@@ -1103,6 +1111,8 @@ func set_model_shown(shown: bool) -> void:
 
 ## Hoist a friendly chicken overhead.
 func pickup_pet(c: Critter) -> bool:
+	if zipping() or sail_mill != null:
+		return false
 	if soapbox != null:
 		return false
 	if barrow != null or hauling != null or held_pet != null or mount != null or vehicle != null or Game.in_closet or c == null or not c.can_be_carried():
@@ -1152,6 +1162,8 @@ func release_pet() -> void:
 
 ## Goat headbutt: a short head-down lunge that wrecks what it meets.
 func headbutt() -> bool:
+	if zipping() or sail_mill != null:
+		return false
 	if soapbox != null:
 		return false
 	if mount == null or _ram_cd > 0.0:
@@ -1316,7 +1328,7 @@ func _ride_soapbox(delta: float) -> void:
 		exit_soapbox(false)
 		return
 	var ride := soapbox
-	var quiet := Game.talking or Game.building
+	var quiet := Game.talking or Game.building or Game.map_open
 	if not ride.autopilot:
 		ride.in_throttle = 0.0 if quiet else Input.get_axis("move_back", "move_forward")
 		ride.in_steer = 0.0 if quiet else Input.get_axis("move_left", "move_right")
@@ -1429,6 +1441,12 @@ func exit_car() -> void:
 
 func _use() -> void:
 	end_belly_slide()
+	if zipping():
+		end_zip()
+		return
+	if sail_mill != null:
+		sail_mill.drop_rider()
+		return
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
 		return
@@ -1774,9 +1792,9 @@ func _set_glider_wing(on: bool) -> void:
 
 
 func _drive(delta: float) -> void:
-	var throttle := Input.get_axis("move_back", "move_forward")
-	var steer := Input.get_axis("move_left", "move_right")
-	vehicle.drive(delta, throttle, steer, Input.is_action_pressed("jump"), Input.is_action_pressed("sprint"))
+	var throttle := 0.0 if Game.map_open else Input.get_axis("move_back", "move_forward")
+	var steer := 0.0 if Game.map_open else Input.get_axis("move_left", "move_right")
+	vehicle.drive(delta, throttle, steer, Input.is_action_pressed("jump") and not Game.map_open, Input.is_action_pressed("sprint") and not Game.map_open)
 	Game.car_damage = vehicle.damage
 	if vehicle.boosting:
 		Game.shake.emit(0.06)
@@ -1820,6 +1838,12 @@ func _physics_process(delta: float) -> void:
 	if look.length() > 0.0:
 		_yaw -= look.x * PAD_LOOK_SPEED * delta
 		_pitch = clamp(_pitch + look.y * PAD_LOOK_SPEED * 0.6 * delta, -1.2, 0.25)
+	if zipping():
+		_ride_zip(delta)
+		return
+	if sail_mill != null:
+		_ride_sail(delta)
+		return
 	if vehicle != null:
 		_drive(delta)
 		return
@@ -1832,7 +1856,7 @@ func _physics_process(delta: float) -> void:
 	if hauling != null and (not is_instance_valid(hauling) or hauling.hauler != self or Game.in_closet or gravity_scale < 1.0 \
 			or global_position.distance_to(_haul_from) > 3.0):
 		release_trunk()
-	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null and hauling == null and not Game.talking and not Game.building, _coyote, _jump_buf, delta)
+	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null and hauling == null and not Game.talking and not Game.building and not Game.map_open, _coyote, _jump_buf, delta)
 	_coyote = jr["coyote"]
 	_jump_buf = jr["buffer"]
 	if not is_on_floor():
@@ -1854,7 +1878,7 @@ func _physics_process(delta: float) -> void:
 	if floating:
 		velocity.y = maxf(velocity.y, -Critter.CARRY_FALL)
 
-	var input := Vector2.ZERO if Game.talking or Game.building else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO if Game.talking or Game.building or Game.map_open else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis_yaw := Basis(Vector3.UP, _yaw)
 	var dir := (basis_yaw * Vector3(input.x, 0, input.y))
 	if Input.is_action_just_pressed("crouch"):
@@ -1952,6 +1976,8 @@ func _physics_process(delta: float) -> void:
 		_squash = FX.landing_squash(-_last_vy)
 		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.78, 0.7, 0.55), 10, 0.14, 2.2, -1.0, "sphere", 80.0)
 		Sfx.play_on(self, "thud")
+	if is_on_floor() and flying:
+		_land_flight()
 	if is_on_floor() and not _was_floor:
 		stomp_puddle(-_last_vy)
 		_try_bounce(-_last_vy)
@@ -2290,9 +2316,309 @@ func _find_target() -> void:
 		var it := node as Interactable
 		if it == null or not it.is_visible_in_tree():
 			continue
+		if absf(global_position.y - it.global_position.y) > it.height_reach:
+			continue
 		var d := Vector2(probe.x - it.global_position.x, probe.z - it.global_position.z).length()
 		var rank := Bug.target_rank(d, it is Bug)
 		if d < it.interact_radius and rank < best_d:
 			best = it
 			best_d = rank
 	target = best if Game.current_tool != GameState.Tool.BUILD else null
+
+
+# ---------------------------------------------------------------- ziplines and windmill sails
+
+var sail_mill: Windmill = null   ## the windmill whose sail you are hanging from
+var sail_pumping := false
+var flying := false              ## flung off a sail or leapt from a rope: momentum is kept
+var best_fling_from := Vector3.ZERO
+var _zip := {}                   ## {a, b, t, v, facing, last}
+var _zip_whirr: AudioStreamPlayer3D
+var _hop := {}                   ## the little guided step from a sail into the crow's nest
+var _hung_at := Vector3.ZERO
+
+
+func zipping() -> bool:
+	return not _zip.is_empty()
+
+
+func camera_yaw() -> float:
+	return _yaw
+
+
+func _hang_ready() -> bool:
+	return not zipping() and sail_mill == null and is_on_foot_and_free() and barrow == null and hauling == null \
+		and held_pet == null and not Game.in_closet and gravity_scale >= 1.0
+
+
+## Hang off a pose: arms-up flail, no dust, no tool in hand.
+func _hang_pose(on: bool) -> void:
+	for k in _hand_items:
+		var n: Node3D = _hand_items[k]
+		if n != null:
+			n.visible = false
+	if not on:
+		_on_tool_changed(Game.current_tool)
+		_model.rotation.x = 0.0
+		_model.rotation.z = 0.0
+	_dust.emitting = false
+	target = null
+
+
+func start_zip(a: Vector3, b: Vector3, from_a: bool) -> bool:
+	if not _hang_ready():
+		return false
+	end_belly_slide(false)
+	cancel_draw()
+	flying = false
+	_blast_time = 0.0
+	var facing := 1 if from_a else -1
+	_zip = {"a": a, "b": b, "t": 0.0 if from_a else 1.0, "v": ZipMath.KICK * facing, "facing": facing, "last": 0.0, "time": 0.0}
+	_hang_pose(true)
+	velocity = Vector3.ZERO
+	global_position = ZipMath.point(a, b, _zip["t"]) - Vector3(0, ZipMath.HANG, 0)
+	_hung_at = global_position
+	if _zip_whirr == null:
+		_zip_whirr = AudioStreamPlayer3D.new()
+		_zip_whirr.stream = Sfx.make_zip_loop()
+		_zip_whirr.volume_db = -12.0
+		add_child(_zip_whirr)
+	_zip_whirr.play()
+	Sfx.play_on(self, "swish", 1.2)
+	_squash = 1.18
+	Game.say("WHEEE! [W] kick faster, [S] brake, [Space] let go.")
+	return true
+
+
+## Let go: you keep whatever speed the rope gave you.
+func end_zip(leap: bool = false) -> void:
+	if not zipping():
+		return
+	var keep := velocity
+	if leap:
+		keep.y = maxf(keep.y, 0.0) + 4.0
+		flying = true
+		_blast_time = 3.0
+	else:
+		keep = Vector3(keep.x * 0.25, 0.0, keep.z * 0.25)
+	_zip = {}
+	_zip_whirr.stop()
+	_hang_pose(false)
+	velocity = keep
+	_was_floor = false
+
+
+func _ride_zip(delta: float) -> void:
+	if global_position.distance_to(_hung_at) > 3.0 or Game.in_closet or gravity_scale < 1.0:
+		end_zip()   # teleported (arrest, launch)
+		return
+	var free := not Game.map_open and not Game.talking
+	if free and Input.is_action_just_pressed("jump"):
+		end_zip(true)
+		return
+	var a: Vector3 = _zip["a"]
+	var b: Vector3 = _zip["b"]
+	var facing: int = _zip["facing"]
+	var push := 0.0
+	if free:
+		push = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	var r := ZipMath.step(a, b, _zip["t"], _zip["v"], facing, push, delta)
+	var v: float = r["v"]
+	var was := global_position
+	var at := ZipMath.point(a, b, r["t"]) - Vector3(0, ZipMath.HANG, 0)
+	# Feet tuck up rather than ploughing through the lawn on a low sag.
+	at.y = maxf(at.y, Terrain.height_at(at.x, at.z) + 0.08)
+	_zip["time"] = float(_zip["time"]) + delta
+	if _zip["time"] > 0.35 and _zip_blocked(was, at, r["t"]):
+		end_zip()
+		velocity = -velocity
+		Sfx.play_on(self, "thud", 0.8)
+		Game.shake.emit(0.35)
+		Game.say("BONK. The rope goes through that. You do not.")
+		return
+	global_position = at
+	_hung_at = at
+	velocity = (at - was) / maxf(delta, 0.001)
+	_zip["t"] = r["t"]
+	_zip["v"] = v
+	var speed := absf(v)
+	Game.best_zip = maxf(Game.best_zip, speed)
+	# Swing like a sack of turnips: lean back under acceleration, sway at speed.
+	var along := (b - a) * float(1 if v >= 0.0 else -1)
+	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(along.x, along.z), minf(1.0, 8.0 * delta))
+	var accel := (speed - absf(float(_zip["last"]))) / maxf(delta, 0.001)
+	_zip["last"] = v
+	_model.rotation.x = lerpf(_model.rotation.x, clampf(-accel * 0.07 - speed * 0.012, -0.55, 0.4), minf(1.0, 3.5 * delta))
+	_model.rotation.z = lerpf(_model.rotation.z, sin(float(_zip["time"]) * 3.4) * 0.09 * clampf(speed / 6.0, 0.0, 1.0), minf(1.0, 5.0 * delta))
+	_model.scale.y = lerpf(_model.scale.y, 1.0, 10.0 * delta)
+	_zip_whirr.pitch_scale = 0.55 + speed * 0.085
+	if speed > 7.0 and randf() < delta * speed:
+		FX.burst(self, at + Vector3(0, ZipMath.HANG, 0), Color(1.0, 0.82, 0.35), 3, 0.04, 2.6, -9.0, "box", 60.0)
+	if speed > 11.0:
+		Game.shake.emit(0.05)
+	_play_hang()
+	camera.fov = lerp(camera.fov, 65.0 + clampf(speed - 3.0, 0.0, 12.0) * 2.0, 4.0 * delta)
+	_update_camera(delta)
+	if int(r["end"]) != 0:
+		_zip_arrive(speed, int(r["end"]))
+
+
+## Anything solid between where you were and where you are going? (Not the posts at the ends.)
+func _zip_blocked(from: Vector3, to: Vector3, t: float) -> bool:
+	if t < 0.08 or t > 0.92:
+		return false
+	var chest := Vector3(0, 1.0, 0)
+	var q := PhysicsRayQueryParameters3D.create(from + chest, to + chest + (to - from).normalized() * 0.4)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return not hit.is_empty() and hit["collider"] is StaticBody3D and not hit["collider"] is Terrain
+
+
+func _zip_arrive(speed: float, end: int) -> void:
+	if speed > ZipMath.FAST_ARRIVAL:
+		# The rubber bumper throws you back up the line a little way.
+		_zip["v"] = -speed * ZipMath.BUMPER_KEEP * end
+		_zip["t"] = 0.985 if end > 0 else 0.015
+		_zip["facing"] = end
+		_squash = 0.75
+		Sfx.play_on(self, "boing", 0.8)
+		Sfx.play_on(self, "thud", 1.2)
+		Game.shake.emit(0.3)
+		var top: Vector3 = _zip["b"] if end > 0 else _zip["a"]
+		FX.burst(self, top, Color(0.85, 0.7, 0.45), 12, 0.09, 3.0, -6.0, "box", 140.0)
+		return
+	var a: Vector3 = _zip["a"]
+	var b: Vector3 = _zip["b"]
+	var top: Vector3 = b if end > 0 else a
+	var flat := Vector3(b.x - a.x, 0, b.z - a.z).normalized() * float(end)
+	end_zip()
+	if top.y - Terrain.height_at(top.x, top.z) > 9.0:
+		# Back up in the crow's nest: step in beside the mast.
+		var mill := get_tree().get_first_node_in_group("windmill") as Windmill
+		if mill != null:
+			global_position = Windmill.to_world(Vector3(0, Windmill.DECK_Y + 0.1, 0.4))
+			velocity = Vector3.ZERO
+			return
+	velocity = flat * -0.6
+	_squash = 0.85
+
+
+func start_sail(mill: Windmill) -> bool:
+	if not _hang_ready():
+		return false
+	end_belly_slide(false)
+	cancel_draw()
+	flying = false
+	_blast_time = 0.0
+	sail_mill = mill
+	sail_pumping = false
+	_hop = {}
+	_hang_pose(true)
+	velocity = Vector3.ZERO
+	_hung_at = global_position
+	_squash = 1.2
+	return true
+
+
+## Called by the windmill when it drops you, or by [E].
+func end_sail() -> void:
+	if sail_mill == null:
+		return
+	var mill := sail_mill
+	sail_mill = null
+	sail_pumping = false
+	_hop = {}
+	if mill.rider == self:
+		mill.rider = null
+	_hang_pose(false)
+	velocity = Vector3.ZERO
+	_was_floor = false
+
+
+## Let go mid-swing: the sail's own speed throws you.
+func fling_from_sail() -> void:
+	if sail_mill == null:
+		return
+	var mill := sail_mill
+	var v := Basis(Vector3.UP, Windmill.yaw()) * Windmill.fling_local(mill.rider_angle(), mill.spin)
+	end_sail()
+	velocity = v
+	flying = true
+	best_fling_from = global_position
+	_blast_time = 6.0
+	_flip = TAU if v.length() > 8.0 else 0.0
+	_squash = 1.35
+	Sfx.play_on(self, "boing", 0.75)
+	Sfx.play_on(self, "swish", 0.7)
+	Game.shake.emit(0.25)
+
+
+func _land_flight() -> void:
+	flying = false
+	_blast_time = 0.0
+	_flip = 0.0
+	_model.position = Vector3.ZERO
+	if best_fling_from == Vector3.ZERO:
+		return
+	var far := Vector2(global_position.x - best_fling_from.x, global_position.z - best_fling_from.z).length()
+	best_fling_from = Vector3.ZERO
+	if far < 6.0:
+		return
+	FX.burst(self, global_position + Vector3(0, 0.1, 0), Color(0.78, 0.7, 0.55), 18, 0.18, 3.4, -2.0, "sphere", 100.0)
+	Game.shake.emit(0.3)
+	if far > Game.best_fling:
+		Game.best_fling = far
+		Game.say("%.1f METRES! A new best fling. Gran pretends not to be impressed." % far)
+		Sfx.play_on(self, "coin")
+	else:
+		Game.say("Flung %.1f metres. Best: %.1f." % [far, Game.best_fling])
+
+
+func _play_hang() -> void:
+	if _anim.current_animation != "Jump_Idle":
+		_anim.play("Jump_Idle", 0.15)
+
+
+func _ride_sail(delta: float) -> void:
+	var mill := sail_mill
+	if not is_instance_valid(mill) or global_position.distance_to(_hung_at) > 4.0 or Game.in_closet or gravity_scale < 1.0:
+		end_sail()
+		return
+	var free := not Game.map_open and not Game.talking
+	_play_hang()
+	if not _hop.is_empty():
+		# The step across into the crow's nest: a short arc.
+		_hop["t"] = minf(1.0, float(_hop["t"]) + delta / 0.55)
+		var k: float = _hop["t"]
+		var at: Vector3 = (_hop["from"] as Vector3).lerp(_hop["to"], k)
+		at.y += sin(k * PI) * 0.8
+		global_position = at
+		_hung_at = at
+		if k >= 1.0:
+			end_sail()
+			_squash = 0.75
+			Sfx.play_on(self, "thud", 1.1)
+			Game.say("The crow's nest! The spyglass fills in your map; the zipline takes you home.")
+		_update_camera(delta)
+		return
+	sail_pumping = free and Input.is_action_pressed("sprint")
+	var a := mill.rider_angle()
+	var target_at := Windmill.to_world(Windmill.feet_local(a))
+	var at := global_position.lerp(target_at, minf(1.0, 14.0 * delta))
+	global_position = at
+	_hung_at = at
+	if free and Input.is_action_just_pressed("jump"):
+		fling_from_sail()
+		return
+	_model.rotation.y = lerp_angle(_model.rotation.y, Windmill.yaw() + PI, minf(1.0, 8.0 * delta))
+	_model.rotation.z = lerpf(_model.rotation.z, cos(a) * mill.spin * 0.35, minf(1.0, 6.0 * delta))
+	_model.rotation.x = lerpf(_model.rotation.x, 0.0, minf(1.0, 6.0 * delta))
+	_model.scale.y = lerpf(_model.scale.y, _squash, 10.0 * delta)
+	_squash = lerpf(_squash, 1.0, 6.0 * delta)
+	if not sail_pumping and a >= Windmill.HOP_FROM and a < PI * 0.5 + 0.25:
+		_hop = {"t": 0.0, "from": global_position, "to": Windmill.to_world(Vector3(0.0, Windmill.DECK_Y + 0.05, 1.1))}
+	# The camera pulls out so you can see the whole swing.
+	_zoom = maxf(_zoom, 11.0)
+	camera.fov = lerp(camera.fov, 65.0 + (mill.spin - 0.55) * 16.0, 4.0 * delta)
+	_update_camera(delta)
+	target = null

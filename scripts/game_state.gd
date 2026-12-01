@@ -154,6 +154,8 @@ const ITEMS := {
 	"golden_spore": {"name": "Golden Spore", "buy": 0, "sell": 90},
 	"spring_cap": {"name": "Spring Cap Pad", "buy": 0, "sell": 0},
 	"glow_lamp": {"name": "Glowcap Lamp", "buy": 0, "sell": 0},
+	"zip_tall": {"name": "Zip Post (tall)", "buy": 0, "sell": 0},
+	"zip_short": {"name": "Zip Post (short)", "buy": 0, "sell": 0},
 	"garden_gnome": {"name": "Garden Gnome", "buy": 0, "sell": 0, "loot": true, "value": 120},
 	"rubber_duck_gold": {"name": "Golden Rubber Duck", "buy": 0, "sell": 0, "loot": true, "value": 200},
 }
@@ -205,6 +207,8 @@ const RECIPES := [
 	{"id": "squeaky_chicken", "name": "Squeaky Chicken", "in": {"hay": 3, "plank": 1}, "out": {"squeaky_chicken": 1}},
 	{"id": "velvet_picks", "name": "Velvet Picks", "in": {"copper_ingot": 1, "rabbit_pelt": 1}, "out": {"velvet_picks": 1}, "once": true},
 	{"id": "compost", "name": "Compost", "in": {"hay": 3}, "out": {"compost": 2}},
+	{"id": "zip_tall", "name": "Zip Post (tall)", "in": {"plank": 3, "copper_ingot": 1}, "out": {"zip_tall": 1}},
+	{"id": "zip_short", "name": "Zip Post (short)", "in": {"plank": 2, "hay": 2}, "out": {"zip_short": 1}},
 	{"id": "rain_barrel", "name": "Rain Barrel", "in": {"plank": 3, "copper_ingot": 1}, "out": {"rain_barrel": 1}},
 	{"id": "sprinkler", "name": "Copper Sprinkler", "in": {"copper_ingot": 1, "plank": 1, "stone": 2}, "out": {"sprinkler": 1}},
 	{"id": "crystal_lamp", "name": "Crystal Lamp", "in": {"glow_crystal": 1, "stone": 2, "copper_ingot": 1}, "out": {"crystal_lamp": 1}},
@@ -241,7 +245,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
 	"venison": 0.8, "roast_venison": 0.8, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
-	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0}
+	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0, "zip_tall": 3.0, "zip_short": 2.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags
@@ -312,6 +316,12 @@ var soap_best_jump := 0.0        ## metres
 ## Backfield Derby: unlocked cup, wins, and per-cup best time, splits and ghost.
 var race_record: Dictionary = RaceRules.sanitize_record({})
 var building := false            ## the garage editor is open (not saved)
+var map_open := false            ## Gran's map is on screen (not saved)
+var map_seen: PackedByteArray = MapRules.fresh()   ## fog-of-war grid (see MapRules)
+var map_found: Array = []        ## landmark ids pinned by discovery
+var map_pins: Array = []         ## your own pins: [x, z]
+var best_fling := 0.0            ## metres flung off a windmill sail
+var best_zip := 0.0              ## fastest zipline ride, m/s
 var stash: Dictionary = {}  ## shared contents of every Storage Chest (Gran's magic stash)
 var friends: Dictionary = {}  ## townsfolk name -> friendship record (see Friendship)
 var parcels: Array = []       ## unopened doorstep parcels: {"from", "items"}
@@ -1000,6 +1010,11 @@ func to_dict() -> Dictionary:
 		"fence_sold_today": fence_sold_today,
 		"ground_wet": ground_wet,
 		"best_slide": best_slide,
+		"map_seen": MapRules.encode(map_seen),
+		"map_found": map_found.duplicate(),
+		"map_pins": map_pins.duplicate(true),
+		"best_fling": best_fling,
+		"best_zip": best_zip,
 		"reputation": reputation,
 		"car_owned": car_owned,
 		"soap_design": soap_design.duplicate(true),
@@ -1106,6 +1121,18 @@ func from_dict(data: Dictionary) -> void:
 					got[k] = int(pc["items"][k])
 			parcels.append({"from": str(pc["from"]), "items": got})
 	talking = false
+	map_open = false
+	map_seen = MapRules.decode(str(data.get("map_seen", "")))
+	map_found = []
+	for id in data.get("map_found", []):
+		if not MapRules.landmark(str(id)).is_empty() and not map_found.has(str(id)):
+			map_found.append(str(id))
+	map_pins = []
+	for pin in data.get("map_pins", []):
+		if typeof(pin) == TYPE_ARRAY and pin.size() == 2 and map_pins.size() < MapRules.MAX_PINS and MapRules.on_map(Vector2(pin[0], pin[1])):
+			map_pins.append([float(pin[0]), float(pin[1])])
+	best_fling = float(data.get("best_fling", 0.0))
+	best_zip = float(data.get("best_zip", 0.0))
 	meadow_cut = {}
 	var mc: Dictionary = data.get("meadow_cut", {})
 	for k in mc.keys():
@@ -1197,6 +1224,7 @@ func setup_input() -> void:
 	_key_action("throw_decoy", [KEY_V])
 	_key_action("whistle", [KEY_R])
 	_key_action("treasure_map", [KEY_M])
+	_key_action("world_map", [KEY_N, KEY_TAB])
 	_key_action("save", [KEY_F5])
 	_key_action("pause", [KEY_ESCAPE])
 	setup_gamepad()
@@ -1212,7 +1240,7 @@ const PAD_BUTTONS := {
 	"jump": [JOY_BUTTON_A], "interact": [JOY_BUTTON_X], "interact_click": [JOY_BUTTON_RIGHT_SHOULDER],
 	"sprint": [JOY_BUTTON_LEFT_STICK], "crouch": [JOY_BUTTON_B], "help": [JOY_BUTTON_Y], "pause": [JOY_BUTTON_START],
 	"tool_1": [JOY_BUTTON_DPAD_UP], "tool_2": [JOY_BUTTON_DPAD_RIGHT],
-	"craft_next": [JOY_BUTTON_BACK], "tool_3": [JOY_BUTTON_DPAD_DOWN], "tool_4": [JOY_BUTTON_DPAD_LEFT], "tool_5": [JOY_BUTTON_LEFT_SHOULDER], "tool_6": [JOY_BUTTON_RIGHT_STICK], "tool_7": [JOY_BUTTON_LEFT_STICK], "build_cycle": [JOY_BUTTON_LEFT_STICK], "drop_item": [JOY_BUTTON_PADDLE1], "whistle": [JOY_BUTTON_PADDLE2], "build_level": [JOY_BUTTON_PADDLE3], "treasure_map": [JOY_BUTTON_PADDLE4],
+	"craft_next": [JOY_BUTTON_BACK], "tool_3": [JOY_BUTTON_DPAD_DOWN], "tool_4": [JOY_BUTTON_DPAD_LEFT], "tool_5": [JOY_BUTTON_LEFT_SHOULDER], "tool_6": [JOY_BUTTON_RIGHT_STICK], "tool_7": [JOY_BUTTON_LEFT_STICK], "build_cycle": [JOY_BUTTON_LEFT_STICK], "drop_item": [JOY_BUTTON_PADDLE1], "whistle": [JOY_BUTTON_PADDLE2], "build_level": [JOY_BUTTON_PADDLE3], "treasure_map": [JOY_BUTTON_PADDLE4], "world_map": [JOY_BUTTON_TOUCHPAD, JOY_BUTTON_MISC1],
 }
 const PAD_AXES := {
 	"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0],
