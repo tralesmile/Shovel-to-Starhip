@@ -26,6 +26,7 @@ func _run() -> void:
 		"test_treasure_rules", "test_treasure_hunt", "test_shovel_tool",
 		"test_hen_pen_rules", "test_hen_house",
 		"test_bow_rules", "test_bow_crafting_and_slot", "test_boar_rules", "test_boar_fight",
+		"test_bounce_cap_rules", "test_glowcap_hollow", "test_glowcap_gather", "test_glowcap_crafting",
 		"test_wind_and_senses", "test_deer_rules", "test_deer_herd", "test_bait_pile",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
@@ -78,6 +79,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_deer_on_real_ground() == true, "test_deer_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_shroom_on_real_ground() == true, "test_shroom_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -5570,4 +5574,189 @@ func test_deer_on_real_ground() -> bool:
 			break
 	check(doe.state == "flop", "thwock: one clean arrow (%s)" % doe.state)
 	main_world.free()
+	return true
+
+
+func test_bounce_cap_rules() -> bool:
+	check(BounceCap.bounce_vy(0.4, true, false) == 0.0, "a gentle step does not launch you")
+	check(BounceCap.bounce_vy(6.0, true, true) == 0.0, "crouching lands softly")
+	var soft := BounceCap.bounce_vy(3.0, false, false)
+	var pumped := BounceCap.bounce_vy(3.0, true, false)
+	check(soft >= BounceCap.SOFT_MIN and pumped > soft, "holding Jump pumps higher")
+	check(BounceCap.bounce_vy(40.0, true, false) == BounceCap.PUMP_MAX and BounceCap.bounce_vy(40.0, false, false) == BounceCap.SOFT_MAX, "capped")
+	check(BounceCap.note(0) == 1.0 and BounceCap.note(3) > BounceCap.note(1) and BounceCap.note(99) == 2.0, "bounces climb a scale")
+	# The stair can always be climbed: a pumped hop from each cap clears the next one with room to spare.
+	var heights: Array = []
+	for st in Glowcap.STEPS:
+		heights.append(float(st[1]))
+	heights.append(Glowcap.BOINGO_TOP)
+	check(float(heights[0]) < BounceCap.rise(GameState.JUMP_BASE), "the first cap is a normal jump away")
+	for i in range(1, heights.size()):
+		check(float(heights[i - 1]) + BounceCap.rise(BounceCap.PUMP_MIN) > float(heights[i]) + 0.8, "cap %d is reachable" % i)
+	# Caps must not overhang the one you launch from.
+	for st in Glowcap.STEPS:
+		check((st[0] as Vector2).distance_to(Glowcap.BOINGO_AT) > Glowcap.BOINGO_R + float(st[2]) * 0.8, "open sky above each stair cap")
+	var prof := ShroomKit.profile(2.0, 0.5)
+	check(prof[0].x == 0.0 and prof[-1].x == 0.0 and prof[-1].y == 0.5, "cap profile closes on the axis")
+	check(ShroomKit.cap_mesh(1.0, 0.3, 12).get_surface_count() == 1, "cap mesh builds")
+	return true
+
+
+func test_glowcap_hollow() -> bool:
+	var c := Terrain.HOLLOW_CENTER
+	var level := true
+	for i in 40:
+		var off := Vector2(cos(i * 0.7), sin(i * 0.7)) * (Terrain.HOLLOW_RADIUS * float(i % 10) / 10.0)
+		level = level and absf(Terrain.height_at(c.x + off.x, c.y + off.y)) < 0.02
+	check(level, "the hollow is level and dry")
+	check(c.y - Terrain.HOLLOW_RADIUS > -78.0, "inside the world walls")
+	check(not Meadow.spot_ok(c.x, c.y) and not Deer.walkable(c.x, c.y), "no meadow grass or deer among the stems")
+	for g in DeerHerd.GLADES:
+		check(not Glowcap.contains(g.x, g.y), "deer glades stay outside")
+	for l in Boar.LAIRS:
+		check(not Glowcap.contains(l.x, l.y, 2.0), "boar wallows stay outside")
+	check(Glowcap.contains(c.x, c.y) and not Glowcap.contains(0, 0), "contains")
+	check(not Glowcap.prize_ready(5, 4) and Glowcap.prize_ready(7, 4) and Glowcap.prize_ready(1, -1000), "golden spore regrows after 3 days")
+	check(Puffball.triggers(0.4, 0.2, 5.0, 0.3) and not Puffball.triggers(0.4, 0.2, 1.0, 0.3) and not Puffball.triggers(3.0, 0.0, 8.0, 0.3), "only quick things pop puffballs")
+	var spores := 0
+	for i in 200:
+		if Puffball.has_spore(i, 3):
+			spores += 1
+	check(spores > 50 and spores < 110, "some puffballs hide a spore")
+	var hollow := Glowcap.new()
+	hollow.game = game
+	root.add_child(hollow)
+	check(hollow.puffs.size() == Glowcap.PUFFS and hollow.shrooms.size() == Glowcap.SHROOMS.size(), "puffballs and toadstools are planted")
+	check(get_nodes_in_group("bounce_cap").size() == 1 + Glowcap.STEPS.size() + Glowcap.RIM.size(), "caps built")
+	var top := Glowcap.at(Glowcap.BOINGO_AT, Glowcap.BOINGO_TOP)
+	check(not hollow.try_take_prize(Vector3(top.x, 0, top.z)) and hollow.try_take_prize(top), "the prize is only reachable from the top")
+	check(game.count("golden_spore") == 1 and not hollow.try_take_prize(top), "once per regrowth")
+	check(hollow.puffs[2].poof(game) and not hollow.puffs[2].poof(game), "a puffball pops once")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(hollow.to_dict()))
+	hollow.puffs[2].set_popped(false)
+	hollow.prize_taken_day = -1000
+	hollow.from_dict(saved)
+	check(hollow.puffs[2].popped and hollow.prize_taken_day == game.day, "popped puffballs and the prize are saved")
+	game.day += Glowcap.PRIZE_DAYS
+	hollow.on_new_day(game)
+	check(not hollow.puffs[2].popped and hollow.try_take_prize(top), "mornings swell them back")
+	hollow.set_dark(1.0)
+	check(ShroomKit.night == 1.0, "night reaches the caps")
+	var late := ShroomKit.cap("teal", 1.0, 0.3)
+	check(float((late.material_override as ShaderMaterial).get_shader_parameter("night")) == 1.0, "a cap made after dusk already glows")
+	late.free()
+	hollow.set_dark(0.0)
+	return true
+
+
+func test_glowcap_gather() -> bool:
+	check(TallShroom.hits_needed(false) == 3 and TallShroom.hits_needed(true) == 2, "copper axe saves a swing")
+	check(int(TallShroom.cap_yield("violet")["glowspore"]) > int(TallShroom.cap_yield("red")["glowspore"]), "glowing kinds give more spores")
+	check(not ShroomCapBody.should_burst(0.5, 0.0) and not ShroomCapBody.should_burst(2.0, 3.0), "the cap gets to roll")
+	check(ShroomCapBody.should_burst(2.0, 0.2) and ShroomCapBody.should_burst(ShroomCapBody.MAX_TIME, 9.0), "then bursts")
+	var t := TallShroom.new()
+	t.name = "Shroom_T"
+	root.add_child(t)
+	game.set_tool(GameState.Tool.HOE)
+	t.interact(game)
+	check(t.hits == 0, "needs the axe")
+	game.set_tool(GameState.Tool.AXE)
+	for i in 3:
+		t.interact(game)
+	check(t.felled, "three chops fell it")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	t.on_new_day(game)
+	check(t.felled, "still a stub after one night")
+	t.on_new_day(game)
+	check(not t.felled, "regrown after two")
+	t.from_dict(saved)
+	check(t.felled, "a felled toadstool loads felled")
+	return true
+
+
+func test_glowcap_crafting() -> bool:
+	var ids := {}
+	for i in GameState.RECIPES.size():
+		ids[GameState.RECIPES[i]["id"]] = i
+	game.add_item("sporecap", 6)
+	game.add_item("plank", 1)
+	game.add_item("glowspore", 2)
+	game.add_item("wood", 1)
+	check(game.craft(ids["spring_cap"]) and game.craft(ids["glow_lamp"]), "pad and lamp craft from the hollow's bits")
+	var builder := BuildWorld.new()
+	root.add_child(builder)
+	for id in ["spring_cap", "glow_lamp"]:
+		check(BuildWorld.is_furniture(id) and id in BuildWorld.PIECE_ORDER, "%s is a build piece" % id)
+	check(builder.place("spring_cap", Vector3(-14, 0, -46), 0, game) and builder.place("glow_lamp", Vector3(-10, 0, -46), 0, game), "both place")
+	check(CampfireSpot.cooked_id("sporecap") == "toasted_cap", "caps roast at the campfire")
+	for id in ["sporecap", "toasted_cap", "glowspore", "golden_spore", "spring_cap", "glow_lamp"]:
+		check(GameState.ITEMS.has(id) and GameState.ITEM_WEIGHT.has(id), "%s is a real item" % id)
+	for id in ["sporecap", "toasted_cap", "glowspore", "golden_spore"]:
+		check(id in GameState.DROPPABLE and WoodLog.drop_color(id).a > 0.0, "%s can lie on the ground" % id)
+		var p := WoodLog.new()
+		p.item_id = id
+		p.game = game
+		root.add_child(p)
+		check(p.find_children("*", "CollisionShape3D", true, false).size() == 1, "%s has a body" % id)
+	return true
+
+
+## Real physics: a felled toadstool's cap rolls off and bursts into pick-ups, and a cap really
+## does throw a falling object back up.
+func test_shroom_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var ground := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(80, 1, 80)
+	cs.shape = bx
+	ground.add_child(cs)
+	ground.position.y = -0.5
+	world.add_child(ground)
+	var t := TallShroom.new()
+	t.name = "Real_Shroom"
+	world.add_child(t)
+	await physics_frame
+	for i in 3:
+		t.chop(game, Vector3(1, 0, 0))
+	var rolled := 0.0
+	var seen_cap := false
+	for f in 480:
+		await physics_frame
+		for b in get_nodes_in_group("shroom_cap_body"):
+			seen_cap = true
+			rolled = maxf(rolled, (b as Node3D).global_position.x)
+	check(seen_cap and rolled > 2.0, "the cap broke off and rolled away (%.1f m)" % rolled)
+	check(get_nodes_in_group("shroom_cap_body").is_empty(), "and then burst")
+	var caps := 0
+	var spores := 0
+	for p in get_nodes_in_group("pickup"):
+		var w := p as WoodLog
+		if w.item_id == "sporecap":
+			caps += 1
+		elif w.item_id == "glowspore":
+			spores += 1
+		check(w.global_position.y > -0.3 and w.global_position.length() < 20.0, "loot stays on the ground nearby")
+	check(caps == 3 and spores == 2, "3 slices and 2 spores (got %d, %d)" % [caps, spores])
+	var cap := BounceCap.make("red", 1.8, 1.2, 0.4)
+	cap.position = Vector3(-12, 0, 0)
+	world.add_child(cap)
+	var ball := RigidBody3D.new()
+	var bs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 0.2
+	bs.shape = sph
+	ball.add_child(bs)
+	world.add_child(ball)
+	ball.global_position = Vector3(-12, 4.0, 0)
+	var touched := false
+	var rebound := 0.0
+	for f in 150:
+		await physics_frame
+		if ball.global_position.y < 1.7:
+			touched = true
+		elif touched:
+			rebound = maxf(rebound, ball.global_position.y)
+	check(touched and rebound > 2.0, "things dropped on a cap spring back up (%.2f)" % rebound)
 	return true

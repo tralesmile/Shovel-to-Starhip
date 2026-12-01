@@ -56,6 +56,51 @@ func _ready() -> void:
 		BuildKit.build(_mesh, style, sz, c)
 		if style == "doorway":
 			_mesh.add_child(DoorLeaf.new())
+	elif def["style"] == "springcap":
+		# A coil on a plank foot with a rubbery cap bolted on top.
+		var foot := Art.cylinder(0.55, 0.62, 0.1, Art.WOOD, 10)
+		foot.position.y = 0.05
+		_mesh.add_child(foot)
+		for k in 4:
+			var ring := MeshInstance3D.new()
+			var torus := TorusMesh.new()
+			torus.inner_radius = 0.24
+			torus.outer_radius = 0.32
+			torus.rings = 16
+			torus.ring_segments = 8
+			ring.mesh = torus
+			ring.material_override = Art.mat(Color(0.82, 0.84, 0.9))
+			ring.position.y = 0.13 + k * 0.07
+			ring.rotation.z = 0.06 * (1 if k % 2 == 0 else -1)
+			_mesh.add_child(ring)
+		var top := ShroomKit.cap("red", 0.78, 0.2)
+		top.position.y = sz.y - 0.2
+		_mesh.add_child(top)
+	elif def["style"] == "glowlamp":
+		var stalk := ShroomKit.stem(0.09, 1.05)
+		_mesh.add_child(stalk)
+		var shade := ShroomKit.cap("teal", 0.36, 0.26, 20)
+		shade.position.y = 1.02
+		(shade.material_override as ShaderMaterial).set_shader_parameter("self_glow", 0.8)
+		_mesh.add_child(shade)
+		var aura := ShroomKit.halo(1.8, Color(0.4, 1.0, 0.85))
+		aura.position.y = 1.0
+		_mesh.add_child(aura)
+		for k in 3:
+			var bud := ShroomKit.cap("violet", 0.11, 0.09, 12)
+			bud.position = Vector3(cos(k * 2.1) * 0.2, 0.16 + 0.05 * k, sin(k * 2.1) * 0.2)
+			_mesh.add_child(bud)
+			var bud_stem := ShroomKit.stem(0.03, 0.16 + 0.05 * k)
+			bud_stem.position = Vector3(bud.position.x, 0, bud.position.z)
+			_mesh.add_child(bud_stem)
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(0.45, 1.0, 0.85)
+		glow.omni_range = 6.5
+		glow.light_energy = 0.0
+		glow.visible = false
+		glow.position.y = 0.92
+		glow.add_to_group("lantern")
+		_mesh.add_child(glow)
 	elif def["style"] == "bale":
 		# A fat straw block: banded, with loose stalks poking out so it reads as soft and springy.
 		var core := Art.box(Vector3(sz.x, sz.y - 0.04, sz.z), c)

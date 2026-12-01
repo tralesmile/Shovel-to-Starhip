@@ -14,8 +14,11 @@ const POND_RADIUS := 6.0
 const RIVER_X := -66.0         ## river runs north-south at this x
 const RIVER_HALF := 6.0
 const WATER_LEVEL := -0.9
+const HOLLOW_CENTER := Vector2(1.0, -57.0)   ## Glowcap Hollow, a level clearing north of the farm
+const HOLLOW_RADIUS := 16.0
 
 static var _noise: FastNoiseLite
+var ground_material: ShaderMaterial
 
 
 static func noise() -> FastNoiseLite:
@@ -44,6 +47,11 @@ static func height_at(x: float, z: float) -> float:
 	var pond: float = 1.0 - clamp((pd - POND_RADIUS) / 4.0, 0.0, 1.0)
 	pond = pond * pond * (3.0 - 2.0 * pond)
 	h = lerp(h, -2.2, pond)
+	# Glowcap Hollow stays level so the mushrooms stand and bounce true.
+	var hd := (Vector2(x, z) - HOLLOW_CENTER).length()
+	var flat: float = 1.0 - clamp((hd - HOLLOW_RADIUS - 1.0) / 12.0, 0.0, 1.0)
+	flat = flat * flat * (3.0 - 2.0 * flat)
+	h = lerp(h, 0.0, flat)
 	return h
 
 
@@ -95,6 +103,7 @@ func _ready() -> void:
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://scripts/ground.gdshader")
 	mi.material_override = sm
+	ground_material = sm
 	add_child(mi)
 	var shape := CollisionShape3D.new()
 	var cp := ConcavePolygonShape3D.new()

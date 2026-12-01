@@ -8,6 +8,8 @@ Font: Lilita One by Juan Montoreano - SIL Open Font License 1.1 (assets/fonts/li
 Heart shape in shaders/heart*.gdshader: 2D heart distance function by Inigo Quilez
   (iquilezles.org, 2D distance functions) - MIT licence, Copyright (c) Inigo Quilez.
 
+Run 43 (2026-12-01): Glowcap Hollow (mushroom meshes, cap and stem shaders, ground moss, puffballs, spore pick-ups, Spring Cap Pad, Glowcap Lamp) is all original code-built work; sounds reuse the procedural synth. No third-party assets added.
+
 Run 42 (2026-12-01): deer and stag, antler/hide/drumstick pick-ups, turnip bait pile and the wind
   wisp and scent plume shaders are all original code-built work; sounds reuse the procedural synth.
   No third-party assets added.

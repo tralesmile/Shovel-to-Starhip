@@ -34,8 +34,10 @@ const PIECES := {
 	"pen_gate": {"name": "Pen Gate", "size": Vector3(1.9, 0.9, 0.16), "color": Color(0.72, 0.5, 0.3), "style": "gate"},
 	"nest_box": {"name": "Hen Nest Box", "size": Vector3(0.9, 0.5, 0.86), "color": Color(0.66, 0.45, 0.26), "style": "nest"},
 	"bait_pile": {"name": "Turnip Bait Pile", "size": Vector3(1.0, 0.3, 1.0), "color": Color(0.92, 0.76, 0.32), "style": "bait"},
+	"spring_cap": {"name": "Spring Cap Pad", "size": Vector3(1.5, 0.55, 1.5), "color": Color(0.88, 0.2, 0.24), "style": "springcap"},
+	"glow_lamp": {"name": "Glowcap Lamp", "size": Vector3(0.4, 1.3, 0.4), "color": Color(0.1, 0.66, 0.68), "style": "glowlamp"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -98,7 +100,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).

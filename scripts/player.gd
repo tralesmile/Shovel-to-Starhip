@@ -1832,26 +1832,49 @@ func _update_lean(delta: float, speed: float) -> void:
 			_model.position = Vector3.ZERO
 
 
-## Landed on a hay bale? Boing.
+## Landed on something springy? Boing. Hay bales, crafted Spring Cap pads and the giant caps.
 func _try_bounce(fall: float) -> bool:
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
-		var piece := col.get_collider() as BuildPiece
-		if piece == null or piece.piece_id != "hay_bale" or col.get_normal().y < 0.6:
+		if col.get_normal().y < 0.6:
 			continue
-		var up := FX.bounce_vy(fall, Input.is_action_pressed("jump"))
+		var cap := col.get_collider() as BounceCap
+		var piece := col.get_collider() as BuildPiece
+		var spring := piece != null and piece.piece_id == "spring_cap"
+		if cap == null and not spring and (piece == null or piece.piece_id != "hay_bale"):
+			continue
+		var holding := Input.is_action_pressed("jump")
+		var up := 0.0
+		if cap != null or spring:
+			up = BounceCap.bounce_vy(fall, holding, Input.is_action_pressed("crouch"))
+		else:
+			up = FX.bounce_vy(fall, holding)
 		if up <= 0.0:
 			return false
 		velocity.y = up
 		_coyote = 0.0
 		_squash = 1.3
-		piece.squish(up)
-		Sfx.play_on(self, "boing", 0.7 + up * 0.04)
-		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.95, 0.82, 0.35), 14, 0.07, 3.2, -6.0, "box", 120.0)
-		Game.shake.emit(0.05 + up * 0.008)
+		if cap != null:
+			cap.squish(up)
+		else:
+			piece.squish(up)
+		if cap != null or spring:
+			Sfx.play_on(self, "boing", 0.62 * BounceCap.note(bounce_chain))
+			bounce_chain += 1
+			if up > BounceCap.SOFT_MAX:
+				_flip = TAU if bounce_chain % 3 == 0 else _flip   # showing off on every third big one
+			Game.shake.emit(0.04 + up * 0.007)
+		else:
+			Sfx.play_on(self, "boing", 0.7 + up * 0.04)
+			FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.95, 0.82, 0.35), 14, 0.07, 3.2, -6.0, "box", 120.0)
+			Game.shake.emit(0.05 + up * 0.008)
 		play_action("Jump_Full_Short", 0.3)
 		return true
+	bounce_chain = 0   # solid ground: the tune starts over
 	return false
+
+
+var bounce_chain := 0
 
 
 ## Keep the goat under the rider, gallop its legs, and fling hoof clods behind it.

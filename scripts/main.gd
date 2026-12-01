@@ -54,6 +54,10 @@ func _ready() -> void:
 	_build_mine()
 	_build_rockfall()
 	_build_sawmill()
+	var glowcap := Glowcap.new()
+	glowcap.game = Game
+	add_child(glowcap)
+	glowcap.bind_ground((get_node("Terrain") as Terrain).ground_material)
 	var hunt := TreasureHunt.new()
 	hunt.game = Game
 	add_child(hunt)
@@ -136,6 +140,8 @@ func _ready() -> void:
 		_playtest_hunt()
 	if OS.get_cmdline_user_args().has("--deer"):
 		_playtest_deer()
+	if OS.get_cmdline_user_args().has("--hollow"):
+		_playtest_hollow()
 	if OS.get_cmdline_user_args().has("--muncher"):
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--sawmill"):
@@ -221,6 +227,17 @@ func _playtest_goose() -> void:
 	Game.add_item("scarecrow", 2)
 	player.position = Vector3(0, 0.5, 9.0)
 	get_tree().create_timer(6.0).timeout.connect(func(): goose.visit(Game))
+
+
+## Playtest shortcut (run with  -- --hollow): the Axe in hand, spring-pad parts in your pockets
+## and you at the Glowcap Hollow sign. It changes the save it is used on.
+func _playtest_hollow() -> void:
+	for spec in [["sporecap", 6], ["glowspore", 4], ["plank", 4], ["wood", 2]]:
+		Game.add_item(spec[0], spec[1])
+	Game.set_tool(GameState.Tool.AXE)
+	player.position = Glowcap.at(Vector2(0.0, 18.0), 0.5)
+	player._yaw = 0.0
+	Game.say("Playtest: hop on the teal cap, hold Jump and climb the caps to the golden spore.")
 
 
 ## Playtest shortcut (run with  -- --muncher): the parts to rebuild the Rock Muncher, and you
@@ -402,6 +419,7 @@ func _update_daylight() -> void:
 	if player != null:
 		player.set_helmet(Game.count("miner_helmet") > 0, underground or dark > 0.35)
 	Toon.set_night(dark)
+	get_tree().call_group("night_glow", "set_dark", dark)
 	BuildKit.set_night(dark)
 	for c in get_tree().get_nodes_in_group("car"):
 		if c.has_method("set_dark"):
@@ -933,7 +951,11 @@ func _build_trees() -> void:
 			continue
 		pos.y = Terrain.height_at(pos.x, pos.z) - 0.2
 		var clump := "trees_A_large.gltf" if k % 2 == 0 else "trees_B_large.gltf"
-		Models.solid(trees, Models.MED + clump, pos, rng.randf_range(6.0, 8.0), rng.randf() * TAU, 0.6)
+		var clump_size := rng.randf_range(6.0, 8.0)
+		var clump_yaw := rng.randf() * TAU
+		if Glowcap.contains(pos.x, pos.z, 6.0):
+			continue
+		Models.solid(trees, Models.MED + clump, pos, clump_size, clump_yaw, 0.6)
 	# Rocks.
 	for k in 14:
 		var pos := Vector3(rng.randf_range(-35, 35), 0, rng.randf_range(-35, 8))

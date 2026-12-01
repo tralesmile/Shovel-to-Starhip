@@ -72,6 +72,7 @@ static func bound_height(phase: float) -> float:
 ## Pure (tested): may a deer set foot here?
 static func walkable(x: float, z: float) -> bool:
 	return not Terrain.is_water(x, z) and Vector2(x, z).length() < Terrain.FLAT_RADIUS + 6.0 \
+		and not Glowcap.contains(x, z, -1.5) \
 		and not (z > -11.0 and absf(x) < 34.0) and not (z > 11.0 and x > -50.0)   # not the farm, not the town
 
 

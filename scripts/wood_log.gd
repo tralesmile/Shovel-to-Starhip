@@ -93,6 +93,12 @@ func _ready() -> void:
 	if item_id == "antler":
 		_build_antler()
 		return
+	if item_id == "sporecap" or item_id == "toasted_cap":
+		_build_cap_slice()
+		return
+	if item_id == "glowspore" or item_id == "golden_spore":
+		_build_spore()
+		return
 	if item_id == "deer_hide":
 		_build_hide()
 		return
@@ -278,6 +284,48 @@ func _build_truffle() -> void:
 		add_child(lump)
 
 
+## A thick wedge of toadstool, spots and gills and all.
+func _build_cap_slice() -> void:
+	mass = 0.5
+	angular_damp = 2.4
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.2
+	cyl.height = 0.15
+	cs.shape = cyl
+	add_child(cs)
+	var cap := ShroomKit.cap("red" if item_id == "sporecap" else "orange", 0.23, 0.15, 16)
+	if item_id == "toasted_cap":
+		var m := cap.material_override as ShaderMaterial
+		m.set_shader_parameter("cap_color", Color(0.55, 0.3, 0.13))
+		m.set_shader_parameter("spot_color", Color(0.86, 0.62, 0.3))
+	cap.position.y = -0.05
+	add_child(cap)
+
+
+## A floaty glowing seed with a few wisps round it.
+func _build_spore() -> void:
+	mass = 0.15
+	angular_damp = 2.0
+	linear_damp = 1.2
+	gravity_scale = 0.6
+	var cs := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.15
+	cs.shape = ball
+	add_child(cs)
+	var col := drop_color(item_id)
+	var core := Art.sphere(0.12, col, 6, 10)
+	core.material_override = Art.mat(col, true)
+	add_child(core)
+	for k in 5:
+		var a := k * TAU / 5.0
+		var wisp := Art.sphere(0.04, col.lightened(0.45), 3, 6)
+		wisp.material_override = Art.mat(col.lightened(0.45), true)
+		wisp.position = Vector3(cos(a) * 0.17, sin(k * 2.2) * 0.08, sin(a) * 0.17)
+		add_child(wisp)
+
+
 ## A shed antler: a curved beam with three tines.
 func _build_antler() -> void:
 	mass = 0.35
@@ -435,6 +483,10 @@ static func drop_color(id: String) -> Color:
 		"roast_venison": return Color(0.55, 0.28, 0.14)
 		"deer_hide": return Color(0.7, 0.47, 0.25)
 		"antler": return Color(0.93, 0.86, 0.68)
+		"sporecap": return Color(0.88, 0.24, 0.26)
+		"toasted_cap": return Color(0.6, 0.34, 0.15)
+		"glowspore": return Color(0.4, 1.0, 0.85)
+		"golden_spore": return Color(1.0, 0.82, 0.25)
 		"truffle": return Color(0.3, 0.2, 0.16)
 		"golden_truffle": return Color(1.0, 0.78, 0.2)
 		"boar_bristle": return Color(0.24, 0.14, 0.1)
@@ -456,7 +508,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Pure (tested): things that come out of a rock and look like it.

@@ -147,6 +147,12 @@ const ITEMS := {
 	# Stolen goods: sell 0 at the bin; the fence buys them.
 	"gold_spoon": {"name": "Gold Spoon", "buy": 0, "sell": 0, "loot": true, "value": 60},
 	"suspicious_vase": {"name": "Suspicious Vase", "buy": 0, "sell": 0, "loot": true, "value": 90},
+	"sporecap": {"name": "Spore Cap Slice", "buy": 0, "sell": 5},
+	"toasted_cap": {"name": "Toasted Cap", "buy": 0, "sell": 13},
+	"glowspore": {"name": "Glowspore", "buy": 0, "sell": 9},
+	"golden_spore": {"name": "Golden Spore", "buy": 0, "sell": 90},
+	"spring_cap": {"name": "Spring Cap Pad", "buy": 0, "sell": 0},
+	"glow_lamp": {"name": "Glowcap Lamp", "buy": 0, "sell": 0},
 	"garden_gnome": {"name": "Garden Gnome", "buy": 0, "sell": 0, "loot": true, "value": 120},
 	"rubber_duck_gold": {"name": "Golden Rubber Duck", "buy": 0, "sell": 0, "loot": true, "value": 200},
 }
@@ -218,6 +224,8 @@ const RECIPES := [
 	{"id": "plunger_arrow", "name": "Plunger Arrows x6", "in": {"wood": 1, "stone": 1}, "out": {"plunger_arrow": 6}},
 	{"id": "bait_pile", "name": "Turnip Bait Pile", "in": {"turnip": 2, "hay": 2}, "out": {"bait_pile": 1}},
 	{"id": "longshot_string", "name": "Longshot Bowstring", "in": {"boar_bristle": 2, "sunmint": 1}, "out": {"longshot_string": 1}, "once": true},
+	{"id": "spring_cap", "name": "Spring Cap Pad", "in": {"sporecap": 3, "plank": 1}, "out": {"spring_cap": 1}},
+	{"id": "glow_lamp", "name": "Glowcap Lamp", "in": {"glowspore": 2, "sporecap": 1, "wood": 1}, "out": {"glow_lamp": 1}},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
@@ -230,13 +238,14 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
-	"venison": 0.8, "roast_venison": 0.8, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0}
+	"venison": 0.8, "roast_venison": 0.8, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
+	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags
 
 ## Raw -> cooked at a campfire (pure data, tested).
-const COOKABLE := {"rabbit_meat": "cooked_meat", "venison": "roast_venison"}
+const COOKABLE := {"rabbit_meat": "cooked_meat", "venison": "roast_venison", "sporecap": "toasted_cap"}
 const COOK_TIME := 3.0
 ## Furnace smelting (Terraria-style station tier): 1 ore + 1 wood fuel -> 1 ingot in 4s (workbench hand-smelting needs 2 ore).
 ## Anvil (Terraria-style tier): hammer ingots into hull plates, 3 strikes. Cheaper than the workbench plate (no planks, 2 ingots).
@@ -500,7 +509,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler"]
+const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).
