@@ -54,6 +54,9 @@ func _ready() -> void:
 	_build_mine()
 	_build_rockfall()
 	_build_sawmill()
+	var garage := SoapGarage.new()
+	garage.game = Game
+	add_child(garage)
 	var glowcap := Glowcap.new()
 	glowcap.game = Game
 	add_child(glowcap)
@@ -140,6 +143,8 @@ func _ready() -> void:
 		_playtest_hunt()
 	if OS.get_cmdline_user_args().has("--deer"):
 		_playtest_deer()
+	if OS.get_cmdline_user_args().has("--garage"):
+		_playtest_garage()
 	if OS.get_cmdline_user_args().has("--hollow"):
 		_playtest_hollow()
 	if OS.get_cmdline_user_args().has("--muncher"):
@@ -180,6 +185,16 @@ func _playtest_launch_ready() -> void:
 		Game.add_item(spec[0], spec[1])
 	player.position = (get_node("Spaceport/LaunchConsole") as Node3D).global_position + Vector3(-1.2, 0.5, 1.8)
 	Game.say("Playtest: the Starship is ready. Use the launch console.")
+
+
+## Playtest shortcut (run with  -- --garage): materials in your pockets and you standing at
+## the Soapbox Garage. It changes the save it is used on.
+func _playtest_garage() -> void:
+	for spec in [["plank", 14], ["wood", 16], ["hay", 10], ["copper_ingot", 8], ["stone", 8]]:
+		Game.add_item(spec[0], maxi(0, spec[1] - Game.count(spec[0])))
+	player.position = Vector3(SoapGarage.SPOT.x - 2.6, 0.5, SoapGarage.SPOT.y + 1.0)
+	player._yaw = -PI / 2.0
+	Game.say("GARAGE: [E] on the blueprint pad. Gran's Classic, then Drive It at the ramp.")
 
 
 ## Playtest shortcut (run with  -- --hunt): the Bonk Bow, 18 arrows, and you stand a short
@@ -341,10 +356,11 @@ func _process(delta: float) -> void:
 	if ck["creak"]:
 		_creak_n += 1
 		Game.say(Closet.creak_line(_creak_n))
-	player.set_model_shown(Closet.model_visible(Game.in_closet, player.vehicle != null) and not (space != null and space.flying()))
+	player.set_model_shown(Closet.model_visible(Game.in_closet, player.vehicle != null) and not Game.building and not (space != null and space.flying()))
 	Game.cool_heat(delta, Police.is_hidden(player.global_position), chased, unseen, player.crouching, Game.in_closet)
 	if busted:
 		player.exit_car()
+		player.exit_soapbox(false)
 		var r := Game.arrest()
 		player.global_position = Vector3(0, 2, 8)
 		Game.say("Busted! Fined $%d and %d stolen item(s) confiscated. Heat: %s" % [r["fine"], r["loot"], Game.heat_name()])
@@ -1115,7 +1131,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z):
+		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z):
 			continue
 		centers.append(c)
 	for c in centers:

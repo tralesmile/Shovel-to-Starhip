@@ -421,6 +421,8 @@ func _process(delta: float) -> void:
 	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
 	if Game.talking:
 		_prompt.text = ""
+	elif player and player.soapbox != null and is_instance_valid(player.soapbox):
+		_prompt.text = InputPrompts.format("[{interact}] Flip upright first: {jump}" if player.soapbox.is_flipped() else "[{interact}] Hop out", InputPrompts.use_pad)
 	elif Game.current_tool == GameState.Tool.BUILD and bw != null and player and player.vehicle == null:
 		_prompt.text = InputPrompts.format(InputPrompts.prompt_text(bw.prompt(), InputPrompts.use_pad), InputPrompts.use_pad)
 	elif player and player.mount != null:
@@ -489,9 +491,19 @@ func _build_dashboard(root: Control) -> void:
 
 func _update_dashboard() -> void:
 	var car: Car = player.vehicle if player != null else null
-	_dash.visible = car != null
+	var ride: Soapbox = player.soapbox if player != null else null
+	_dash.visible = car != null or (ride != null and is_instance_valid(ride))
+	if ride != null and is_instance_valid(ride):
+		_dash_speed.text = CarPhysics.speed_text(ride.speed)
+		(_dash_bars[0][0] as Control).visible = false
+		(_dash_bars[1][0] as Control).visible = false
+		(_dash_bars[2][0] as Control).visible = SoapDesign.count_of(ride.design, "rocket") > 0
+		_set_dash_bar(2, ride.fuel, Color(1.0, 0.4, 0.7))
+		return
 	if car == null:
 		return
+	(_dash_bars[0][0] as Control).visible = true
+	(_dash_bars[1][0] as Control).visible = true
 	_dash_speed.text = CarPhysics.speed_text(car.speed)
 	var health := 1.0 - car.damage
 	_set_dash_bar(0, health, Color(1.0, 0.25, 0.15).lerp(Color(0.4, 0.9, 0.45), health))

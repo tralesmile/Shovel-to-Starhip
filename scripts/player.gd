@@ -32,6 +32,9 @@ var _arm: SpringArm3D
 var camera: Camera3D
 var _model: Node3D
 var vehicle: Car = null
+var soapbox: Soapbox = null   ## the home-built contraption you are sitting in
+var _ride_from := Vector3.ZERO
+var _model_home := Transform3D.IDENTITY
 var mount: Critter = null
 var held_pet: Critter = null   ## a chicken riding on your head
 var floating := false          ## chicken-parachuting right now
@@ -168,6 +171,8 @@ var _net: Node3D
 
 ## Whoosh the Bug Net through the air: the net pops into your hand for the swing.
 func swing_net() -> void:
+	if soapbox != null:
+		return
 	if mount != null or vehicle != null:
 		return
 	if _net == null:
@@ -238,6 +243,8 @@ func meadow() -> Meadow:
 
 ## Hoe swing through wild grass: a short chop, or a full spinning sweep with the Scythe.
 func swing_grass() -> int:
+	if soapbox != null:
+		return 0
 	var md := meadow()
 	if md == null or Game.current_tool != GameState.Tool.HOE or _action_time > 0.0 or mount != null:
 		return 0
@@ -380,6 +387,8 @@ func bow_prompt() -> String:
 
 
 func start_draw() -> bool:
+	if soapbox != null:
+		return false
 	if bow_drawing() or _bow_cd > 0.0 or vehicle != null or mount != null:
 		return false
 	if Game.count("plunger_arrow") <= 0:
@@ -535,6 +544,8 @@ func _mud_tick(delta: float) -> void:
 
 ## Sir Snortsalot got you: up and over you go. Something falls out of your pockets.
 func boar_toss(v: Vector3) -> void:
+	if soapbox != null:
+		return
 	cancel_draw()
 	blast_knock(v, false)
 	_blast_time = 0.7
@@ -593,7 +604,7 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
-	return vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
+	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
 
 func _make_hoe() -> Node3D:
@@ -737,6 +748,8 @@ func _update_animation(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Game.building:
+		return   # the garage editor has the controls
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and captured:
 		_yaw -= event.relative.x * MOUSE_SENS
@@ -750,6 +763,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not captured:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
+			elif soapbox != null:
+				pass   # no accidental bail-outs
 			elif mount != null:
 				headbutt()
 			elif barrow != null:
@@ -784,6 +799,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## It cannot be re-collected for a couple of seconds, so you can actually leave it (e.g. to dodge the carry limit).
 ## A falling tree landed on you: shoved sideways, squashed flat, winded for a moment.
 func timber_bonk(side: Vector3) -> void:
+	if soapbox != null:
+		return
 	if barrow != null:
 		barrow.spill(3, 1.0)
 		release_barrow()
@@ -799,6 +816,8 @@ func timber_bonk(side: Vector3) -> void:
 
 ## Take the wheelbarrow by the handles. False if your hands (or legs) are busy.
 func grab_barrow(b: Barrow) -> bool:
+	if soapbox != null:
+		return false
 	if hauling != null or barrow != null or b == null or not b.visible or vehicle != null or mount != null or held_pet != null or Game.in_closet:
 		return false
 	barrow = b
@@ -820,6 +839,8 @@ func grab_barrow(b: Barrow) -> bool:
 
 ## Take one end of a felled trunk and drag it (FelledTrunk.interact).
 func grab_trunk(t: FelledTrunk) -> bool:
+	if soapbox != null:
+		return false
 	if hauling != null or barrow != null or mount != null or vehicle != null or held_pet != null or gravity_scale < 1.0:
 		return false
 	# Turn your back on the end you take, so it trails behind from the start.
@@ -867,6 +888,8 @@ func _place_bumper() -> void:
 
 
 func drop_item() -> bool:
+	if soapbox != null:
+		return false
 	if vehicle != null:
 		return false
 	var id := Game.drop_candidate()
@@ -901,6 +924,8 @@ var _bomb_cd := 0.0
 
 ## B: lob a Boom Turnip along the camera heading. Returns the thrown bomb (null if none).
 func throw_bomb() -> BoomTurnip:
+	if soapbox != null:
+		return null
 	if vehicle != null or Game.in_closet:
 		return null
 	if not BoomTurnip.can_throw(Game.count("boom_turnip"), _bomb_cd):
@@ -925,6 +950,8 @@ func throw_bomb() -> BoomTurnip:
 
 ## V: toss the Squeaky Chicken along the camera heading. One in flight per chicken owned.
 func throw_decoy() -> Decoy:
+	if soapbox != null:
+		return null
 	if vehicle != null or Game.in_closet or _action_time > 0.0:
 		return null
 	if Game.count(Decoy.ITEM) <= 0:
@@ -951,6 +978,8 @@ var _blast_time := 0.0
 
 ## Caught in your own blast: launched, eyebrows singed. No damage.
 func blast_knock(v: Vector3, singe: bool = true) -> void:
+	if soapbox != null:
+		return
 	if barrow != null:
 		barrow.spill(5, 1.0 if randf() < 0.5 else -1.0)
 		release_barrow()
@@ -1066,6 +1095,8 @@ func set_model_shown(shown: bool) -> void:
 
 ## Hoist a friendly chicken overhead.
 func pickup_pet(c: Critter) -> bool:
+	if soapbox != null:
+		return false
 	if barrow != null or hauling != null or held_pet != null or mount != null or vehicle != null or Game.in_closet or c == null or not c.can_be_carried():
 		return false
 	held_pet = c
@@ -1113,6 +1144,8 @@ func release_pet() -> void:
 
 ## Goat headbutt: a short head-down lunge that wrecks what it meets.
 func headbutt() -> bool:
+	if soapbox != null:
+		return false
 	if mount == null or _ram_cd > 0.0:
 		return false
 	_lunge = GoatRam.LUNGE_TIME
@@ -1130,6 +1163,8 @@ func headbutt() -> bool:
 
 ## R: blow the Goat Whistle and every friend comes running. Returns how many answered.
 func whistle() -> int:
+	if soapbox != null:
+		return 0
 	if gravity_scale < 1.0:
 		Game.say("In space, no goat can hear you whistle.")
 		return 0
@@ -1187,7 +1222,115 @@ func _ram_tick(speed: float) -> void:
 		velocity.z *= -0.25
 
 
+## Climb into the contraption: the farmer sits in the bathtub and drives the real thing.
+func enter_soapbox(ride: Soapbox) -> bool:
+	if not is_on_foot_and_free() or ride == null or Game.in_closet or gravity_scale < 1.0 \
+			or SoapDesign.count_of(ride.design, "seat") == 0:
+		return false
+	cancel_draw()
+	soapbox = ride
+	ride.driven = true
+	ride.halt_input()
+	_shape.set_deferred("disabled", true)
+	_model_home = _model.transform
+	_hand.visible = false
+	skidding = false
+	in_cover = false
+	velocity = Vector3.ZERO
+	_lean = Vector2.ZERO
+	_squash = 1.0
+	_yaw = ride.yaw() + PI
+	if _anim.has_animation("Sit_Chair_Idle"):
+		Models.set_loops(_anim, ["Sit_Chair_Idle"])
+		_anim.play("Sit_Chair_Idle", 0.2)
+	_ride_sync_soapbox()
+	var s := SoapDesign.stats(ride.design)
+	var tips: PackedStringArray = ["Chocks away!"]
+	if int(s["rockets"]) > 0:
+		tips.append("Hold Shift for rockets.")
+	if int(s["springs"]) > 0:
+		tips.append("Space hops.")
+	else:
+		tips.append("Space brakes and drifts.")
+	Game.say(" ".join(tips))
+	Game.hint_event.emit("drive")
+	Sfx.play_on(self, "happy", 0.9)
+	return true
+
+
+## Hop (or tumble) out. At speed you keep your momentum, which is its own kind of fun.
+func exit_soapbox(move: bool = true) -> void:
+	if soapbox == null:
+		return
+	var ride := soapbox
+	soapbox = null
+	var flung := Vector3.ZERO
+	var side := Vector3(1.3, 0, 0)
+	if is_instance_valid(ride):
+		ride.driven = false
+		ride.halt_input()
+		flung = ride.linear_velocity
+		var right := -ride.global_transform.basis.x
+		side = Vector3(right.x, 0, right.z).normalized() * 1.7
+		if move:
+			global_position = ride.global_position + side + Vector3(0, 0.6, 0)
+	_model.transform = _model_home
+	if is_instance_valid(ride):
+		_model.rotation.y = ride.yaw()
+	_hand.visible = true
+	_shape.set_deferred("disabled", false)
+	velocity = Vector3.ZERO
+	if move and flung.length() > 4.0:
+		velocity = flung * 0.7 + Vector3(0, 4.5, 0)
+		_blast_time = 0.55
+		_flip = TAU
+		Sfx.play_on(self, "boing", 0.8)
+
+
+func _ride_sync_soapbox() -> void:
+	var seat := soapbox.seat_transform()
+	global_position = seat.origin
+	_ride_from = global_position
+	var s := _model_home.basis.get_scale()
+	_model.global_transform = Transform3D(seat.basis * Basis.from_scale(s), seat.origin + seat.basis.y * -0.06)
+
+
+## One physics step in the driving seat.
+func _ride_soapbox(delta: float) -> void:
+	if not is_instance_valid(soapbox):
+		exit_soapbox(false)
+		return
+	if global_position.distance_to(_ride_from) > 2.5:   # teleported away (arrest, launch)
+		exit_soapbox(false)
+		return
+	var ride := soapbox
+	var quiet := Game.talking or Game.building
+	ride.in_throttle = 0.0 if quiet else Input.get_axis("move_back", "move_forward")
+	ride.in_steer = 0.0 if quiet else Input.get_axis("move_left", "move_right")
+	ride.in_handbrake = Input.is_action_pressed("jump") and not quiet
+	ride.in_boost = Input.is_action_pressed("sprint") and not quiet
+	if Input.is_action_just_pressed("jump") and not quiet:
+		if ride.is_flipped():
+			ride.flip_upright()
+		else:
+			ride.request_hop()
+	_ride_sync_soapbox()
+	velocity = Vector3.ZERO
+	var fast := ride.linear_velocity.length()
+	if Vector2(ride.linear_velocity.x, ride.linear_velocity.z).length() > 2.0 and ride.global_transform.basis.y.y > 0.5:
+		_yaw = lerp_angle(_yaw, ride.yaw() + PI, 2.2 * delta)
+	if ride.boosting:
+		Game.shake.emit(0.06)
+	_zoom = clampf(_zoom, 5.0, 14.0)
+	camera.fov = lerp(camera.fov, 65.0 + fast * 0.8 + (12.0 if ride.boosting else 0.0), 4.0 * delta)
+	_dust.emitting = false
+	_update_camera(delta)
+	target = null
+
+
 func enter_car(car: Car) -> void:
+	if soapbox != null:
+		return
 	if vehicle != null:
 		return
 	release_pet()
@@ -1210,6 +1353,8 @@ func enter_car(car: Car) -> void:
 
 ## Climb onto a saddled, tamed goat (Critter.interact). Returns false if something blocks it.
 func mount_critter(c: Critter) -> bool:
+	if soapbox != null:
+		return false
 	if mount != null or vehicle != null or not Critter.can_mount(c.kind, c.tamed, Game.inventory):
 		return false
 	release_pet()
@@ -1264,6 +1409,9 @@ func exit_car() -> void:
 func _use() -> void:
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
+		return
+	if soapbox != null:
+		exit_soapbox()
 		return
 	if vehicle != null:
 		exit_car()
@@ -1653,13 +1801,16 @@ func _physics_process(delta: float) -> void:
 	if vehicle != null:
 		_drive(delta)
 		return
+	if soapbox != null:
+		_ride_soapbox(delta)
+		return
 	if barrow != null and (not is_instance_valid(barrow) or not barrow.visible or Game.in_closet or gravity_scale < 1.0 \
 			or global_position.distance_to(_push_from) > 3.0):
 		release_barrow()   # teleported (arrest, launch) or otherwise let go
 	if hauling != null and (not is_instance_valid(hauling) or hauling.hauler != self or Game.in_closet or gravity_scale < 1.0 \
 			or global_position.distance_to(_haul_from) > 3.0):
 		release_trunk()
-	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null and hauling == null and not Game.talking, _coyote, _jump_buf, delta)
+	var jr := FX.jump_step(is_on_floor(), Input.is_action_just_pressed("jump") and barrow == null and hauling == null and not Game.talking and not Game.building, _coyote, _jump_buf, delta)
 	_coyote = jr["coyote"]
 	_jump_buf = jr["buffer"]
 	if not is_on_floor():
@@ -1681,7 +1832,7 @@ func _physics_process(delta: float) -> void:
 	if floating:
 		velocity.y = maxf(velocity.y, -Critter.CARRY_FALL)
 
-	var input := Vector2.ZERO if Game.talking else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO if Game.talking or Game.building else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis_yaw := Basis(Vector3.UP, _yaw)
 	var dir := (basis_yaw * Vector3(input.x, 0, input.y))
 	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null

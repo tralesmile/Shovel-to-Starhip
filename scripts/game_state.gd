@@ -294,6 +294,14 @@ var heat: float = 0.0           ## 0..MAX_HEAT, rises when witnesses sound the a
 
 var goat_friend := false   ## the goat is tamed (restored from the goat's own save entry)
 var car_owned: bool = false
+## Soapbox Garage (see SoapDesign): the build, the spare-parts bin, bits lying in the world.
+var soap_design: Array = []
+var soap_blueprint: Array = []   ## the last build you drove, for quick repairs
+var soap_stock: Dictionary = {}
+var soap_loose: Dictionary = {}  ## knocked off in a crash and not yet gathered
+var soap_gift := false           ## Gran's starter crate has been handed over
+var soap_best_jump := 0.0        ## metres
+var building := false            ## the garage editor is open (not saved)
 var stash: Dictionary = {}  ## shared contents of every Storage Chest (Gran's magic stash)
 var friends: Dictionary = {}  ## townsfolk name -> friendship record (see Friendship)
 var parcels: Array = []       ## unopened doorstep parcels: {"from", "items"}
@@ -928,6 +936,12 @@ func to_dict() -> Dictionary:
 		"fence_sold_today": fence_sold_today,
 		"reputation": reputation,
 		"car_owned": car_owned,
+		"soap_design": soap_design.duplicate(true),
+		"soap_blueprint": soap_blueprint.duplicate(true),
+		"soap_stock": soap_stock.duplicate(),
+		"soap_loose": soap_loose.duplicate(),
+		"soap_gift": soap_gift,
+		"soap_best_jump": soap_best_jump,
 		"car_parts": car_parts,
 		"car_damage": car_damage,
 		"story_act": story_act,
@@ -984,6 +998,19 @@ func from_dict(data: Dictionary) -> void:
 	reputation = float(data.get("reputation", 0.0))
 	fence_sold_today = int(data.get("fence_sold_today", 0))
 	car_owned = bool(data.get("car_owned", false))
+	soap_design = SoapDesign.sanitize(data.get("soap_design", []))
+	soap_blueprint = SoapDesign.sanitize(data.get("soap_blueprint", []))
+	# Bits that were still on the ground when you quit are waiting in the bin.
+	soap_stock = {}
+	for key in ["soap_stock", "soap_loose"]:
+		var bin: Dictionary = data.get(key, {})
+		for k in bin.keys():
+			if SoapDesign.PARTS.has(k) and int(bin[k]) > 0:
+				soap_stock[str(k)] = int(soap_stock.get(k, 0)) + int(bin[k])
+	soap_loose = {}
+	soap_gift = bool(data.get("soap_gift", false))
+	soap_best_jump = clampf(float(data.get("soap_best_jump", 0.0)), 0.0, 500.0)
+	building = false
 	car_parts = data.get("car_parts", [])
 	car_damage = clampf(float(data.get("car_damage", 0.0)), 0.0, 1.0)
 	story_act = clampi(int(data.get("story_act", 0)), 0, Story.act_count())

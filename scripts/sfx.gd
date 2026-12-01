@@ -160,6 +160,10 @@ static func make_rumble() -> AudioStreamWAV:
 
 func _update_engine(pl: Node) -> void:
 	var car = pl.get("vehicle") if pl != null else null
+	if car == null and pl != null:
+		var ride = pl.get("soapbox")
+		if ride != null and is_instance_valid(ride) and SoapDesign.count_of(ride.design, "motor") > 0:
+			car = ride
 	if car == null:
 		if _engine != null and _engine.playing:
 			_engine.stop()
@@ -188,7 +192,7 @@ static func play_on(node: Node, kind: String, pitch_mult: float = 1.0) -> void:
 func _process(delta: float) -> void:
 	var pl := get_tree().get_first_node_in_group("player")
 	_update_engine(pl)
-	if pl == null or not (pl is CharacterBody3D) or pl.get("vehicle") != null:
+	if pl == null or not (pl is CharacterBody3D) or pl.get("vehicle") != null or pl.get("soapbox") != null:
 		return
 	var flat := Vector2(pl.velocity.x, pl.velocity.z).length()
 	if pl.is_on_floor() and flat > 1.0:

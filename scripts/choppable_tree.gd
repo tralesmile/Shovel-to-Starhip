@@ -293,7 +293,7 @@ func _crush(game: GameState, dir: Vector3) -> void:
 	if tree == null:
 		return
 	var pl := tree.get_first_node_in_group("player") as Node3D
-	if pl != null and pl.has_method("timber_bonk") and pl.vehicle == null and pl.mount == null and FX.in_fall_zone(global_position, dir, pl.global_position, 4.6, 0.9):
+	if pl != null and pl.has_method("timber_bonk") and pl.vehicle == null and pl.soapbox == null and pl.mount == null and FX.in_fall_zone(global_position, dir, pl.global_position, 4.6, 0.9):
 		pl.timber_bonk(dir.cross(Vector3.UP))
 		game.say("BONK! The tree won that round.")
 	for n in tree.get_nodes_in_group("huntable"):

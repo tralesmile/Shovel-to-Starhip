@@ -15,3 +15,6 @@ Run 42 (2026-12-01): deer and stag, antler/hide/drumstick pick-ups, turnip bait 
   No third-party assets added.
 
 Run 41 (2026-11-30): Bonk Bow, plunger arrows, Sir Snortsalot, hoofprint trail, mud wallow and aim marker are all original code-built models and shaders; sounds reuse the procedural synth. No third-party assets added.
+
+Run 44 (2026-12-01): Soapbox Garage part models, pad, ramp, hologram, blueprint and balloon shaders are original code-built work; sounds reuse the procedural synth. The seated pose is the animation already in the KayKit character pack credited above. No third-party assets added.
+

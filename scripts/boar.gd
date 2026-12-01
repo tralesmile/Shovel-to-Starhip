@@ -480,7 +480,7 @@ func _charge_step(dist: float, pl: Node3D) -> void:
 	if _fx_t <= 0.0:
 		_fx_t = 0.07
 		FX.burst(get_parent(), global_position - f * 0.5 + Vector3(0, 0.12, 0), Color(0.72, 0.6, 0.4), 6, 0.15, 2.0, -3.0, "sphere", 70.0)
-	if pl != null and not _tossed and pl.get("vehicle") == null:
+	if pl != null and not _tossed and pl.get("vehicle") == null and pl.get("soapbox") == null:
 		var rel := pl.global_position - global_position
 		if charge_catches(rel, f):
 			_tossed = true

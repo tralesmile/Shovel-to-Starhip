@@ -27,6 +27,7 @@ func _run() -> void:
 		"test_hen_pen_rules", "test_hen_house",
 		"test_bow_rules", "test_bow_crafting_and_slot", "test_boar_rules", "test_boar_fight",
 		"test_bounce_cap_rules", "test_glowcap_hollow", "test_glowcap_gather", "test_glowcap_crafting",
+		"test_soap_design_rules", "test_soap_parts_bin", "test_soap_handling_math", "test_soap_garage_editor",
 		"test_wind_and_senses", "test_deer_rules", "test_deer_herd", "test_bait_pile",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
@@ -82,6 +83,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_shroom_on_real_ground() == true, "test_shroom_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_soapbox_on_real_ground() == true, "test_soapbox_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -5759,4 +5763,328 @@ func test_shroom_on_real_ground() -> bool:
 		elif touched:
 			rebound = maxf(rebound, ball.global_position.y)
 	check(touched and rebound > 2.0, "things dropped on a cap spring back up (%.2f)" % rebound)
+	return true
+
+
+# ---------------------------------------------------------------- soapbox garage
+
+func _soap(rows: Array) -> Array:
+	var out: Array = []
+	for r in rows:
+		out.append(SoapDesign.part(r[0], Vector3i(r[1], r[2], r[3])))
+	return out
+
+
+func test_soap_design_rules() -> bool:
+	for k in SoapDesign.ORDER:
+		check(SoapDesign.PARTS.has(k), "part exists: " + k)
+		for id in SoapDesign.PARTS[k]["cost"]:
+			check(GameState.ITEMS.has(id), "part cost is a real item: " + id)
+		var n := SoapParts.build(k, Vector3i(1, 0, 0))
+		check(n.get_child_count() > 0, "part has a model: " + k)
+		n.free()
+	var d: Array = []
+	check(SoapDesign.place_problem(d, "wheel", Vector3i.ZERO) != "", "cannot start with a wheel")
+	check(SoapDesign.place_problem(d, "frame", Vector3i.ZERO) == "", "a deck starts a build")
+	d = _soap([["frame", 0, 0, 0]])
+	check(SoapDesign.place_problem(d, "wheel", Vector3i(1, 0, 0)) == "", "wheel on the side")
+	check(SoapDesign.place_problem(d, "wheel", Vector3i(0, 0, 1)) != "", "no wheel on the nose")
+	check(SoapDesign.place_problem(d, "wheel", Vector3i(0, 1, 0)) != "", "no wheel on top")
+	check(SoapDesign.place_problem(d, "balloon", Vector3i(0, 1, 0)) == "", "balloon on top")
+	check(SoapDesign.place_problem(d, "balloon", Vector3i(1, 0, 0)) != "", "no balloon on the side")
+	check(SoapDesign.place_problem(d, "frame", Vector3i(2, 0, 0)) != "", "no floating decks")
+	check(SoapDesign.place_problem(d, "frame", Vector3i(0, 0, 0)) != "", "no doubles")
+	check(SoapDesign.place_problem(d, "frame", Vector3i(0, 0, 9)) != "", "inside the build deck")
+	var seated := _soap([["seat", 0, 0, 0]])
+	check(SoapDesign.place_problem(seated, "seat", Vector3i(0, 0, 1)) != "", "only one seat")
+	var classic := SoapDesign.classic()
+	check(SoapDesign.sanitize(classic).size() == classic.size(), "Gran's Classic is a legal build")
+	var rebuilt: Array = []
+	for p in [classic[1], classic[0], classic[2], classic[3], classic[4], classic[5], classic[6]]:
+		check(SoapDesign.place_problem(rebuilt, p["k"], SoapDesign.cell_of(p)) == "", "classic bolts together part by part")
+		rebuilt.append(p)
+	var cut := SoapDesign.remove_at(classic, Vector3i(0, 0, -1))
+	check((cut["removed"] as Array).size() == 3 and (cut["design"] as Array).size() == 4, "pulling a deck takes its wheels with it")
+	check((SoapDesign.remove_at(classic, Vector3i(2, 2, 2))["removed"] as Array).is_empty(), "removing nothing is harmless")
+	var junk := [{"k": "laser", "x": 0, "y": 0, "z": 0}, "nonsense", {"k": "seat", "x": 0, "y": 0, "z": 0},
+		{"k": "seat", "x": 0, "y": 0, "z": 1}, {"k": "frame", "x": 2, "y": 2, "z": 3}, {"k": "frame", "x": 40, "y": 0, "z": 0}]
+	check(SoapDesign.sanitize(junk).size() == 1, "junk, spare seats and floating bits are dropped")
+	check(SoapDesign.sanitize(null).is_empty(), "a missing design is empty")
+	return true
+
+
+func test_soap_parts_bin() -> bool:
+	check(not SoapDesign.take_part("frame", game), "empty bin and pockets: no part")
+	game.add_item("plank", 1)
+	game.stash["plank"] = 2
+	check(SoapDesign.take_part("frame", game) and game.count("plank") == 0, "crafted from pockets first")
+	check(SoapDesign.take_part("frame", game) and int(game.stash.get("plank", 0)) == 1, "then from the chest")
+	SoapDesign.return_part("frame", game)
+	check(SoapDesign.price_of("frame", game.soap_stock).is_empty(), "a returned part is a free spare")
+	check(SoapDesign.take_part("frame", game) and int(game.stash.get("plank", 0)) == 1, "spares are used before materials")
+	check(game.count("plank") == 0, "returning parts never mints materials")
+	# Blueprints are all-or-nothing.
+	game.soap_stock = {"frame": 1}
+	var why := SoapDesign.apply_blueprint(SoapDesign.classic(), game)
+	check(why.begins_with("Still need") and game.soap_design.is_empty() and game.soap_stock == {"frame": 1}, "a short blueprint changes nothing")
+	game.soap_stock = SoapDesign.STARTER_STOCK.duplicate()
+	check(SoapDesign.apply_blueprint(SoapDesign.classic(), game) == "", "Gran's crate covers Gran's Classic")
+	check(game.soap_design.size() == 7 and int(game.soap_stock["wheel"]) == 0, "and uses it up")
+	check(SoapDesign.apply_blueprint(SoapDesign.classic(), game) == "", "rebuilding reuses the parts already on the car")
+	check(SoapDesign.apply_blueprint([], game) != "", "no empty blueprint")
+	# Jump prizes pay once each.
+	check(SoapDesign.prizes_between(0.0, 4.0).is_empty(), "a small hop wins nothing")
+	check(SoapDesign.prizes_between(0.0, 10.0).size() == 2, "a big first jump wins two")
+	check(SoapDesign.prizes_between(10.0, 12.0).is_empty(), "no double paying")
+	# Save and load, including bits left lying on the ground.
+	game.soap_blueprint = SoapDesign.classic()
+	game.soap_stock = {"frame": 1}
+	game.soap_loose = {"wheel": 2}
+	game.soap_gift = true
+	game.soap_best_jump = 11.5
+	var data = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.from_dict(data)
+	check(game.soap_design.size() == 7 and game.soap_blueprint.size() == 7, "design survives a save")
+	check(int(game.soap_stock.get("wheel", 0)) == 2 and int(game.soap_stock.get("frame", 0)) == 1, "loose bits are in the bin after a load")
+	check(game.soap_loose.is_empty() and game.soap_gift and absf(game.soap_best_jump - 11.5) < 0.01, "gift and best jump saved")
+	game.new_game(false)
+	check(game.soap_design.is_empty() and game.soap_stock.is_empty() and not game.soap_gift and game.soap_best_jump == 0.0, "new game empties the garage")
+	return true
+
+
+func test_soap_handling_math() -> bool:
+	var classic := SoapDesign.classic()
+	var s := SoapDesign.stats(classic)
+	check(s["wheels"] == 4 and absf(float(s["track"]) - 1.2) < 0.01 and absf(float(s["base"]) - 1.2) < 0.01, "wheel footprint")
+	check(float(s["tip_deg"]) > 38.0 and absf((s["com"] as Vector3).x) < 0.001, "the classic is steady and balanced")
+	var tall := classic.duplicate(true)
+	tall.append(SoapDesign.part("motor", Vector3i(0, 1, 0)))
+	tall.append(SoapDesign.part("motor", Vector3i(0, 2, 0)))
+	check(float(SoapDesign.stats(tall)["tip_deg"]) < float(s["tip_deg"]), "stacking weight high makes it tippier")
+	check(SoapDesign.top_speed(tall) > SoapDesign.top_speed(classic) and SoapDesign.drive_force(tall) > SoapDesign.drive_force(classic), "motors push harder")
+	var floaty := classic.duplicate(true)
+	for z in [-1, 1]:
+		floaty.append(SoapDesign.part("balloon", Vector3i(0, 1, z)))
+	check(SoapDesign.lift_fraction(floaty) > 0.3 and SoapDesign.lift_fraction(floaty) <= SoapDesign.MAX_LIFT_FRACTION, "balloons carry weight, capped")
+	var straight := classic.duplicate(true)
+	straight.append(SoapDesign.part("rocket", Vector3i(0, 0, -2)))
+	var wonky := classic.duplicate(true)
+	wonky.append(SoapDesign.part("rocket", Vector3i(1, 0, 0)))
+	check(absf(SoapDesign.rocket_spin(straight)) < 0.05 and absf(SoapDesign.rocket_spin(wonky)) > 0.25, "an off-centre rocket spins you")
+	check(SoapDesign.verdict(wonky).contains("pirouette"), "and the garage warns you")
+	check(SoapDesign.verdict([]).contains("Seat") and SoapDesign.verdict(_soap([["seat", 0, 0, 0]])).contains("sledge"), "verdicts")
+	check(SoapDesign.thrust_dir(0).z > 0.9 and SoapDesign.thrust_dir(5).x > 0.9 and SoapDesign.thrust_dir(2).z < -0.9, "rocket facing")
+	var spring := Soapbox.spring_for(100.0, 4)
+	check(absf(spring.x * Soapbox.SAG * 4.0 - 100.0 * SoapDesign.GRAVITY) < 0.1 and spring.y > 0.0, "four springs hold the weight at the sag height")
+	check(Soapbox.drive_push(400.0, 10.0, 0.0, 1.0) == 400.0 and Soapbox.drive_push(400.0, 10.0, 10.0, 1.0) == 0.0, "push fades to nothing at top speed")
+	check(Soapbox.drive_push(400.0, 10.0, 0.0, -1.0) < 0.0 and Soapbox.drive_push(400.0, 10.0, 3.0, 0.0) == 0.0, "reverse and coast")
+	check(Soapbox.steer_angle(1.0, 0.0) < 0.0 and absf(Soapbox.steer_angle(1.0, 15.0)) < absf(Soapbox.steer_angle(1.0, 0.0)), "steering eases off at speed")
+	check(Soapbox.parts_lost(5.0) == 0 and Soapbox.parts_lost(6.5) == 1 and Soapbox.parts_lost(30.0) == 3, "harder hits lose more")
+	var up := Vector3(0, 8, 0)
+	check(Soapbox.impact_strength(up, true, 0) < Soapbox.parts_lost(100.0) * 4.0 and Soapbox.parts_lost(Soapbox.impact_strength(up, true, 0)) == 0, "springs forgive a landing")
+	check(Soapbox.parts_lost(Soapbox.impact_strength(up, false, 0)) > 0, "landing on your head does not")
+	check(Soapbox.impact_strength(Vector3(7, 0, 0), true, 4) < 7.0, "wagon wheels shrug off bumps")
+	var hit := Soapbox.break_off(classic, Vector3(0, 0, 1), 1)
+	check((hit["broken"] as Array).size() == 1 and hit["broken"][0]["k"] == "wheel" and int(hit["broken"][0]["z"]) == 1, "a nose-on crash takes a front wheel")
+	var wreck := Soapbox.break_off(classic, Vector3(0, 0, 1), 40)
+	check(SoapDesign.count_of(wreck["design"], "seat") == 1 and (wreck["design"] as Array).size() + (wreck["broken"] as Array).size() == 7, "the seat never breaks and no part is lost")
+	check(SoapGarage.lamp_energy(0.5) < 0.01 and SoapGarage.lamp_energy(0.95) > 2.0, "work lamp comes on at night")
+	check(SoapGarage.in_yard(SoapGarage.SPOT.x, SoapGarage.SPOT.y) and not SoapGarage.in_yard(0.0, 0.0), "yard stays clear")
+	return true
+
+
+func test_soap_garage_editor() -> bool:
+	check(SoapEditor.bar(0.0) == ".........." and SoapEditor.bar(0.5) == "|||||....." and SoapEditor.bar(3.0) == "||||||||||", "stat meters")
+	check(SoapEditor.cursor_step(Vector2i(0, 1), 0.0) == Vector3i(0, 0, -1), "forward is away from the camera")
+	check(SoapEditor.cursor_step(Vector2i(0, 1), PI) == Vector3i(0, 0, 1), "and follows it round")
+	check(SoapEditor.cursor_step(Vector2i(1, 0), 0.0) == Vector3i(1, 0, 0), "right is right")
+	var d := _soap([["frame", 0, 0, 0]])
+	var top := SoapEditor.pick(d, Vector3(0, 3, 0), Vector3(0, -1, 0))
+	check(top["cell"] == Vector3i(0, 1, 0) and top["hit"] == Vector3i.ZERO, "aiming at a deck's top stacks on it")
+	var flank := SoapEditor.pick(d, Vector3(3, 0, 0), Vector3(-1, 0, 0))
+	check(flank["cell"] == Vector3i(1, 0, 0), "aiming at its side puts a wheel there")
+	var floor_hit := SoapEditor.pick(d, Vector3(1.2, 3, 0.6), Vector3(0, -1, 0))
+	check(floor_hit["cell"] == Vector3i(2, 0, 1) and floor_hit["hit"].x == 99, "aiming at the floor picks that cell")
+	var garage := SoapGarage.new()
+	garage.game = game
+	root.add_child(garage)
+	var ed := garage.open_editor()
+	check(ed != null and game.building and game.soap_gift and int(game.soap_stock["wheel"]) == 4, "opening hands over Gran's crate")
+	check(garage.give_starter_stock() == false, "only once")
+	ed.set_cursor(Vector3i.ZERO)
+	ed.select("seat")
+	check(ed.place() and game.soap_design.size() == 1, "bolted the seat on")
+	check(not ed.place(), "not twice in one spot")
+	ed.select("wheel")
+	ed.set_cursor(Vector3i(1, 0, 0))
+	check(ed.place() and int(game.soap_stock["wheel"]) == 3, "wheel from the bin")
+	check(ed.remove(Vector3i(1, 0, 0)) and int(game.soap_stock["wheel"]) == 4, "and back again")
+	ed.select("motor")
+	ed.set_cursor(Vector3i(0, 0, 1))
+	check(ed.problem().begins_with("Need") and not ed.place(), "no motor without copper")
+	check(ed.use_blueprint(SoapDesign.classic()) and game.soap_design.size() == 7, "Gran's Classic button")
+	ed.clear_all()
+	check(game.soap_design.is_empty() and int(game.soap_stock["frame"]) == 5 and int(game.soap_stock["seat"]) == 1, "clear returns everything")
+	check(not ed.try_drive(), "no driving without a seat")
+	ed.use_blueprint(SoapDesign.classic())
+	garage.close_editor(false)
+	check(not game.building and garage.ride != null and garage.ride.design.size() == 7, "closing parks the ride on the pad")
+	garage._process(0.1)
+	check(garage.ride_on_pad() and garage.interact_radius == 0.0, "a parked ride owns the E prompt on the pad")
+	var bench := garage.get_node("ToolBench") as SoapBench
+	check(bench.get_prompt(game) != "", "the bench still opens the garage")
+	bench.interact(game)
+	check(garage.editor != null and garage.ride == null, "and Gran wheels the ride back")
+	garage.close_editor(false)
+	var saved := garage.to_dict()
+	check(saved.has("x") and saved.has("yaw"), "parked spot is saved")
+	garage.from_dict(saved)
+	game.built_loaded.emit()
+	check(garage.ride != null and garage.ride.global_position.distance_to(Vector3(SoapGarage.SPOT.x, 0.35, SoapGarage.SPOT.y)) < 0.3, "and restored")
+	garage.free()
+	return true
+
+
+func test_soapbox_on_real_ground() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var ground := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(300, 1, 300)
+	cs.shape = bx
+	ground.add_child(cs)
+	ground.position.y = -0.5
+	world.add_child(ground)
+	var make := func(parts: Array, at: Vector3) -> Soapbox:
+		var r := Soapbox.new()
+		r.game = game
+		r.design = parts
+		world.add_child(r)
+		r.place_at(at, 0.0)
+		return r
+	var ride: Soapbox = make.call(SoapDesign.classic(), Vector3.ZERO)
+	for f in 90:
+		await physics_frame
+	check(ride.grounded_wheels == 4 and ride.global_transform.basis.y.y > 0.99, "rests flat on four wheels")
+	check(absf(ride.global_position.y - 0.32) < 0.06, "at ride height (%.2f)" % ride.global_position.y)
+	check(Vector2(ride.global_position.x, ride.global_position.z).length() < 0.15, "parked, it stays put")
+	ride.driven = true
+	ride.in_throttle = 1.0
+	for f in 180:
+		await physics_frame
+	var pedal_speed := ride.speed
+	check(ride.global_position.z > 6.0 and pedal_speed > 4.0, "pedals it nose-first (%.1f m, %.1f m/s)" % [ride.global_position.z, pedal_speed])
+	ride.in_steer = 1.0
+	for f in 45:
+		await physics_frame
+	check(ride.global_transform.basis.z.x < -0.3 and ride.global_transform.basis.y.y > 0.95, "right is right, without tipping")
+	ride.in_steer = 0.0
+	ride.in_throttle = 0.0
+	ride.driven = false
+	for f in 150:
+		await physics_frame
+	check(ride.linear_velocity.length() < 0.2, "let go and it stops")
+	ride.queue_free()
+	# A rocket behind is much faster; the same rocket on one side swings the nose round.
+	var fast := SoapDesign.classic()
+	fast.append(SoapDesign.part("rocket", Vector3i(0, 0, -2)))
+	var racer: Soapbox = make.call(fast, Vector3(20, 0, 0))
+	var wonky := SoapDesign.classic()
+	wonky.append(SoapDesign.part("rocket", Vector3i(1, 0, 0)))
+	var spinner: Soapbox = make.call(wonky, Vector3(60, 0, 0))
+	for f in 60:
+		await physics_frame
+	for r in [racer, spinner]:
+		r.driven = true
+		r.in_boost = true
+	for f in 70:
+		await physics_frame
+	check(racer.speed > pedal_speed + 1.0 and racer.fuel < 0.7, "rocket boost (%.1f m/s)" % racer.speed)
+	check(absf(racer.global_position.x - 20.0) < 0.6, "a centred rocket flies straight")
+	check(absf(spinner.yaw()) > 0.5, "an off-centre one does not (%.2f rad)" % spinner.yaw())
+	racer.queue_free()
+	spinner.queue_free()
+	# Into a wall at speed: bits come off as real objects, then go back in the bin.
+	var wall := StaticBody3D.new()
+	var wcs := CollisionShape3D.new()
+	var wbx := BoxShape3D.new()
+	wbx.size = Vector3(6, 3, 0.5)
+	wcs.shape = wbx
+	wall.add_child(wcs)
+	wall.position = Vector3(-30, 1.5, 11)
+	world.add_child(wall)
+	var crasher: Soapbox = make.call(fast, Vector3(-30, 0, 0))
+	game.soap_design = fast.duplicate(true)
+	for f in 60:
+		await physics_frame
+	crasher.driven = true
+	crasher.in_boost = true
+	crasher.in_throttle = 1.0
+	var broke: Array = []
+	crasher.crashed.connect(func(b): broke.append_array(b))
+	for f in 150:
+		await physics_frame
+	check(not broke.is_empty(), "a fast wall hit breaks parts off")
+	check(game.soap_design.size() == fast.size() - broke.size(), "they leave the build")
+	var loose := 0
+	for k in game.soap_loose:
+		loose += int(game.soap_loose[k])
+	check(loose == broke.size() and get_nodes_in_group("soap_debris").size() == broke.size(), "and lie in the world")
+	for f in 60:
+		await physics_frame
+	var before := 0
+	for k in game.soap_stock:
+		before += int(game.soap_stock[k])
+	for b in get_nodes_in_group("soap_debris"):
+		(b as SoapDebris).gather()
+	var after := 0
+	for k in game.soap_stock:
+		after += int(game.soap_stock[k])
+	check(after - before == broke.size(), "gathering returns every part")
+	crasher.queue_free()
+	# A pogo spring hops, a balloon build falls slowly, and a flipped cart can be righted.
+	var hopper_parts := SoapDesign.classic()
+	hopper_parts.append(SoapDesign.part("spring", Vector3i(0, 0, 2)))
+	var hopper: Soapbox = make.call(hopper_parts, Vector3(-60, 0, 0))
+	for f in 80:
+		await physics_frame
+	hopper.driven = true
+	hopper.request_hop()
+	var peak := 0.0
+	for f in 90:
+		await physics_frame
+		peak = maxf(peak, hopper.global_position.y)
+	check(peak > 0.8, "the pogo spring hops (%.2f)" % peak)
+	hopper.global_transform = Transform3D(Basis(Vector3.FORWARD, PI), Vector3(-60, 1.4, 0))
+	hopper.linear_velocity = Vector3.ZERO
+	hopper.driven = false
+	for f in 120:
+		await physics_frame
+	check(hopper.is_flipped(), "on its back it counts as flipped")
+	hopper.flip_upright()
+	for f in 120:
+		await physics_frame
+	check(hopper.global_transform.basis.y.y > 0.95 and hopper.grounded_wheels >= 3, "heaved back onto its wheels")
+	# The farmer climbs in, rides along and hops out.
+	# Loaded at run time: the Player script needs the Game autoload to compile.
+	var player = load("res://scripts/player.gd").new()
+	player.position = Vector3(-58, 0.2, 0)
+	world.add_child(player)
+	await physics_frame
+	check(player.enter_soapbox(hopper) and hopper.driven and not player.is_on_foot_and_free(), "climbed in")
+	for f in 5:
+		await physics_frame
+	check(player.global_position.distance_to(hopper.seat_transform().origin) < 0.2, "sits in the tub")
+	check(player.drop_item() == false and player.start_draw() == false, "no on-foot actions while driving")
+	player.exit_soapbox()
+	check(player.soapbox == null and not hopper.driven and player.global_position.distance_to(hopper.global_position) < 3.0, "hopped out beside it")
+	player.enter_soapbox(hopper)
+	await physics_frame
+	await physics_frame
+	player.global_position = Vector3(0, 2, 8)
+	await physics_frame
+	await physics_frame
+	check(player.soapbox == null and player.global_position.distance_to(Vector3(0, 2, 8)) < 1.5, "teleporting away (arrest) lets go")
+	world.free()
 	return true
