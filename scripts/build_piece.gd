@@ -164,6 +164,10 @@ func _ready() -> void:
 		var nest := NestSpot.new()
 		nest.interact_radius = 1.4
 		add_child(nest)
+	elif def["style"] == "bait":
+		var heap := BaitSpot.new()
+		heap.interact_radius = 1.5
+		add_child(heap)
 	elif def["style"] == "scarecrow":
 		var crow := ScarecrowSpot.new()
 		crow.interact_radius = 1.4

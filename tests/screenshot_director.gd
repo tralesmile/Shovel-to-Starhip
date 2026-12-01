@@ -68,6 +68,27 @@ func _run() -> void:
 		await _hunt_before(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=d0"):
+		await _deer_before(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=d2"):
+		var herd := main.get_node("DeerHerd") as DeerHerd
+		herd.set_process(false)
+		main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+		for i in DeerHerd.GLADES.size():
+			var g: Vector2 = DeerHerd.GLADES[i]
+			herd.glade = g
+			for k in herd.deer.size():
+				herd.deer[k].reset(Vector3(g.x + (k - 1) * 2.4, 0, g.y - k * 0.8), 1.2 * k)
+				herd.deer[k].step(0.05, null)
+			await _view(p, 0.45, Vector3(g.x, 0.1, g.y + 9.0), 0.0, -0.55, 11.0, "d2_glade%d.png" % i)
+		get_tree().quit()
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=d1")):
+		await _deer_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=n0"):
 		await _town_before(p)
 		get_tree().quit()
@@ -2912,6 +2933,115 @@ func _hunt_before(p: Player) -> void:
 	var r := main.get_node("Rabbit_0") as Node3D
 	r.set_process(false)
 	await _view(p, 0.45, r.global_position + Vector3(0.6, 0.3, 5.5), 0.0, -0.25, 6.0, "a0_before.png")
+
+
+func _deer_before(p: Player) -> void:
+	Game.add_item("bonk_bow", 1)
+	Game.add_item("plunger_arrow", 20)
+	Game.set_tool(GameState.Tool.BOW)
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	await _view(p, 0.45, Vector3(-8, 0.1, -37), 0.0, -0.36, 7.5, "d0_before.png")
+
+
+func _steps(herd: DeerHerd, who: Player, n: int, dt: float = 0.05) -> void:
+	for i in n:
+		for d in herd.deer:
+			d.step(dt, who)
+		await get_tree().process_frame
+
+
+## Run 42: the deer glade, the wind you can see, bait piles and wallow mud.
+func _deer_shots(p: Player) -> void:
+	Game.day = 1
+	Game.add_item("bonk_bow", 1)
+	Game.add_item("plunger_arrow", 20)
+	Game.set_tool(GameState.Tool.BOW)
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var herd := main.get_node("DeerHerd") as DeerHerd
+	herd.refresh_day()
+	herd.set_process(false)
+	var g := Vector3(herd.glade.x, 0, herd.glade.y)
+	var w := Wind.dir_for(1)
+	var wind := Vector3(w.x, 0, w.y)
+	print("glade ", herd.glade, " wind ", Wind.compass(w))
+	# Stage them so the picture reads.
+	herd.deer[0].reset(g + Vector3(-1.8, 0, -1.0), 1.1)
+	herd.deer[1].reset(g + Vector3(1.8, 0, 0.3), -1.9)
+	herd.deer[2].reset(g + Vector3(0.2, 0, -3.2), 0.4)
+	for d in herd.deer:
+		d._wait = 30.0
+		d._head_t = 30.0
+	herd.deer[2].head_down = false
+	await _steps(herd, null, 20)
+	# a: close look at the herd.
+	await _view(p, 0.45, g + Vector3(0.4, 0.1, 4.2), 0.05, -0.3, 4.0, "d1a_herd.png")
+	# b: stalking from downwind with the breeze and your scent plume on show.
+	var back := g + wind * 13.0
+	var yaw := atan2(wind.x, wind.z)
+	await _view(p, 0.45, back + Vector3(0, 0.1, 0), yaw, -0.5, 8.5, "d1b_downwind.png")
+	# c: from upwind: the plume reaches them, they catch a whiff.
+	var up := g - wind * 9.0
+	p.global_position = up + Vector3(0, 0.1, 0)
+	await _wait(10)
+	for i in 14:
+		await _steps(herd, p, 1, 0.04)
+	await _view(p, 0.45, up + Vector3(0, 0.1, 0), yaw + PI, -0.62, 9.5, "d1c_whiff.png")
+	print("awareness ", herd.deer.map(func(d): return [d.state, snappedf(d.awareness, 0.01), d.why]))
+	# d: they bolt.
+	herd.spook(p.global_position)
+	await _steps(herd, p, 14, 0.05)
+	var mid := (herd.deer[0].position + herd.deer[1].position + herd.deer[2].position) / 3.0
+	var side := Vector3(wind.z, 0, -wind.x)
+	await _view(p, 0.45, mid + side * 6.0 + Vector3(0, 0.1, 0), atan2(side.x, side.z), -0.28, 5.0, "d1d_bound.png")
+	# e: a clean bonk and the picnic it leaves.
+	Game.deer_taken = []
+	herd.refresh_day()
+	herd.deer[1].hide_away()
+	herd.deer[2].hide_away()
+	herd.deer[0].reset(g, 1.2)
+	p.global_position = g + Vector3(0.5, 0.1, 5.0)
+	await _wait(10)
+	herd.deer[0].take_hit(Game, "arrow", Vector3(0, 0, -1))
+	for i in 10:
+		herd.deer[0].step(0.04, p)
+		await get_tree().process_frame
+	await _view(p, 0.45, g + Vector3(1.2, 0.1, 4.0), 0.25, -0.45, 4.2, "d1e_flop.png")
+	await _wait(60)
+	await _shot("d1f_loot.png")
+	# g: a bait pile brings them in.
+	Game.deer_taken = []
+	herd.refresh_day()
+	var builder := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	var bx := roundf(g.x / 2.0) * 2.0
+	var bz := roundf(g.z / 2.0) * 2.0
+	Game.add_item("bait_pile", 2)
+	builder.place("bait_pile", Vector3(bx, 0, bz), 0, Game)
+	for d in herd.deer:
+		d._head_t = 60.0
+		d.head_down = true
+	p.global_position = Vector3(60, 0.1, 60)
+	await _steps(herd, null, 150, 0.05)
+	await _view(p, 0.45, Vector3(bx + 2.6, 0.1, bz + 3.0), 0.7, -0.5, 4.6, "d1g_bait.png")
+	for d in herd.deer:
+		d.hide_away()
+	# h: Sir Snortsalot cannot resist either.
+	var boar := main.get_node("Boar") as Boar
+	boar.refresh_day()
+	boar.set_process(false)
+	var lx := roundf((boar.lair.x + 6.0) / 2.0) * 2.0
+	var lz := roundf((boar.lair.y + 4.0) / 2.0) * 2.0
+	builder.place("bait_pile", Vector3(lx, 0, lz), 0, Game)
+	for i in 160:
+		boar.step(0.05, null)
+		if i % 4 == 0:
+			await get_tree().process_frame
+	await _view(p, 0.45, Vector3(lx + 2.8, 0.1, lz + 2.8), 0.75, -0.5, 4.6, "d1h_boar_bait.png")
+	# i: roll in his wallow.
+	var lair := Vector3(boar.lair.x, 0.1, boar.lair.y)
+	p.global_position = lair
+	await _wait(10)
+	p.coat_in_mud()
+	await _view(p, 0.45, lair, PI + 0.4, -0.3, 3.6, "d1i_muddy.png")
 
 
 ## Run 41: the Bonk Bow and Sir Snortsalot. Real physics, scripted string and steps.

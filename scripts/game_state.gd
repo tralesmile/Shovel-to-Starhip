@@ -127,6 +127,11 @@ const ITEMS := {
 	"truffle": {"name": "Wallow Truffle", "buy": 0, "sell": 40},
 	"golden_truffle": {"name": "Golden Truffle", "buy": 0, "sell": 160},
 	"boar_bristle": {"name": "Boar Bristle", "buy": 0, "sell": 22},
+	"venison": {"name": "Venison", "buy": 0, "sell": 30},
+	"roast_venison": {"name": "Roast Venison", "buy": 0, "sell": 68},
+	"deer_hide": {"name": "Deer Hide", "buy": 0, "sell": 36},
+	"antler": {"name": "Shed Antler", "buy": 0, "sell": 55},
+	"bait_pile": {"name": "Turnip Bait Pile", "buy": 0, "sell": 0},
 	"storage_chest": {"name": "Storage Chest", "buy": 0, "sell": 0},
 	# Handmade presents (each is somebody's favourite).
 	"meadow_bouquet": {"name": "Meadow Bouquet", "buy": 0, "sell": 20},
@@ -211,6 +216,7 @@ const RECIPES := [
 	{"id": "veggie_pie", "name": "Veggie Pie (gift)", "in": {"carrot": 1, "turnip": 1, "egg": 1}, "out": {"veggie_pie": 1}},
 	{"id": "bonk_bow", "name": "Gran's Bonk Bow", "in": {"plank": 3, "hay": 2, "stone": 1}, "out": {"bonk_bow": 1}, "once": true},
 	{"id": "plunger_arrow", "name": "Plunger Arrows x6", "in": {"wood": 1, "stone": 1}, "out": {"plunger_arrow": 6}},
+	{"id": "bait_pile", "name": "Turnip Bait Pile", "in": {"turnip": 2, "hay": 2}, "out": {"bait_pile": 1}},
 	{"id": "longshot_string", "name": "Longshot Bowstring", "in": {"boar_bristle": 2, "sunmint": 1}, "out": {"longshot_string": 1}, "once": true},
 ]
 
@@ -223,13 +229,14 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "firefly_jar": 2.0,
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
-	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05}
+	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
+	"venison": 0.8, "roast_venison": 0.8, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags
 
 ## Raw -> cooked at a campfire (pure data, tested).
-const COOKABLE := {"rabbit_meat": "cooked_meat"}
+const COOKABLE := {"rabbit_meat": "cooked_meat", "venison": "roast_venison"}
 const COOK_TIME := 3.0
 ## Furnace smelting (Terraria-style station tier): 1 ore + 1 wood fuel -> 1 ingot in 4s (workbench hand-smelting needs 2 ore).
 ## Anvil (Terraria-style tier): hammer ingots into hull plates, 3 strikes. Cheaper than the workbench plate (no planks, 2 ingots).
@@ -288,6 +295,8 @@ var ship_unlocked: Array = []    ## "slot:id" parts already paid for (saved)
 var moon_landings: int = 0       ## saved
 var boar_beaten_day := -1   ## Sir Snortsalot sulks for the rest of the day he loses
 var boar_wins := 0
+var deer_day := -1            ## the day `deer_taken` belongs to
+var deer_taken: Array = []     ## herd members already bonked today
 var moon_flag := false           ## flag planted (saved)
 var ending := ""                 ## "hero" / "outlaw" once the Moon is reached (saved)
 var meadow_cut: Dictionary = {}  ## cut grass tuft index (as text) -> day it was cut (saved)
@@ -491,7 +500,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow"]
+const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).
@@ -919,6 +928,8 @@ func to_dict() -> Dictionary:
 		"moon_flag": moon_flag,
 		"boar_beaten_day": boar_beaten_day,
 		"boar_wins": boar_wins,
+		"deer_day": deer_day,
+		"deer_taken": deer_taken.duplicate(),
 		"ending": ending,
 		"stash": stash,
 		"friends": friends.duplicate(true),
@@ -935,6 +946,10 @@ func from_dict(data: Dictionary) -> void:
 	goat_friend = false
 	boar_beaten_day = int(data.get("boar_beaten_day", -1))
 	boar_wins = int(data.get("boar_wins", 0))
+	deer_day = int(data.get("deer_day", -1))
+	deer_taken = []
+	for k in data.get("deer_taken", []):
+		deer_taken.append(int(k))
 	money = int(data.get("money", 50))
 	inventory = {}
 	var inv: Dictionary = data.get("inventory", {})

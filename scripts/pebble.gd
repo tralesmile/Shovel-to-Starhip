@@ -108,6 +108,13 @@ func _physics_process(delta: float) -> void:
 			game.shake.emit(0.15)
 			_pop(end, Color(1, 1, 1))
 			return
+	for n3 in get_tree().get_nodes_in_group("deer"):
+		var deer := n3 as Deer
+		if deer.can_be_hit() and (deer.hit_by(end) or deer.hit_by((start + end) * 0.5)):
+			deer.take_hit(game, "pebble", vel)
+			FX.hit_stop(get_tree(), 0.4)
+			_pop(end, Color(1, 1, 1))
+			return
 	for n2 in get_tree().get_nodes_in_group("goose"):
 		var goose := n2 as Goose
 		if goose.bonkable() and (hits_target(end, goose.global_position, Goose.HIT_RADIUS) or hits_target((start + end) * 0.5, goose.global_position, Goose.HIT_RADIUS)):

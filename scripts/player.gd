@@ -495,6 +495,44 @@ func _bow_input_held() -> bool:
 var _flip := 0.0
 
 
+var muddy_time := 0.0        ## coated in wallow mud: animals can hardly smell you
+var _mud_coat: Node3D
+
+
+func coat_in_mud() -> void:
+	muddy_time = Wind.MUD_TIME
+	if _mud_coat == null:
+		_mud_coat = Node3D.new()
+		_model.add_child(_mud_coat)
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://scripts/shaders/mud.gdshader")
+		for k in 16:
+			var a := k * 2.39996
+			var y := 0.25 + fposmod(k * 0.317, 1.0) * 1.15
+			var blot := Art.sphere(0.07 + 0.035 * (k % 3), Color(0.3, 0.19, 0.1), 4, 8)
+			var r := 0.32 if y < 1.1 else 0.39
+			blot.position = Vector3(cos(a) * r, y, sin(a) * r)
+			blot.basis = Basis(Vector3.UP, PI * 0.5 - a) * Basis.from_scale(Vector3(1.0, 0.8, 0.32))
+			_mud_coat.add_child(blot)
+	_mud_coat.visible = true
+	if is_inside_tree():
+		FX.burst(get_parent(), global_position + Vector3(0, 0.5, 0), Color(0.34, 0.21, 0.11), 26, 0.12, 3.6, -8.0, "sphere", 150.0)
+		Sfx.play_on(self, "splash", 0.7)
+	Game.shake.emit(0.12)
+	Game.say("SQUELCH. You are one with the wallow. Animals can barely smell you for a while.")
+
+
+func _mud_tick(delta: float) -> void:
+	if muddy_time > 0.0:
+		muddy_time = maxf(0.0, muddy_time - delta)
+		if muddy_time <= 0.0:
+			_mud_coat.visible = false
+			Game.say("The last of the mud flakes off. You smell like you again.")
+	var boar := get_parent().get_node_or_null("Boar") as Boar
+	if boar != null and boar.state in ["gone", "root"] and Wind.can_roll_in_mud(global_position, boar.lair, crouching, muddy_time):
+		coat_in_mud()
+
+
 ## Sir Snortsalot got you: up and over you go. Something falls out of your pockets.
 func boar_toss(v: Vector3) -> void:
 	cancel_draw()
@@ -1297,6 +1335,14 @@ func _use() -> void:
 				FX.hit_stop(get_tree(), 0.55)
 				Game.shake.emit(0.3)
 			return
+	if _action_time <= 0.0 and Game.current_tool != GameState.Tool.BUILD:
+		var deer := _deer_ahead()
+		if deer != null:
+			var td := deer.global_position - global_position
+			_model.rotation.y = atan2(td.x, td.z)
+			play_action("1H_Melee_Attack_Chop", 0.55)
+			deer.take_hit(Game, "swing", td)
+			return
 	if target == null and _action_time <= 0.0:
 		var rb := _rabbit_ahead()
 		if rb != null:
@@ -1481,6 +1527,17 @@ func _boar_ahead() -> Boar:
 	return null
 
 
+## A deer within swinging reach in front of you (you have to be very sneaky).
+func _deer_ahead() -> Deer:
+	var forward := Vector3(sin(_model.rotation.y), 0, cos(_model.rotation.y))
+	var probe := global_position + forward * 0.9
+	for n in get_tree().get_nodes_in_group("deer"):
+		var d := n as Deer
+		if d.can_be_hit() and Vector2(probe.x - d.global_position.x, probe.z - d.global_position.z).length() < 1.35:
+			return d
+	return null
+
+
 ## The goose, if she is on the ground within swatting reach in front of you.
 func _goose_ahead() -> Goose:
 	var forward := Vector3(sin(_model.rotation.y), 0, cos(_model.rotation.y))
@@ -1628,6 +1685,7 @@ func _physics_process(delta: float) -> void:
 	var basis_yaw := Basis(Vector3.UP, _yaw)
 	var dir := (basis_yaw * Vector3(input.x, 0, input.y))
 	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null
+	_mud_tick(delta)
 	var sr := FX.stamina_step(stamina, Input.is_action_pressed("sprint") and not crouching, dir.length() > 0.01, winded, delta)
 	stamina = FX.rested_stamina(stamina, sr["stamina"], Game.rested)
 	if sr["winded"] and not winded:

@@ -74,6 +74,9 @@ func _ready() -> void:
 	var boar := Boar.new()
 	boar.game = Game
 	add_child(boar)
+	var herd := DeerHerd.new()
+	herd.game = Game
+	add_child(herd)
 	_build_lamps()
 	_build_bounds()
 	Graphics.apply_high(env, sun)
@@ -126,10 +129,13 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--launch-ready"):
 		_playtest_launch_ready()
 	boar.refresh_day()   # the loaded day decides his wallow
+	herd.refresh_day()
 	if OS.get_cmdline_user_args().has("--goose"):
 		_playtest_goose()
 	if OS.get_cmdline_user_args().has("--hunt"):
 		_playtest_hunt()
+	if OS.get_cmdline_user_args().has("--deer"):
+		_playtest_deer()
 	if OS.get_cmdline_user_args().has("--muncher"):
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--sawmill"):
@@ -184,6 +190,26 @@ func _playtest_hunt() -> void:
 	player._yaw = atan2(-(boar.lair.x - near.x), -(boar.lair.y - near.y))
 	Game.set_tool(GameState.Tool.BOW)
 	Game.say("HUNT: [click] hold to draw, release to loose. Follow the hoofprints.")
+
+
+## Playtest shortcut (run with  -- --deer): bow, arrows, bait to place, and you stand
+## downwind of today's glade.
+func _playtest_deer() -> void:
+	if Game.count("bonk_bow") == 0:
+		Game.add_item("bonk_bow", 1)
+	Game.add_item("plunger_arrow", maxi(0, 18 - Game.count("plunger_arrow")))
+	Game.add_item("bait_pile", maxi(0, 3 - Game.count("bait_pile")))
+	Game.deer_taken = []
+	var herd := get_node("DeerHerd") as DeerHerd
+	herd.refresh_day()
+	var wind := Wind.dir_for(Game.day)
+	var at := herd.glade + wind * 20.0     # the wind carries your smell away from them
+	if not Deer.walkable(at.x, at.y):
+		at = herd.glade * 0.55
+	player.position = Vector3(at.x, Critter.ground_y(at.x, at.y) + 0.5, at.y)
+	player._yaw = atan2(-(herd.glade.x - at.x), -(herd.glade.y - at.y))
+	Game.set_tool(GameState.Tool.BOW)
+	Game.say("DEER: crouch [C] to creep, move while heads are down, and mind which way the seeds drift.")
 
 
 ## Playtest shortcut (run with  -- --goose): ripe crops, a scarecrow to place and Lady

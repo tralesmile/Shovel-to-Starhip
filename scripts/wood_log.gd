@@ -90,6 +90,15 @@ func _ready() -> void:
 	if item_id == "plunger_arrow":
 		_build_loose_arrow()
 		return
+	if item_id == "antler":
+		_build_antler()
+		return
+	if item_id == "deer_hide":
+		_build_hide()
+		return
+	if item_id == "venison" or item_id == "roast_venison":
+		_build_drumstick()
+		return
 	if BuildWorld.PIECES.has(item_id):
 		_build_bundle()
 		return
@@ -269,6 +278,82 @@ func _build_truffle() -> void:
 		add_child(lump)
 
 
+## A shed antler: a curved beam with three tines.
+func _build_antler() -> void:
+	mass = 0.35
+	angular_damp = 3.0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.5, 0.12, 0.3)
+	cs.shape = bx
+	add_child(cs)
+	var c := drop_color(item_id)
+	var path := [Vector3(-0.24, 0, -0.04), Vector3(-0.08, 0, 0.02), Vector3(0.09, 0, 0.03), Vector3(0.24, 0.01, -0.03)]
+	for k in 3:
+		add_child(_horn(path[k], path[k + 1], 0.035 - k * 0.008, 0.03 - k * 0.008, c.darkened(0.14 - k * 0.07)))
+	for k in 3:
+		var from: Vector3 = path[k + 1] if k < 2 else path[1]
+		add_child(_horn(from, from + Vector3(0.05, 0.03, 0.15 - k * 0.025), 0.022, 0.004, c.lightened(0.15)))
+
+
+static func _horn(a: Vector3, b: Vector3, ra: float, rb: float, col: Color) -> MeshInstance3D:
+	var mi := Art.cylinder(rb, ra, a.distance_to(b), col, 7)
+	var y := (b - a).normalized()
+	var z := (Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.BACK).cross(y).normalized()
+	mi.transform = Transform3D(Basis(y.cross(z).normalized(), y, z), (a + b) * 0.5)
+	return mi
+
+
+## A soft rolled-up hide, spots on the outside, tied with twine.
+func _build_hide() -> void:
+	mass = 0.5
+	angular_damp = 3.0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.46, 0.22, 0.22)
+	cs.shape = bx
+	add_child(cs)
+	var roll := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.11
+	cm.bottom_radius = 0.11
+	cm.height = 0.44
+	cm.radial_segments = 14
+	roll.mesh = cm
+	roll.material_override = AnimalRig.coat(drop_color(item_id), Color(1.0, 0.95, 0.82), 0.22, 17.0, 6.0)
+	roll.rotation.z = PI * 0.5
+	add_child(roll)
+	for sx in [-0.221, 0.221]:
+		var end := Art.cylinder(0.075, 0.075, 0.006, Color(0.96, 0.84, 0.66), 12)
+		end.rotation.z = PI * 0.5
+		end.position.x = sx
+		add_child(end)
+		var tie := Art.cylinder(0.117, 0.117, 0.03, Color(0.52, 0.34, 0.16), 14)
+		tie.rotation.z = PI * 0.5
+		tie.position.x = sx * 0.55
+		add_child(tie)
+
+
+## A cartoon drumstick: a plump cut on a white bone.
+func _build_drumstick() -> void:
+	mass = 0.35
+	angular_damp = 3.0
+	var cs := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.15
+	cs.shape = ball
+	add_child(cs)
+	var meat := Art.sphere(0.15, drop_color(item_id), 8, 12)
+	meat.scale = Vector3(1.25, 0.95, 0.95)
+	add_child(meat)
+	var bone := Color(0.98, 0.95, 0.86)
+	add_child(_horn(Vector3(0.12, 0, 0), Vector3(0.3, 0, 0), 0.035, 0.03, bone))
+	for sz2 in [-0.035, 0.035]:
+		var knob := Art.sphere(0.045, bone, 5, 8)
+		knob.position = Vector3(0.31, 0, sz2)
+		add_child(knob)
+
+
 ## A little tuft of stiff boar hair tied with red twine.
 func _build_bristle() -> void:
 	mass = 0.25
@@ -346,6 +431,10 @@ static func drop_color(id: String) -> Color:
 		"hay": return Color(0.93, 0.78, 0.3)
 		"sunmint": return Color(0.45, 0.95, 0.65)
 		"goose_feather": return Color(0.97, 0.96, 0.92)
+		"venison": return Color(0.78, 0.26, 0.28)
+		"roast_venison": return Color(0.55, 0.28, 0.14)
+		"deer_hide": return Color(0.7, 0.47, 0.25)
+		"antler": return Color(0.93, 0.86, 0.68)
 		"truffle": return Color(0.3, 0.2, 0.16)
 		"golden_truffle": return Color(1.0, 0.78, 0.2)
 		"boar_bristle": return Color(0.24, 0.14, 0.1)
@@ -367,7 +456,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler"]
 
 
 ## Pure (tested): things that come out of a rock and look like it.

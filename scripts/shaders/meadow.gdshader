@@ -10,6 +10,7 @@ uniform vec4 benders[12];          // xyz = world position, w = radius (0 = unus
 uniform float bend_power[12];      // 0..1 strength (the wake fades out)
 uniform vec4 shock;                // x, z, wave radius, strength
 uniform float wind_strength = 1.0; // weather pushes this up
+uniform vec2 wind_dir = vec2(0.92, 0.39); // the day's breeze (Wind.dir_for)
 uniform vec3 root_color : source_color = vec3(0.19, 0.40, 0.21);
 uniform vec3 tip_color : source_color = vec3(0.52, 0.74, 0.30);
 uniform vec3 dry_color : source_color = vec3(0.86, 0.76, 0.36);
@@ -51,10 +52,10 @@ void vertex() {
 		float bendy = UV.y * UV.y;   // roots stay put, tips swing
 		float loose = cut > 0.5 ? 0.15 : 1.0;
 		// Gusts: soft noise bands rolling downwind across the whole field.
-		float gust = smoothstep(0.45, 0.85, vnoise(wpos.xz * 0.11 - vec2(TIME * 0.85, TIME * 0.35)));
+		float gust = smoothstep(0.45, 0.85, vnoise(wpos.xz * 0.11 - wind_dir * TIME * 0.92));
 		gust_v = gust * bendy;
 		float flutter = sin(TIME * 2.3 + wpos.x * 1.7 + wpos.z * 1.3) * 0.05;
-		vec2 push = vec2(1.0, 0.42) * (flutter + gust * 0.26) * wind_strength * loose;
+		vec2 push = wind_dir * 1.08 * (flutter + gust * 0.26) * wind_strength * loose;
 		float squash = gust * 0.06 * loose;
 		for (int i = 0; i < 12; i++) {
 			vec4 b = benders[i];

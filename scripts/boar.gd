@@ -23,6 +23,7 @@ const STUN_TIME := 3.8
 const GLOAT_TIME := 1.7
 const FLOP_TIME := 2.6
 const SULK_TIME := 4.5
+const LURE_RANGE := 16.0      ## metres from the wallow that bait still tempts him
 const HIT_RADIUS := 0.78
 const TOSS_REACH := 0.95
 const CLEAR_HEIGHT := 0.8     ## feet this high above the ground sail right over him
@@ -53,6 +54,8 @@ var _flinch := 0.0
 var _tossed := false
 var _told_trail := false
 var _roll := 0.0
+var luring := false           ## off to a bait pile: too busy to look around much
+var _bite_t := 2.0
 
 
 ## Pure (tested): which wallow he picks on a given day.
@@ -399,7 +402,7 @@ func _notice_for(pl: Node3D) -> float:
 		sprinting = Vector2((pl as CharacterBody3D).velocity.x, (pl as CharacterBody3D).velocity.z).length() > 6.0
 	if pl.get("vehicle") != null:
 		return 0.0
-	return notice_range(crouched, cover, sprinting)
+	return notice_range(crouched, cover, sprinting) * (0.65 if luring else 1.0)
 
 
 func _face(dir: Vector3, delta: float, rate: float) -> void:
@@ -413,6 +416,9 @@ func _move(step_v: Vector3) -> void:
 
 
 func _root_about(delta: float, pose: Dictionary) -> float:
+	var tempted := _go_to_bait(delta, pose)
+	if tempted >= 0.0:
+		return tempted
 	if _wait > 0.0:
 		_wait -= delta
 		pose["graze"] = true
@@ -432,6 +438,40 @@ func _root_about(delta: float, pose: Dictionary) -> float:
 	_face(to, delta, 5.0)
 	_move(to.normalized() * 1.1 * delta)
 	return 1.1
+
+
+## Pure (tested): will a bait pile `from_lair` metres from his wallow tempt him over?
+static func takes_bait(from_lair: float) -> bool:
+	return from_lair <= LURE_RANGE
+
+
+## A bait pile within temptation range: trot over, plant your snout and munch.
+func _go_to_bait(delta: float, pose: Dictionary) -> float:
+	var bait: BaitSpot = null
+	if is_inside_tree():
+		bait = BaitSpot.nearest(get_tree(), Vector3(lair.x, 0, lair.y), LURE_RANGE)
+	if bait == null:
+		luring = false
+		return -1.0
+	if not luring:
+		luring = true
+		_bite_t = 2.0
+		game.say("Sir Snortsalot's snout twitches... TURNIPS!")
+	var to := bait.global_position - position
+	to.y = 0.0
+	if to.length() > 1.45:
+		_face(to, delta, 5.0)
+		_move(to.normalized() * 2.0 * delta)
+		return 2.0
+	_face(to, delta, 6.0)
+	pose["graze"] = true
+	pose["chew"] = true
+	pose["happy"] = true
+	_bite_t -= delta
+	if _bite_t <= 0.0:
+		_bite_t = 1.8
+		bait.bite(game)
+	return 0.0
 
 
 ## One slice of the charge: catch the farmer, flatten crates, and stop dead on anything solid.

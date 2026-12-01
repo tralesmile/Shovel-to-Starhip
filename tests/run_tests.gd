@@ -26,6 +26,7 @@ func _run() -> void:
 		"test_treasure_rules", "test_treasure_hunt", "test_shovel_tool",
 		"test_hen_pen_rules", "test_hen_house",
 		"test_bow_rules", "test_bow_crafting_and_slot", "test_boar_rules", "test_boar_fight",
+		"test_wind_and_senses", "test_deer_rules", "test_deer_herd", "test_bait_pile",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
@@ -74,6 +75,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_hunt_on_real_ground() == true, "test_hunt_on_real_ground ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_deer_on_real_ground() == true, "test_deer_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
 	for f in failures:
@@ -5338,4 +5342,232 @@ func test_hunt_on_real_ground() -> bool:
 			break
 	check(hog.state == "stunned" and hog.position.z < 5.4 and hog.position.z > 3.5, "CRUNCH into the post (%s at %.2f)" % [hog.state, hog.position.z])
 	world.free()
+	return true
+
+
+func test_wind_and_senses() -> bool:
+	var seen := {}
+	for day in range(1, 30):
+		var d := Wind.dir_for(day)
+		check(is_equal_approx(d.length(), 1.0) and d.distance_to(Wind.dir_for(day + 1)) > 0.4, "day %d: a fresh breeze each morning" % day)
+		seen[Wind.compass(d)] = true
+	check(seen.size() == 8, "it blows every which way")
+	check(Wind.compass(Vector2(0, -1)) == "north" and Wind.compass(Vector2(1, 0)) == "east" and Wind.compass(Vector2(0, 1)) == "south" and Wind.compass(Vector2(-1, 0)) == "west", "compass words match the map")
+	var east := Vector2(1, 0)
+	var me := Vector3.ZERO
+	check(Wind.scent_at(me, Vector3(8, 0, 0), east) > 0.4, "downwind smells you")
+	check(Wind.scent_at(me, Vector3(-8, 0, 0), east) == 0.0, "upwind does not")
+	check(Wind.scent_at(me, Vector3(8, 0, 6), east) == 0.0 and Wind.scent_at(me, Vector3(8, 0, 2), east) > 0.0, "the plume has edges")
+	check(Wind.scent_at(me, Vector3(Wind.SCENT_REACH + 1.0, 0, 0), east) == 0.0, "and an end")
+	check(Wind.scent_at(me, Vector3(4, 0, 0), east) > Wind.scent_at(me, Vector3(14, 0, 0), east), "fainter far away")
+	check(Wind.scent_at(me, Vector3(-2, 0, 0), east) > 0.0, "point blank they smell you anyway")
+	check(Wind.scent_at(me, Vector3(11, 0, 0), east, Wind.MUD_MASK) == 0.0 and Wind.scent_at(me, Vector3(5, 0, 0), east, Wind.MUD_MASK) < 0.2 \
+		and Wind.scent_at(me, Vector3(-2, 0, 0), east, Wind.MUD_MASK) == 0.0, "wallow mud all but hides you")
+	var open := DeerSenses.sight(8.0, 0.0, false, false, 3.0, false)
+	check(open > 0.3, "walking in plain view gets noticed")
+	check(DeerSenses.sight(8.0, 0.0, false, false, 3.0, true) < open * 0.25, "heads down: your chance to creep")
+	check(DeerSenses.sight(8.0, 0.0, true, true, 1.0, false) < DeerSenses.sight(8.0, 0.0, true, false, 1.0, false), "tall grass helps")
+	check(DeerSenses.sight(8.0, 2.6, false, false, 3.0, false) == 0.0 and DeerSenses.sight(30.0, 0.0, false, false, 3.0, false) == 0.0, "blind behind and far off")
+	check(DeerSenses.sight(8.0, 0.0, false, false, 0.0, false) < open and DeerSenses.sight(8.0, 0.0, false, false, 7.0, false) > open, "statues hide, sprinters shine")
+	check(DeerSenses.hearing(4.0, 3.0, true) == 0.0 and DeerSenses.hearing(4.0, 0.0, false) == 0.0 and DeerSenses.hearing(4.0, 3.0, false) > 0.0, "sneaking is silent")
+	check(DeerSenses.hearing(12.0, 8.0, false) > 0.0 and DeerSenses.hearing(12.0, 3.0, false) == 0.0, "sprinting carries")
+	check(DeerSenses.combine(0.1, 0.0, 0.5)[1] == "smell" and DeerSenses.combine(0.5, 0.1, 0.0)[1] == "see" and DeerSenses.combine(0.0, 0.4, 0.1)[1] == "hear" \
+		and DeerSenses.combine(0.0, 0.0, 0.0)[1] == "", "it knows what gave you away")
+	check(DeerSenses.distracted(1.0, true) < 0.6, "eating deer are careless")
+	check(DeerSenses.step_awareness(0.9, 1.0, 0.5) == 1.0 and DeerSenses.step_awareness(0.5, 0.0, 1.0) < 0.5 and DeerSenses.step_awareness(0.0, 0.0, 1.0) == 0.0, "alarm fills and fades")
+	check(DeerSenses.mark_text(0.05, "see") == "" and DeerSenses.mark_text(0.2, "see") == "?" and DeerSenses.mark_text(0.6, "smell") == "sniff sniff?", "readable warnings")
+	check(WindWisps.wanted(true, GameState.Tool.BOW, false, false) and WindWisps.wanted(true, GameState.Tool.HOE, true, false) \
+		and not WindWisps.wanted(false, GameState.Tool.BOW, true, false) and not WindWisps.wanted(true, GameState.Tool.HOE, false, false) \
+		and not WindWisps.wanted(true, GameState.Tool.BOW, false, true), "the breeze shows only while stalking")
+	return true
+
+
+func test_deer_rules() -> bool:
+	check(Deer.grit_cost("graze", 0.0) == Deer.GRIT, "an unsuspecting deer: one clean arrow")
+	check(Deer.grit_cost("graze", 0.6) == 1 and Deer.grit_cost("flee", 0.0) == 1, "a nervous or running one: two")
+	check(Deer.grit_cost("flop", 0.0) == 0 and Deer.grit_cost("gone", 0.0) == 0, "no bonking the bonked")
+	var clean := Deer.drops(true, true, 0.1)
+	check(clean[0] == {"item": "venison", "amount": 2} and clean[2] == {"item": "antler", "amount": 2}, "a clean stag pays best")
+	check(Deer.drops(false, false, 0.1).size() == 2, "does have no antlers")
+	var top := 0.0
+	var ground := 0
+	for i in 100:
+		var h := Deer.bound_height(i / 100.0)
+		top = maxf(top, h)
+		ground += 1 if h == 0.0 else 0
+	check(top > 0.7 and top <= Deer.BOUND_HEIGHT and ground > 10 and ground < 30, "a springy bound with a short touch-down")
+	check(not Deer.walkable(Terrain.POND_CENTER.x, Terrain.POND_CENTER.y) and not Deer.walkable(0, 0) and not Deer.walkable(0, 30) and not Deer.walkable(90, 0), "no deer in the pond, farm, town or hills")
+	for g in DeerHerd.GLADES:
+		for off in [Vector2(5, 0), Vector2(-5, 0), Vector2(0, 4), Vector2(0, -4), Vector2.ZERO]:
+			check(Deer.walkable(g.x + off.x, g.y + off.y), "glade %s is open meadow at %s" % [str(g), str(off)])
+	for day in range(1, 40):
+		var g: Vector2 = DeerHerd.GLADES[DeerHerd.glade_index(day)]
+		check(g.distance_to(Boar.LAIRS[Boar.lair_index(day)]) >= 20.0, "day %d: the glade is clear of the wallow" % day)
+	for id in ["venison", "roast_venison", "deer_hide", "antler"]:
+		check(game.item_name(id) != id and id in GameState.DROPPABLE and int(GameState.ITEMS[id]["sell"]) > 0, "%s is a real item" % id)
+	check(CampfireSpot.cooked_id("venison") == "roast_venison", "venison roasts at the campfire")
+	check(Boar.takes_bait(5.0) and not Boar.takes_bait(40.0), "bait only tempts him near home")
+	var lair := Vector2(10, 10)
+	check(Wind.can_roll_in_mud(Vector3(11, 0, 10), lair, true, 0.0) and not Wind.can_roll_in_mud(Vector3(11, 0, 10), lair, false, 0.0) \
+		and not Wind.can_roll_in_mud(Vector3(18, 0, 10), lair, true, 0.0) and not Wind.can_roll_in_mud(Vector3(11, 0, 10), lair, true, Wind.MUD_TIME), "crouch in the wallow to get muddy")
+	return true
+
+
+func test_deer_herd() -> bool:
+	var world := Node3D.new()
+	root.add_child(world)
+	var herd := DeerHerd.new()
+	herd.game = game
+	world.add_child(herd)
+	herd.set_process(false)
+	check(herd.deer.size() == 3 and herd.deer[0].stag and not herd.deer[1].stag, "a stag and two does")
+	check(herd.deer.all(func(d): return d.state == "graze" and Vector2(d.position.x, d.position.z).distance_to(herd.glade) < 4.0), "grazing in today's glade")
+	var a: Deer = herd.deer[1]
+	check(a.hit_by(a.global_position + Vector3(0, 0.95, 0)) and not a.hit_by(a.global_position + Vector3(0, 3.0, 0)), "arrows must find the deer")
+	# A nervous one needs two; the first sends the whole herd running.
+	a.awareness = 0.6
+	check(a.take_hit(game, "arrow", Vector3(0, 0, -1)) == 1 and a.grit == 1, "first arrow wobbles it")
+	check(herd.deer.all(func(d): return d.state == "flee"), "and the whole herd bolts")
+	var from: Vector3 = herd.deer[2].position
+	var high := 0.0
+	for i in 40:
+		herd.deer[2].step(0.05, null)
+		high = maxf(high, herd.deer[2].rig.position.y)
+	check(from.distance_to(herd.deer[2].position) > 7.0 and high > 0.5, "bounding well away")
+	var steps := 0
+	while herd.deer[2].state == "flee" and steps < 100:
+		herd.deer[2].step(0.05, null)
+		steps += 1
+	check(herd.deer[2].state == "graze" and herd.deer[2].awareness > DeerSenses.PERK_AT and herd.deer[2].rig.position.y == 0.0, "then stops, still jumpy")
+	var before := world.get_children().filter(func(n): return n is WoodLog).size()
+	a.take_hit(game, "arrow", Vector3(0, 0, -1))
+	var loot := world.get_children().filter(func(n): return n is WoodLog)
+	check(a.state == "flop" and game.deer_taken == [1] and loot.size() - before >= 2, "second arrow: down, with physical pick-ups")
+	check(loot.any(func(n): return n.item_id == "venison") and loot.any(func(n): return n.item_id == "deer_hide"), "venison and hide")
+	for i in 80:
+		a.step(0.05, null)
+	check(a.state == "gone" and not a.can_be_hit(), "and it trots off home")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.from_dict({})
+	check(game.deer_taken.is_empty(), "an old save has a full herd")
+	game.from_dict(saved)
+	herd.refresh_day()
+	check(herd.deer[1].state == "gone" and herd.deer[0].state == "graze", "the hunt survives a reload")
+	game.day += 1
+	herd._process(0.016)
+	check(herd.deer.all(func(d): return d.state == "graze" and d.grit == Deer.GRIT and d.scale == Vector3.ONE), "all back next morning")
+	# A calm deer goes down to a single arrow, but only a wobble from a pebble.
+	check(herd.deer[2].take_hit(game, "pebble", Vector3(0, 0, -1)) == 1 and herd.deer[2].state != "flop", "a pebble only wobbles it")
+	for d in herd.deer:
+		d.reset(d.position, 0.0)
+	check(herd.deer[0].take_hit(game, "arrow", Vector3(0, 0, -1)) == Deer.GRIT and herd.deer[0].state == "flop", "clean one-arrow stalk")
+	# Noticing: someone stood in front is seen; the same spot behind and crouched is not.
+	var who := Node3D.new()
+	world.add_child(who)
+	var d2: Deer = herd.deer[1]
+	d2.reset(d2.position, 0.0)
+	d2.head_down = false
+	who.global_position = d2.global_position + Vector3(0, 0, 6)
+	check(d2.sense(who)[0] > 0.15, "stood in front of its nose: noticed")
+	var w := Wind.dir_for(game.day)
+	who.global_position = d2.global_position + Vector3(w.x, 0, w.y) * 8.0
+	d2.heading = atan2(-w.x, -w.y)
+	check(d2.sense(who)[0] == 0.0, "downwind and behind it: nothing")
+	who.global_position = d2.global_position - Vector3(w.x, 0, w.y) * 8.0
+	d2.heading = atan2(w.x, w.y)
+	var whiff: Array = d2.sense(who)
+	check(whiff[0] > 0.3 and whiff[1] == "smell", "upwind and behind it: sniffed out")
+	var guard := 0
+	while d2.state == "graze" and guard < 100:
+		d2.step(0.1, who)
+		guard += 1
+	check(d2.state == "flee" and herd._explained == "smell", "it bolts and you learn why")
+	world.free()
+	return true
+
+
+func test_bait_pile() -> bool:
+	var ids := {}
+	for i in GameState.RECIPES.size():
+		ids[GameState.RECIPES[i]["id"]] = i
+	game.add_item("turnip", 4)
+	game.add_item("hay", 4)
+	check(game.craft(ids["bait_pile"]) and game.craft(ids["bait_pile"]) and game.count("bait_pile") == 2, "turnips + hay = bait")
+	check(BuildWorld.is_furniture("bait_pile") and "bait_pile" in BuildWorld.PIECE_ORDER, "it is a build piece")
+	check(BaitSpot.turnips_shown(BaitSpot.BITES, 8) == 8 and BaitSpot.turnips_shown(0, 8) == 0 and BaitSpot.turnips_shown(1, 8) == 1, "the heap shrinks")
+	var builder := BuildWorld.new()
+	root.add_child(builder)
+	check(builder.place("bait_pile", Vector3(-12, 0, -40), 0, game), "placed")
+	var spot := BaitSpot.nearest(self, Vector3(-10, 0, -40), 10.0)
+	check(spot != null and BaitSpot.nearest(self, Vector3(40, 0, 40), 10.0) == null, "animals can find it")
+	spot.bite(game)
+	spot.bite(game)
+	check(spot.bites == BaitSpot.BITES - 2 and int(game.built[0].get("s", 0)) == spot.bites, "bites are remembered")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	builder.rebuild_from_game(game)
+	game.from_dict(saved)
+	builder.rebuild_from_game(game)
+	var again: BaitSpot = null
+	for p in builder.pieces.values():
+		for c in p.get_children():
+			if c is BaitSpot:
+				again = c
+	check(again != null and again.bites == BaitSpot.BITES - 2, "a half-eaten pile loads half-eaten")
+	var hay := game.count("hay")
+	var piles := game.count("bait_pile")
+	builder.demolish(builder.pieces.keys()[0], game)
+	check(game.count("bait_pile") == piles and game.count("hay") == hay + 1, "no refilling a nibbled pile with the hammer")
+	check(builder.place("bait_pile", Vector3(-12, 0, -40), 0, game), "placed again")
+	var last: BaitSpot = null
+	for c in builder.pieces.values()[0].get_children():
+		if c is BaitSpot:
+			last = c
+	for i in BaitSpot.BITES:
+		last.bite(game)
+	check(builder.pieces.is_empty() and game.built.is_empty() and game.count("bait_pile") == 0, "scoffed to nothing: the piece goes")
+	builder.free()
+	return true
+
+
+func test_deer_on_real_ground() -> bool:
+	var main_world := Node3D.new()
+	root.add_child(main_world)
+	_flat_floor(main_world)
+	var herd := DeerHerd.new()
+	herd.game = game
+	main_world.add_child(herd)
+	herd.set_process(false)
+	var builder := BuildWorld.new()
+	main_world.add_child(builder)
+	var bx := roundf(herd.glade.x / 2.0) * 2.0
+	var bz := roundf(herd.glade.y / 2.0) * 2.0 + 6.0
+	game.add_item("bait_pile", 1)
+	builder.place("bait_pile", Vector3(bx, 0, bz), 0, game)
+	for f in 3:
+		await physics_frame
+	var pile := BaitSpot.nearest(self, Vector3(bx, 0, bz), 3.0)
+	for i in 280:
+		for d in herd.deer:
+			d.step(0.05, null)
+		if i % 25 == 0:
+			await physics_frame
+	var gathered := herd.deer.filter(func(d): return is_instance_valid(pile) and d.position.distance_to(Vector3(bx, d.position.y, bz)) < 1.8).size()
+	check(gathered >= 2, "the herd walks over to the bait (%d)" % gathered)
+	check(is_instance_valid(pile) and pile.bites < BaitSpot.BITES and pile.bites > 8, "and eats it, slowly enough to stalk them (%d)" % (pile.bites if is_instance_valid(pile) else 0))
+	# A real arrow, loosed level at a doe, finds her.
+	for d in herd.deer:
+		d.reset(Vector3(30.0 + d.index * 12.0, 0, -20), PI * 0.5)
+	var doe: Deer = herd.deer[1]
+	doe.head_down = false
+	var arrow := PlungerArrow.new()
+	arrow.game = game
+	arrow.vel = Vector3(0, 2.0, -24.0)
+	main_world.add_child(arrow)
+	arrow.global_position = doe.global_position + Vector3(0, 0.9, 7.0)
+	for f in 60:
+		await physics_frame
+		if doe.state == "flop":
+			break
+	check(doe.state == "flop", "thwock: one clean arrow (%s)" % doe.state)
+	main_world.free()
 	return true

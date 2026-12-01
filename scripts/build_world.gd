@@ -33,8 +33,9 @@ const PIECES := {
 	"scarecrow": {"name": "Scarecrow", "size": Vector3(0.4, 1.8, 0.4), "color": Color(0.82, 0.68, 0.43), "style": "scarecrow"},
 	"pen_gate": {"name": "Pen Gate", "size": Vector3(1.9, 0.9, 0.16), "color": Color(0.72, 0.5, 0.3), "style": "gate"},
 	"nest_box": {"name": "Hen Nest Box", "size": Vector3(0.9, 0.5, 0.86), "color": Color(0.66, 0.45, 0.26), "style": "nest"},
+	"bait_pile": {"name": "Turnip Bait Pile", "size": Vector3(1.0, 0.3, 1.0), "color": Color(0.92, 0.76, 0.32), "style": "bait"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -97,7 +98,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).
@@ -207,15 +208,18 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		model.add_child(GateLeaf.new())
 	elif def["style"] == "nest":
 		model.add_child(NestSpot.new())
+	elif def["style"] == "bait":
+		model.add_child(BaitSpot.new())
 	else:
 		var box := Art.box(sz, def["color"])
 		box.position.y = sz.y * 0.5
 		model.add_child(box)
 	for n in model.get_children():
-		if n is GateLeaf or n is NestSpot:
+		if n is GateLeaf or n is NestSpot or n is BaitSpot:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 			n.remove_from_group("interactable")
 			n.remove_from_group("nest")
+			n.remove_from_group("bait")
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = _ghost_mat
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -241,6 +245,10 @@ func rebuild_from_game(source: GameState = null) -> void:
 	for d in g.built:
 		var id := str(d.get("id", "fence_panel"))
 		var made := _spawn(id, float(d.get("x", 0)), float(d.get("z", 0)), int(d.get("r", 0)), false, int(d.get("l", default_level(id))), g)
+		if made != null and d.has("s"):
+			for ch in made.get_children():
+				if ch is BaitSpot:
+					ch.set_bites(int(d["s"]))
 		if made != null and d.has("c"):
 			made.set_tint(int(d["c"]))
 	refresh_roofs(g)
@@ -369,6 +377,27 @@ func _forget(key: String, g: GameState) -> void:
 			return
 
 
+## What the hammer gives back: the piece itself, but a nibbled bait pile is only hay now.
+static func refund_for(piece: BuildPiece) -> String:
+	for c in piece.get_children():
+		if c is BaitSpot and c.bites < BaitSpot.BITES:
+			return "hay"
+	return piece.piece_id
+
+
+## A piece that has been used up (an eaten bait pile): it goes, and nothing comes back.
+func consume(piece: BuildPiece, g: GameState) -> void:
+	var key = pieces.find_key(piece)
+	if key == null:
+		return
+	revision += 1
+	_forget(key, g)
+	pieces.erase(key)
+	_unhide(piece)
+	piece.crumble()
+	_update_grass()
+
+
 ## Remove a piece and refund it. Whatever was resting on it falls down, lowest first, and drops
 ## as bundles you pick back up off the ground.
 func demolish(key: String, g: GameState) -> bool:
@@ -381,9 +410,10 @@ func demolish(key: String, g: GameState) -> bool:
 		if c is NestSpot:
 			c.gather(g)   # never lose eggs to the hammer
 	revision += 1
+	var refund := refund_for(p)
 	pieces.erase(key)
 	_forget(key, g)
-	g.add_item(p.piece_id, 1)
+	g.add_item(refund, 1)
 	_unhide(p)
 	p.crumble()
 	var i := 0

@@ -463,6 +463,7 @@ func _process(delta: float) -> void:
 		return
 	_update_benders(delta, pl)
 	_mat.set_shader_parameter("wind_strength", 1.0 + 1.3 * Weather.gloom(game.weather() if game != null else Weather.CLEAR))
+	_mat.set_shader_parameter("wind_dir", Wind.dir_for(game.day) if game != null else Vector2(0.92, 0.39))
 	_update_rustle(delta, pl)
 
 

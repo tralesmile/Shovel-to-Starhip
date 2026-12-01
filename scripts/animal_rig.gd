@@ -177,11 +177,81 @@ static func make(kind_name: String, variant: int = 0) -> AnimalRig:
 			r._build_chick()
 		"boar":
 			r._build_boar()
+		"deer":
+			r._build_deer(false, variant)
+		"stag":
+			r._build_deer(true, variant)
 		_:
 			r._build_chicken(variant)
 	if r.neck != null:
 		r._neck_home = r.neck.position
 	return r
+
+
+func is_deer() -> bool:
+	return species == "deer" or species == "stag"
+
+
+## Long legs, a spotted russet back, a pale belly, big swivelling ears and a white flag of a tail.
+func _build_deer(stag: bool, variant: int) -> void:
+	var russet: Color = [Color(0.74, 0.43, 0.2), Color(0.67, 0.37, 0.17), Color(0.8, 0.5, 0.25)][posmod(variant, 3)]
+	var cream := Color(0.99, 0.93, 0.79)
+	var back := coat(russet, cream, 0.0 if stag else 0.2, 15.0, 4.0 + variant)
+	var plain := coat(russet)
+	var soft := coat(russet, russet.darkened(0.2), 0.3, 6.0, 2.0, false)
+	var pale := coat(cream, Color.WHITE, 0.0, 1.0, 0.0, false)
+	var white := coat(Color(1.0, 0.99, 0.95))
+	var dark := coat(Color(0.17, 0.11, 0.09), Color.WHITE, 0.0, 1.0, 0.0, false)
+	var pink := coat(Color(0.94, 0.66, 0.6), Color.WHITE, 0.0, 1.0, 0.0, false)
+	_ball(body, Vector3(0, 0.9, -0.03), Vector3(0.23, 0.23, 0.45), back)
+	_ball(body, Vector3(0, 0.93, 0.23), Vector3(0.215, 0.25, 0.22), soft)       # chest
+	_ball(body, Vector3(0, 0.94, -0.31), Vector3(0.22, 0.23, 0.22), back)       # haunches
+	_ball(body, Vector3(0, 0.8, 0.04), Vector3(0.18, 0.15, 0.38), pale)         # belly
+	_ball(body, Vector3(0, 0.93, -0.47), Vector3(0.17, 0.17, 0.09), white)      # white rump
+	neck = _pivot(body, Vector3(0, 1.02, 0.34))
+	_rod(neck, Vector3(0, -0.12, -0.07), Vector3(0, 0.38, 0.17), 0.135, 0.068, plain)
+	_rod(neck, Vector3(0, -0.1, -0.01), Vector3(0, 0.32, 0.19), 0.085, 0.045, pale)
+	head = _pivot(neck, Vector3(0, 0.43, 0.19))
+	_ball(head, Vector3(0, 0.02, 0.01), Vector3(0.105, 0.108, 0.13), plain)
+	_ball(head, Vector3(0, -0.025, 0.15), Vector3(0.062, 0.058, 0.12), plain, Vector3(0.22, 0, 0))
+	_ball(head, Vector3(0, -0.062, 0.185), Vector3(0.048, 0.032, 0.072), pale)
+	_ball(head, Vector3(0, -0.035, 0.265), Vector3(0.036, 0.029, 0.026), dark)   # nose
+	for sx in [-1.0, 1.0]:
+		_eye(head, Vector3(sx * 0.085, 0.045, 0.082), 0.033, Color(0.24, 0.13, 0.07), false)
+		var ear := _pivot(head, Vector3(sx * 0.08, 0.095, -0.035))
+		ear.set_meta("side", sx)
+		var lean := Vector3(0, 0, -sx * 0.85)
+		_ball(ear, Vector3(sx * 0.1, 0.085, 0), Vector3(0.052, 0.15, 0.024), plain, lean)
+		_ball(ear, Vector3(sx * 0.1, 0.085, 0.017), Vector3(0.03, 0.11, 0.012), pink, lean)
+		ears.append(ear)
+		if stag:
+			var bone := coat(Color(0.93, 0.84, 0.64), Color(0.7, 0.55, 0.36), 0.35, 30.0, 1.0)
+			var p0 := Vector3(sx * 0.05, 0.11, 0.0)
+			var p1 := p0 + Vector3(sx * 0.11, 0.17, -0.07)
+			var p2 := p1 + Vector3(sx * 0.11, 0.17, 0.01)
+			var p3 := p2 + Vector3(sx * -0.01, 0.15, 0.09)
+			_rod(head, p0, p1, 0.032, 0.025, bone)
+			_rod(head, p1, p2, 0.025, 0.018, bone)
+			_rod(head, p2, p3, 0.018, 0.004, bone)
+			_rod(head, p0.lerp(p1, 0.55), p0.lerp(p1, 0.55) + Vector3(sx * -0.01, 0.07, 0.14), 0.017, 0.003, bone)
+			_rod(head, p1, p1 + Vector3(sx * 0.02, 0.1, 0.13), 0.016, 0.003, bone)
+			_rod(head, p2, p2 + Vector3(sx * 0.1, 0.09, -0.07), 0.014, 0.003, bone)
+	jaw = _pivot(head, Vector3(0, -0.078, 0.09))
+	_ball(jaw, Vector3(0, -0.006, 0.07), Vector3(0.036, 0.018, 0.085), pale)
+	tail = _pivot(body, Vector3(0, 1.02, -0.5))
+	_ball(tail, Vector3(0, -0.07, -0.035), Vector3(0.062, 0.105, 0.038), plain, Vector3(0.4, 0, 0))
+	_ball(tail, Vector3(0, -0.075, -0.012), Vector3(0.07, 0.11, 0.034), white, Vector3(0.4, 0, 0))
+	for pt in [Vector2(-0.13, 0.27), Vector2(0.13, 0.27), Vector2(-0.14, -0.33), Vector2(0.14, -0.33)]:
+		var rear: bool = pt.y < 0.0
+		var hip := _pivot(body, Vector3(pt.x, 0.82, pt.y))
+		_ball(hip, Vector3(0, -0.03, 0), Vector3(0.075, 0.18 if rear else 0.14, 0.12 if rear else 0.085), soft)
+		_rod(hip, Vector3(0, -0.06, 0), Vector3(0, -0.39, 0.0), 0.058, 0.03, soft)
+		var knee := _pivot(hip, Vector3(0, -0.39, 0))
+		_ball(knee, Vector3.ZERO, Vector3.ONE * 0.033, plain)
+		_rod(knee, Vector3.ZERO, Vector3(0, -0.38, 0), 0.028, 0.022, plain)
+		_rod(knee, Vector3(0, -0.36, 0.006), Vector3(0, -0.43, 0.018), 0.027, 0.042, dark)
+		legs.append(hip)
+		knees.append(knee)
 
 
 func _build_chicken(variant: int) -> void:
@@ -486,7 +556,7 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 				pitch = 0.65 + maxf(0.0, sin(_t * 13.0)) * 0.75     # peck, peck
 		else:
 			if state.get("graze", false):
-				pitch = 1.35 if species == "goat" else 0.45
+				pitch = 1.35 if species == "goat" else (2.15 if is_deer() else 0.45)
 			elif moving:
 				pitch = sin(_stride * TAU * (1.0 if gallop else 2.0)) * 0.12 + (0.2 if gallop else 0.0)
 			else:
@@ -517,7 +587,7 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 	_tail_s = spring(_tail_s, clampf(-_vy * 0.18, -0.8, 0.8), 120.0, 7.0, delta)
 	for e in ears:
 		var side := float(e.get_meta("side", 1.0))
-		if species == "goat":
+		if species == "goat" or is_deer():
 			var twitch := maxf(0.0, sin(_t * 1.7 + side * 2.0) - 0.93) * 5.0
 			e.rotation.z = side * (_ear_s.x + twitch + (-0.35 if gallop else 0.0))
 			e.rotation.y = side * (0.5 if gallop else 0.0)

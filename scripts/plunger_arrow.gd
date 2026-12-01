@@ -191,6 +191,13 @@ func _hit_creature(a: Vector3, b: Vector3) -> bool:
 				_cup_pop(p)
 				_drop_spent(p)
 				return true
+		for n in get_tree().get_nodes_in_group("deer"):
+			var deer := n as Deer
+			if deer.can_be_hit() and deer.hit_by(p):
+				deer.take_hit(game, "arrow", vel)
+				_cup_pop(p)
+				_drop_spent(p)
+				return true
 		for n in get_tree().get_nodes_in_group("huntable"):
 			var c := n as Critter
 			if c != null and c.visible and Pebble.hits_target(p, c.global_position, 0.6):
