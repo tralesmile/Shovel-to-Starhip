@@ -36,8 +36,9 @@ const PIECES := {
 	"bait_pile": {"name": "Turnip Bait Pile", "size": Vector3(1.0, 0.3, 1.0), "color": Color(0.92, 0.76, 0.32), "style": "bait"},
 	"spring_cap": {"name": "Spring Cap Pad", "size": Vector3(1.5, 0.55, 1.5), "color": Color(0.88, 0.2, 0.24), "style": "springcap"},
 	"glow_lamp": {"name": "Glowcap Lamp", "size": Vector3(0.4, 1.3, 0.4), "color": Color(0.1, 0.66, 0.68), "style": "glowlamp"},
+	"rain_barrel": {"name": "Rain Barrel", "size": Vector3(1.0, 1.15, 1.0), "color": Color(0.6, 0.38, 0.2), "style": "rainbarrel"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -100,7 +101,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).
@@ -212,16 +213,19 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		model.add_child(NestSpot.new())
 	elif def["style"] == "bait":
 		model.add_child(BaitSpot.new())
+	elif def["style"] == "rainbarrel":
+		model.add_child(RainBarrelSpot.new())
 	else:
 		var box := Art.box(sz, def["color"])
 		box.position.y = sz.y * 0.5
 		model.add_child(box)
 	for n in model.get_children():
-		if n is GateLeaf or n is NestSpot or n is BaitSpot:
+		if n is GateLeaf or n is NestSpot or n is BaitSpot or n is RainBarrelSpot:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 			n.remove_from_group("interactable")
 			n.remove_from_group("nest")
 			n.remove_from_group("bait")
+			n.remove_from_group("rainbarrel")
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = _ghost_mat
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -230,6 +234,11 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		_ghost.add_child(ScarecrowSpot.reach_ring(ScarecrowSpot.REACH, Color(1.0, 0.82, 0.3)))
 	elif def["style"] == "sprinkler":
 		_ghost.add_child(ScarecrowSpot.reach_ring(SprinklerSpot.REACH, Color(0.45, 0.78, 1.0)))
+	elif def["style"] == "rainbarrel":
+		_ghost.add_child(ScarecrowSpot.reach_ring(RainBarrelSpot.REACH, Color(0.45, 0.78, 1.0)))
+		var splash_at := ScarecrowSpot.reach_ring(RainBarrelSpot.POUR_RADIUS * 0.84, Color(0.62, 0.48, 0.3))
+		splash_at.position.z = RainBarrelSpot.POUR_AHEAD
+		_ghost.add_child(splash_at)
 	_ghost_look = "%s%s" % [piece_id, str(shape)]
 
 
@@ -247,6 +256,7 @@ func rebuild_from_game(source: GameState = null) -> void:
 	for d in g.built:
 		var id := str(d.get("id", "fence_panel"))
 		var made := _spawn(id, float(d.get("x", 0)), float(d.get("z", 0)), int(d.get("r", 0)), false, int(d.get("l", default_level(id))), g)
+		_link_barrel(made, d, g)
 		if made != null and d.has("s"):
 			for ch in made.get_children():
 				if ch is BaitSpot:
@@ -280,6 +290,17 @@ func _spawn(id: String, x: float, z: float, r: int, animate: bool, level: int, g
 	if animate:
 		p.assemble() if PIECES[id]["style"] in BuildKit.STYLES else p.pop_in()
 	return p
+
+
+## A rain barrel keeps its water level in its saved entry. A new one set down in the rain
+## starts empty and fills as you watch.
+func _link_barrel(made: BuildPiece, d: Dictionary, _g: GameState) -> void:
+	if made == null:
+		return
+	for ch in made.get_children():
+		if ch is RainBarrelSpot:
+			ch.entry = d
+			ch.set_charge(float(d.get("w", 0.0)))
 
 
 ## [index, count, open back end, open front end] for a roof tile among its neighbours.
@@ -341,6 +362,7 @@ func place(id: String, pos: Vector3, r: int, g: GameState, level: int = -1) -> b
 	g.built.append(entry)
 	revision += 1
 	var made := _spawn(id, pos.x, pos.z, r % 4, true, l, g)
+	_link_barrel(made, entry, g)
 	refresh_roofs(g, made)
 	_update_grass()
 	if id == "sprinkler":

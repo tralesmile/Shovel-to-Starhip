@@ -166,8 +166,10 @@ func _scatter() -> void:
 
 func _add_tuft(q: Vector2, tall: bool, tint: float, rng: RandomNumberGenerator) -> void:
 	var idx := tufts.size()
-	tufts.append({"pos": Vector3(q.x, Terrain.height_at(q.x, q.y) - 0.02, q.y), "tall": tall, "tint": tint,
-		"yaw": rng.randf() * TAU, "scale": rng.randf_range(0.8, 1.2), "state": 0, "chunk": -1, "slot": -1})
+	# Where puddles gather the grass is worn right down, so the water shows.
+	var boggy := Wet.flood_value(q.x, q.y) < 0.9
+	tufts.append({"pos": Vector3(q.x, Terrain.height_at(q.x, q.y) - 0.02, q.y), "tall": tall and not boggy, "tint": tint,
+		"yaw": rng.randf() * TAU, "scale": rng.randf_range(0.8, 1.2) * (0.3 if boggy else 1.0), "state": 0, "chunk": -1, "slot": -1})
 	var cell := _cell(q.x, q.y)
 	if not _cells.has(cell):
 		_cells[cell] = []

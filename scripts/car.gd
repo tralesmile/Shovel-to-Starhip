@@ -490,6 +490,32 @@ func _add_flame() -> void:
 	(_chassis if _chassis != null else self as Node3D).add_child(_flame)
 
 
+var _in_water := false
+var _spray_t := 0.0
+
+
+## Standing water: the tyres lose their bite and throw sheets of it out sideways.
+func _splash_tick(delta: float) -> void:
+	_spray_t -= delta
+	var game := get_node_or_null("/root/Game") as GameState
+	if game == null or not is_inside_tree():
+		return
+	var wd := game.water_depth(global_position)
+	var fast := absf(speed) > 3.0
+	if wd > 0.2 and fast:
+		grip = minf(grip, CarPhysics.GRIP * Wet.tyre_grip(wd))
+		if _spray_t <= 0.0:
+			_spray_t = 0.08
+			var side := Vector3(cos(heading), 0, -sin(heading))
+			for s: float in [-1.0, 1.0]:
+				SplashFx.sheet(get_parent(), global_position + side * s * 0.95, absf(speed), true)
+			SplashFx.soak(get_tree(), game, global_position, 2.4)
+		if not _in_water:
+			SplashFx.crown(get_parent(), global_position, clampf(absf(speed) / 18.0, 0.2, 1.0))
+			Sfx.play_on(self, "splash", 0.65 + randf() * 0.2)
+	_in_water = wd > 0.2 and fast
+
+
 ## One physics frame of driving. steer_input +1 turns right on screen, -1 left.
 func drive(delta: float, throttle: float, steer_input: float, handbrake: bool, want_boost: bool = false) -> void:
 	var st := stats_for(parts)
@@ -521,6 +547,7 @@ func drive(delta: float, throttle: float, steer_input: float, handbrake: bool, w
 
 	var dh: float = turn_delta(speed, steer_input, delta) * st["steer"] * (CarPhysics.DRIFT_YAW if drift_wanted else 1.0)
 	grip = CarPhysics.grip_step(grip, drift_wanted, slick, delta)
+	_splash_tick(delta)
 	lat = CarPhysics.slip_step(lat, speed, dh, grip, delta)
 	heading += dh
 	yaw_rate = dh / maxf(delta, 0.001)

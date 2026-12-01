@@ -4,6 +4,7 @@ render_mode diffuse_lambert, specular_disabled;
 // warmer hilltops, and worn dirt paths with ragged edges.
 
 #include "res://scripts/shaders/toon_light.gdshaderinc"
+#include "res://scripts/shaders/puddle.gdshaderinc"
 
 uniform vec3 grass_a : source_color = vec3(0.27, 0.48, 0.27);
 uniform vec3 grass_b : source_color = vec3(0.35, 0.56, 0.30);
@@ -89,6 +90,29 @@ void fragment() {
 		float beat = 0.65 + 0.35 * sin(TIME * 1.6 + h * 60.0);
 		col = mix(col, fleck, spark * 0.75);
 		shine = fleck * spark * beat * (0.15 + 1.5 * hollow_night) + moss * inside * hollow_night * 0.12;
+	}
+	if (wetness > 0.001 || pours[0].w > 0.0) {
+		float m = flood_margin(p);
+		// Rain soaks in: darker everywhere, darkest on the bare paths.
+		float damp = smoothstep(0.0, 0.35, wetness);
+		col *= 1.0 - damp * mix(0.17, 0.3, path);
+		// A ring of churned mud round every puddle.
+		float mud = smoothstep(-0.2, -0.02, m) * (0.75 + 0.5 * noise(p * 4.0));
+		col = mix(col, vec3(0.2, 0.13, 0.08), clamp(mud, 0.0, 1.0) * 0.75);
+		float water = smoothstep(-0.012, 0.028, m);
+		if (water > 0.001) {
+			float fres = 0.0;
+			vec3 mirror = water_mirror(p, normalize(CAMERA_POSITION_WORLD - world_pos), TIME, fres);
+			vec3 bed = vec3(0.12, 0.13, 0.13);
+			col = mix(col, bed * (1.0 - fres), water);
+			shine = mix(shine, mirror * (0.34 + 0.72 * fres), water);
+			// A bright lip where the water meets the mud, so the edge reads from far off.
+			shine += sky_mirror * (1.0 - smoothstep(0.004, 0.05, abs(m - 0.03))) * 0.16 * water;
+		}
+		// Rain pocks the soaked ground too, faintly.
+		if (raining > 0.02 && water < 0.5) {
+			shine += vec3(0.55, 0.65, 0.8) * rain_rings(p, TIME).x * raining * 0.07 * damp;
+		}
 	}
 	ALBEDO = col;
 	EMISSION = shine;

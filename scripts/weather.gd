@@ -49,7 +49,7 @@ static func drops(w: String) -> int:
 ## Pure: the funny morning line.
 static func morning_line(w: String) -> String:
 	match w:
-		RAIN: return "It's raining. Your crops got a free drink."
+		RAIN: return "It's raining. Free drinks for the crops, and puddles: sprint, then tap Crouch."
 		STORM: return "Storm! The goat refuses to leave the shed. Crops watered, hair ruined."
 	return ""
 

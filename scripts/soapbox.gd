@@ -68,6 +68,8 @@ var _jump_from := Vector3.ZERO
 var _jumping := false
 var _put_t := 0.0
 var _t := 0.0
+var _wet_contact := Vector3.INF   ## where a wheel last touched water
+var _spray_t := 0.0
 
 
 ## Pure (tested): spring stiffness and damping so `wheels` springs hold `mass` at SAG.
@@ -402,6 +404,11 @@ func _apply_wheels(xf: Transform3D, up: Vector3) -> void:
 		var side := normal.cross(roll).normalized()
 		var sliding: bool = in_handbrake and driven and not w["front"]
 		var mu := (SLIDE_MU if sliding else GRIP_MU) * SoapDesign.grip_mult(int(_info["wings"]), speed)
+		if game != null:   # a wheel in a puddle loses some of its bite
+			var wd := game.water_depth(contact)
+			if wd > 0.2:
+				mu *= Wet.tyre_grip(wd)
+				_wet_contact = contact
 		var lateral := clampf(-point_vel.dot(side) * share * GRIP_RATE, -mu * maxf(load, share * 4.0), mu * maxf(load, share * 4.0))
 		var along := point_vel.dot(roll)
 		var push := 0.0
@@ -515,6 +522,13 @@ func _pop_label(text: String, col: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	_spray_t -= delta
+	if _wet_contact != Vector3.INF:
+		if absf(speed) > 2.5 and _spray_t <= 0.0:
+			_spray_t = 0.09
+			SplashFx.sheet(get_parent(), _wet_contact, absf(speed), true)
+			SplashFx.soak(get_tree(), game, _wet_contact, 1.6)
+		_wet_contact = Vector3.INF
 	_t += delta
 	_steer_vis = move_toward(_steer_vis, steer_angle(in_steer, speed) if driven else 0.0, 3.0 * delta)
 	for w in _wheels:

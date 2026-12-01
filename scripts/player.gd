@@ -508,7 +508,7 @@ var muddy_time := 0.0        ## coated in wallow mud: animals can hardly smell y
 var _mud_coat: Node3D
 
 
-func coat_in_mud() -> void:
+func coat_in_mud(line: String = "SQUELCH. You are one with the wallow. Animals can barely smell you for a while.") -> void:
 	muddy_time = Wind.MUD_TIME
 	if _mud_coat == null:
 		_mud_coat = Node3D.new()
@@ -528,7 +528,7 @@ func coat_in_mud() -> void:
 		FX.burst(get_parent(), global_position + Vector3(0, 0.5, 0), Color(0.34, 0.21, 0.11), 26, 0.12, 3.6, -8.0, "sphere", 150.0)
 		Sfx.play_on(self, "splash", 0.7)
 	Game.shake.emit(0.12)
-	Game.say("SQUELCH. You are one with the wallow. Animals can barely smell you for a while.")
+	Game.say(line)
 
 
 func _mud_tick(delta: float) -> void:
@@ -544,6 +544,10 @@ func _mud_tick(delta: float) -> void:
 
 ## Sir Snortsalot got you: up and over you go. Something falls out of your pockets.
 func boar_toss(v: Vector3) -> void:
+	end_belly_slide(false)
+	_belly_w = 0.0
+	if _model != null:
+		_model.position = Vector3.ZERO
 	if soapbox != null:
 		return
 	cancel_draw()
@@ -737,7 +741,7 @@ func _update_animation(delta: float) -> void:
 	var want := "Idle"
 	if mount != null:
 		want = "Idle"   # seated; the goat does the leg work
-	elif not is_on_floor():
+	elif belly or not is_on_floor():
 		want = "Jump_Idle"
 	elif flat > 6.0:
 		want = "Running_A"
@@ -978,6 +982,10 @@ var _blast_time := 0.0
 
 ## Caught in your own blast: launched, eyebrows singed. No damage.
 func blast_knock(v: Vector3, singe: bool = true) -> void:
+	end_belly_slide(false)
+	_belly_w = 0.0
+	if _model != null:
+		_model.position = Vector3.ZERO
 	if soapbox != null:
 		return
 	if barrow != null:
@@ -1224,6 +1232,10 @@ func _ram_tick(speed: float) -> void:
 
 ## Climb into the contraption: the farmer sits in the bathtub and drives the real thing.
 func enter_soapbox(ride: Soapbox) -> bool:
+	end_belly_slide(false)
+	_belly_w = 0.0
+	if _model != null:
+		_model.position = Vector3.ZERO
 	if not is_on_foot_and_free() or ride == null or Game.in_closet or gravity_scale < 1.0 \
 			or SoapDesign.count_of(ride.design, "seat") == 0:
 		return false
@@ -1330,6 +1342,10 @@ func _ride_soapbox(delta: float) -> void:
 
 
 func enter_car(car: Car) -> void:
+	end_belly_slide(false)
+	_belly_w = 0.0
+	if _model != null:
+		_model.position = Vector3.ZERO
 	if soapbox != null:
 		return
 	if vehicle != null:
@@ -1354,6 +1370,10 @@ func enter_car(car: Car) -> void:
 
 ## Climb onto a saddled, tamed goat (Critter.interact). Returns false if something blocks it.
 func mount_critter(c: Critter) -> bool:
+	end_belly_slide(false)
+	_belly_w = 0.0
+	if _model != null:
+		_model.position = Vector3.ZERO
 	if soapbox != null:
 		return false
 	if mount != null or vehicle != null or not Critter.can_mount(c.kind, c.tamed, Game.inventory):
@@ -1408,6 +1428,7 @@ func exit_car() -> void:
 
 
 func _use() -> void:
+	end_belly_slide()
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
 		return
@@ -1836,7 +1857,11 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2.ZERO if Game.talking or Game.building else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis_yaw := Basis(Vector3.UP, _yaw)
 	var dir := (basis_yaw * Vector3(input.x, 0, input.y))
-	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null
+	if Input.is_action_just_pressed("crouch"):
+		start_belly_slide()
+	if belly and (jr["jump"] or Game.talking or Game.building):
+		end_belly_slide()
+	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null and not belly
 	_mud_tick(delta)
 	var sr := FX.stamina_step(stamina, Input.is_action_pressed("sprint") and not crouching, dir.length() > 0.01, winded, delta)
 	stamina = FX.rested_stamina(stamina, sr["stamina"], Game.rested)
@@ -1865,7 +1890,15 @@ func _physics_process(delta: float) -> void:
 	var was_skid := skidding
 	skidding = is_on_floor() and mount == null and FX.is_skid(flat_now, wish)
 	_mount_lean = 0.0
-	if _blast_time > 0.0 or _lunge > 0.0:
+	if belly:
+		skidding = false
+		var steer := Vector2(dir.x, dir.z) if wish.length() > 0.01 else Vector2.ZERO
+		var slid := Wet.slide_step(flat_now, steer, slip_here(), delta)
+		velocity.x = slid.x
+		velocity.z = slid.y
+		if slid.length() > 0.3:
+			_model.rotation.y = lerp_angle(_model.rotation.y, atan2(slid.x, slid.y), minf(1.0, 12.0 * delta))
+	elif _blast_time > 0.0 or _lunge > 0.0:
 		skidding = false   # flying from a blast (or lunging): keep the launch velocity, no steering
 	elif mount != null and flat_now.length() > MountSteer.CARVE_SPEED:
 		# A goat at speed carves round in arcs; it cannot spin on the spot.
@@ -1920,6 +1953,7 @@ func _physics_process(delta: float) -> void:
 		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.78, 0.7, 0.55), 10, 0.14, 2.2, -1.0, "sphere", 80.0)
 		Sfx.play_on(self, "thud")
 	if is_on_floor() and not _was_floor:
+		stomp_puddle(-_last_vy)
 		_try_bounce(-_last_vy)
 	_was_floor = is_on_floor()
 	var md := meadow()
@@ -1931,9 +1965,12 @@ func _physics_process(delta: float) -> void:
 		global_position = Moon.ground(2.0, 5.0) + Vector3(0, 2, 0) if gravity_scale < 1.0 else Vector3(0, 2, 8)
 		velocity = Vector3.ZERO
 
+	_belly_tick(delta)
+	_puddle_steps(delta)
+	_belly_pose(delta)
 	_update_animation(delta)
 	var flat_speed := Vector2(velocity.x, velocity.z).length()
-	_dust.emitting = is_on_floor() and flat_speed > 6.0
+	_dust.emitting = is_on_floor() and flat_speed > 6.0 and not belly and not _was_in_water
 	var fov_want := 72.0 if flat_speed > 6.0 else 65.0
 	if held_pet != null:
 		held_pet.hold_tick(delta, global_position + Vector3(0, HELD_HEIGHT * _model.scale.y, 0), _model.rotation.y, floating)
@@ -1959,12 +1996,164 @@ func _physics_process(delta: float) -> void:
 var _cover_told := false
 
 
+# ---------------------------------------------------------------- puddles and belly slides
+
+var belly := false            ## sliding on your tummy
+var _belly_w := 0.0           ## 0 upright .. 1 flat out
+var _belly_air := 0.0
+var _belly_dist := 0.0
+var _belly_last := 0.0       ## speed last frame (a sudden stop is a bonk)
+var _belly_water := 0.0       ## metres of it through standing water
+var _belly_spray := 0.0
+var _belly_hit := {}
+var _plip_dist := 0.0
+var _was_in_water := false
+var _slide_told := false
+
+
+## How slippery it is underfoot (-1 = not at all).
+func slip_here() -> float:
+	var wd := Game.water_depth(global_position)
+	var outdoors := absf(global_position.x) < Wet.MAP_EXTENT * 0.5 and absf(global_position.z) < Wet.MAP_EXTENT * 0.5
+	return Wet.friction(Game.ground_wet if outdoors and not Police.is_hidden(global_position) else 0.0, wd)
+
+
+## Crouch at a run on wet ground: dive onto your tummy.
+func start_belly_slide() -> bool:
+	var flat := Vector2(velocity.x, velocity.z)
+	if belly or mount != null or vehicle != null or soapbox != null or barrow != null or hauling != null or held_pet != null:
+		return false
+	if not is_on_floor() or Game.talking or Game.building or not Wet.can_slide(flat.length(), slip_here()):
+		return false
+	belly = true
+	_belly_air = 0.0
+	_belly_dist = 0.0
+	_belly_water = 0.0
+	_belly_last = 0.0
+	_belly_hit.clear()
+	var launch := Wet.slide_launch(flat)
+	velocity.x = launch.x
+	velocity.z = launch.y
+	_squash = 0.7
+	_model.rotation.y = atan2(launch.x, launch.y)
+	Sfx.play_on(self, "swish", 0.8 + randf() * 0.2)
+	Game.shake.emit(0.1)
+	SplashFx.sheet(get_parent(), global_position, launch.length(), Game.water_depth(global_position) > 0.05)
+	return true
+
+
+func end_belly_slide(tell: bool = true) -> void:
+	if not belly:
+		return
+	belly = false
+	_squash = 0.72   # scramble up
+	var best := _belly_dist > Game.best_slide + 0.05
+	if _belly_dist >= 5.0:   # it counts even if it ends in a bonk or a hop
+		Game.best_slide = maxf(Game.best_slide, _belly_dist)
+	if tell and _belly_dist >= 5.0:
+		Game.say("Belly slide: %.1f m!%s" % [_belly_dist, " A new family record." if best else "  (best %.1f m)" % Game.best_slide])
+	elif tell and not _slide_told:
+		_slide_told = true
+		Game.say("Wheee! A longer run-up and a puddle go further.")
+
+
+## While flat out: spray, bowl things over, cover yourself in it.
+func _belly_tick(delta: float) -> void:
+	if not belly:
+		return
+	var flat := Vector2(get_real_velocity().x, get_real_velocity().z)
+	var speed := flat.length()
+	if _belly_last - speed > 4.0 and get_slide_collision_count() > 0:
+		# Head first into something solid.
+		var nose := global_position + Vector3(sin(_model.rotation.y), 0.4, cos(_model.rotation.y)) * Vector3(0.6, 1, 0.6)
+		FX.burst(get_parent(), nose, Color(1.0, 0.92, 0.4), 12, 0.08, 3.0, -6.0, "box", 110.0, true)
+		Sfx.play_on(self, "thud", 1.35)
+		Game.shake.emit(0.3)
+		Game.say("BONK. That was your head's idea, not yours.")
+		end_belly_slide(false)
+		return
+	_belly_last = speed
+	_belly_air = 0.0 if is_on_floor() else _belly_air + delta
+	if speed < Wet.SLIDE_END or _belly_air > 0.3:
+		end_belly_slide()
+		return
+	_belly_dist += speed * delta
+	var wd := Game.water_depth(global_position)
+	if wd > 0.2:
+		_belly_water += speed * delta
+	_belly_spray -= delta
+	if _belly_spray <= 0.0 and is_on_floor():
+		_belly_spray = 0.07
+		var ahead := Vector3(flat.x, 0, flat.y).normalized()
+		SplashFx.sheet(get_parent(), global_position + ahead * 0.45, speed, wd > 0.05)
+		if wd > 0.05:
+			SplashFx.ring(get_parent(), global_position, 0.7, 0.55)
+			SplashFx.soak(get_tree(), Game, global_position, 1.5)
+	if _belly_water > 2.4 and muddy_time <= 0.0:
+		coat_in_mud("SPLORP. Head to toe in mud. On the bright side, animals can barely smell you.")
+	# Skittles: street furniture does not stand a chance.
+	for n in get_tree().get_nodes_in_group("knockable"):
+		var prop := n as KnockProp
+		if prop == null or _belly_hit.has(prop) or prop.global_position.distance_to(global_position + Vector3(0, 0.4, 0)) > 1.15:
+			continue
+		_belly_hit[prop] = true
+		var out := Vector3(flat.x, 0, flat.y) * 1.15 + Vector3(0, 2.5 + speed * 0.2, 0)
+		if prop.knock(out, null):
+			prop.add_collision_exception_with(self)
+			Game.shake.emit(0.18)
+
+
+## Tip the farmer flat, head first, and back up again.
+func _belly_pose(delta: float) -> void:
+	if _belly_w <= 0.0 and not belly:
+		return
+	_belly_w = move_toward(_belly_w, 1.0 if belly else 0.0, delta * (9.0 if belly else 6.0))
+	if _flip > 0.0 or mount != null or vehicle != null or soapbox != null:
+		return
+	var w := smoothstep(0.0, 1.0, _belly_w)
+	_model.rotation.x = lerpf(_model.rotation.x, 1.42, w)
+	_model.rotation.z += sin(Time.get_ticks_msec() * 0.013) * 0.07 * w
+	var forward := Vector3(sin(_model.rotation.y), 0, cos(_model.rotation.y))
+	_model.position = Vector3(0, 0.42 * w, 0) - forward * 0.72 * w
+
+
+## Footsteps plip through puddles.
+func _puddle_steps(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var wd := Game.water_depth(global_position) if is_on_floor() and mount == null else 0.0
+	var inside := wd > 0.15
+	if inside and speed > 0.8 and not belly:
+		_plip_dist += speed * delta
+		if not _was_in_water or _plip_dist >= 1.15:
+			_plip_dist = 0.0
+			SplashFx.plip(get_parent(), global_position, speed)
+			Sfx.play_on(self, "splosh", (0.85 + randf() * 0.35) * (1.25 if crouching else 1.0))
+			if speed > 6.0:
+				SplashFx.soak(get_tree(), Game, global_position, 1.2)
+	_was_in_water = inside
+
+
+## Landing in a puddle. Returns true if there was water to stomp.
+func stomp_puddle(fall: float) -> bool:
+	if Game.water_depth(global_position) <= 0.15 or fall < 2.5:
+		return false
+	var power := Wet.splash_power(fall, Vector2(velocity.x, velocity.z).length())
+	SplashFx.crown(get_parent(), global_position, power)
+	Sfx.play_on(self, "splash", 1.25 - 0.55 * power)
+	Game.shake.emit(0.08 + 0.2 * power)
+	_squash = FX.landing_squash(maxf(fall, 5.0))
+	var got := SplashFx.soak(get_tree(), Game, global_position, Wet.splash_reach(power))
+	if int(got["plots"]) > 0:
+		Game.say("CANNONBALL! Watered %d plot(s) the fun way." % got["plots"])
+	return true
+
+
 ## Lean into turns, pitch into a run, rear back in a skid.
 func _update_lean(delta: float, speed: float) -> void:
 	var turn := wrapf(_model.rotation.y - _face_prev, -PI, PI) / maxf(delta, 0.001)
 	_face_prev = _model.rotation.y
 	var want := Vector2.ZERO
-	if mount == null and is_on_floor() and _action_time <= 0.0 and not crouching:
+	if mount == null and is_on_floor() and _action_time <= 0.0 and not crouching and not belly:
 		want = Vector2(FX.lean_pitch(speed, skidding), FX.lean_roll(turn, speed))
 		if _strain > 0.0:
 			want = Vector2(0.38, 0.0)   # shoulder into it

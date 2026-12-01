@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--find-spots"):
+		await _find_spots(p)
+		get_tree().quit()
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=p")):
+		await _puddle_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=r1")):
 		await _derby_shots(p)
 		get_tree().quit()
@@ -3275,3 +3283,238 @@ func _derby_shots(p: Player) -> void:
 		ed.select("spoiler")
 	await _wait(60)
 	await _shot("r12_editor.png")
+
+
+## The first day from day 3 with the wanted weather (after a wet day, if asked).
+func _weather_day(w: String, after_wet: bool = false) -> int:
+	for d in range(3, 200):
+		if Weather.for_day(d) == w and (not after_wet or Weather.is_wet(Weather.for_day(d - 1))):
+			return d
+	return 3
+
+
+## Rain, puddles and the morning after.
+func _puddle_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.day = _weather_day(Weather.RAIN)
+	Game.ground_wet = 0.9
+	main._rain_level = 0.55
+	await _view(p, 0.45, Vector3(5.0, 0.2, 10.5), 0.35, -0.36, 8.0, "p1_rain_farm.png")
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.position = Vector3(0, 46, 30)
+	cam.look_at(Vector3(0, 0, 2))
+	cam.fov = 60.0
+	cam.far = 300.0
+	cam.current = true
+	await _shot("p2_rain_aerial.png")
+	p.camera.current = true
+	Game.day = _weather_day(Weather.CLEAR, true)
+	main._rain_level = 0.0
+	Game.ground_wet = 0.85
+	await _view(p, 0.31, Vector3(5.0, 0.2, 10.5), 1.35, -0.08, 8.0, "p3_morning_after.png")
+	if OS.get_cmdline_user_args().has("--puddle-play"):
+		await _puddle_play(p, cam)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _pgrab(file: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join(file))
+	print("saved ", file)
+
+
+## Real input events: scan the puddle spots, belly-slide, cannonball, rain barrel, car, night.
+func _puddle_play(p: Player, cam: Camera3D) -> void:
+	Game.toast.connect(func(t: String): print("  toast: ", t))
+	# Is anything solid standing in a puddle?
+	var space := p.get_world_3d().direct_space_state
+	for i in Wet.SPOTS.size():
+		var s := Wet.SPOTS[i]
+		var found := {}
+		for k in 25:
+			var r := 0.0 if k == 0 else s.z * (0.4 if k <= 8 else 0.75)
+			var at := Vector3(s.x + cos(k * TAU / 8.0) * r, 6.0, s.y + sin(k * TAU / 8.0 + (0.3 if k > 16 else 0.0)) * r)
+			var q := PhysicsRayQueryParameters3D.create(at, at - Vector3(0, 8, 0))
+			q.exclude = [p.get_rid()]
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty() and not (hit["collider"] is Terrain or hit["collider"] is RoadBody):
+				found[str((hit["collider"] as Node).get_path())] = true
+		if not found.is_empty():
+			print("spot ", i, " ", s, " blocked by ", found.keys())
+	Game.day = _weather_day(Weather.CLEAR, true)
+	Game.time_of_day = 0.42
+	Game.ground_wet = 1.0
+	main._rain_level = 0.0
+	p.camera.current = true
+	# Sprint west into the big puddle and dive.
+	p.global_position = Vector3(33.0, 0.15, 5.4)
+	p.velocity = Vector3.ZERO
+	p._yaw = PI / 2.0
+	p._pitch = -0.34
+	p._zoom = 6.5
+	await _frames(30)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _frames(70)
+	print("running at ", snappedf(Vector2(p.velocity.x, p.velocity.z).length(), 0.1), " x ", snappedf(p.global_position.x, 0.1))
+	Input.action_press("crouch")
+	await _frames(2)
+	Input.action_release("crouch")
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	var from := p.global_position
+	print("belly ", p.belly)
+	for f in 240:
+		await get_tree().physics_frame
+		if f == 22:
+			await _pgrab("p4_belly.png")
+		if f % 20 == 0:
+			print("  t", f, " x ", snappedf(p.global_position.x, 0.1), " v ", snappedf(Vector2(p.velocity.x, p.velocity.z).length(), 0.1), " belly ", p.belly, " depth ", snappedf(Game.water_depth(p.global_position), 0.1))
+		if not p.belly:
+			break
+	print("slid ", snappedf(p.global_position.distance_to(from), 0.1), " m, best ", snappedf(Game.best_slide, 0.1), " muddy ", p.muddy_time > 0.0)
+	await _frames(30)
+	print("upright: model pos ", p._model.position, " rot x ", snappedf(p._model.rotation.x, 0.01))
+	# Cannonball: jump on the spot in the deep middle.
+	var big := Wet.SPOTS[14]
+	p.global_position = Vector3(big.x, 0.15, big.y)
+	p.velocity = Vector3.ZERO
+	p._yaw = 0.5
+	p._zoom = 5.5
+	await _frames(40)
+	Input.action_press("jump")
+	await _frames(2)
+	Input.action_release("jump")
+	var air := false
+	for f in 120:
+		await get_tree().physics_frame
+		if not p.is_on_floor():
+			air = true
+		elif air:
+			break
+	await _frames(9)
+	await _pgrab("p5_cannonball.png")
+	# Crouch on dry ground does not slide.
+	Game.ground_wet = 0.0
+	p.global_position = Vector3(20.0, 0.15, 3.0)
+	p._yaw = -PI / 2.0
+	await _frames(30)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _frames(60)
+	Input.action_press("crouch")
+	await _frames(3)
+	print("dry crouch -> belly ", p.belly, " crouching ", p.crouching)
+	Input.action_release("crouch")
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	# Rain barrel by the farm: build it, pull the bung with E, slide on a sunny day.
+	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	if bw == null:
+		for n in main.get_children():
+			if n is BuildWorld:
+				bw = n
+	var plots := get_tree().get_nodes_in_group("farmplot")
+	for n in plots:
+		(n as FarmPlot).from_dict({"state": FarmPlot.State.PLANTED, "crop": "carrot", "growth": 1})
+	Game.add_item("rain_barrel", 1)
+	print("placed ", bw.place("rain_barrel", Vector3(6, 0, -2), 3, Game))
+	var barrel := get_tree().get_first_node_in_group("rainbarrel") as RainBarrelSpot
+	barrel.fill_up()
+	p.global_position = Vector3(6.9, 0.15, -0.4)
+	p._yaw = 0.75
+	p._pitch = -0.42
+	p._zoom = 6.0
+	p._model.rotation.y = atan2(6.0 - 6.9, -2.0 + 0.4)
+	await _frames(60)
+	print("target ", p.target, " prompt ", p.target.get_prompt(Game) if p.target != null else "")
+	await _pgrab("p6_barrel_full.png")
+	Input.action_press("interact")
+	await _frames(2)
+	Input.action_release("interact")
+	var ev := InputEventAction.new()
+	ev.action = "interact"
+	ev.pressed = true
+	if barrel.charge >= RainBarrelSpot.CAPACITY:
+		Input.parse_input_event(ev)
+	await _frames(40)
+	await _pgrab("p7_poured.png")
+	print("loads left ", RainBarrelSpot.loads(barrel.charge), " pours ", Game.pours.size(), " watered ", plots.filter(func(n): return n.watered).size())
+	# The car through the road puddles.
+	Game.ground_wet = 1.0
+	var car := _spawn_shot_car(Vector3(-6.0, 0.3, 17.0), PI / 2)
+	cam.current = true
+	cam.position = Vector3(10.5, 3.2, 10.8)
+	cam.look_at(Vector3(5.5, 0.2, 17.2))
+	car.global_position = Vector3(-6.0, 0.3, 17.0)
+	car.heading = PI / 2.0
+	car.rotation.y = car.heading
+	car.speed = 12.0
+	var shot := false
+	var min_grip := 99.0
+	for f in 150:
+		await get_tree().physics_frame
+		car.drive(1.0 / 60.0, 0.5, 0.0, false)
+		min_grip = minf(min_grip, car.grip)
+		if f % 15 == 0:
+			print("  car ", car.global_position.snappedf(0.1), " v ", snappedf(car.speed, 0.1), " wd ", snappedf(Game.water_depth(car.global_position), 0.01))
+		if not shot and car.global_position.x > 7.3:
+			shot = true
+			await _pgrab("p8_car_spray.png")
+	print("car ended x ", snappedf(car.global_position.x, 0.1), " min grip ", snappedf(min_grip, 0.01), " of ", CarPhysics.GRIP)
+	p.camera.current = true
+	# Puddles at dusk and a stormy night.
+	Game.day = _weather_day(Weather.RAIN)
+	main._rain_level = 0.55
+	await _view(p, 0.755, Vector3(3.0, 0.2, 11.0), 0.55, -0.3, 6.5, "p9_dusk_rain.png")
+	await _view(p, 0.97, Vector3(3.0, 0.2, 11.0), 0.55, -0.34, 6.5, "p10_night_rain.png")
+	cam.current = true
+	cam.position = Vector3(0, 46, 30)
+	cam.look_at(Vector3(0, 0, 2))
+	Game.day = _weather_day(Weather.CLEAR, true)
+	main._rain_level = 0.0
+	Game.time_of_day = 0.45
+	await _shot("p11_aerial_after.png")
+	p.camera.current = true
+
+
+func _find_spots(p: Player) -> void:
+	await _frames(40)
+	var space := p.get_world_3d().direct_space_state
+	var blockers := func(cx: float, cz: float, rad: float) -> Array:
+		var found := {}
+		for k in 41:
+			var r := 0.0 if k == 0 else rad * (0.35 + 0.35 * ((k - 1) / 16))
+			var at := Vector3(cx + cos(k * TAU / 16.0) * r, 6.0, cz + sin(k * TAU / 16.0) * r)
+			var q := PhysicsRayQueryParameters3D.create(at, at - Vector3(0, 8, 0))
+			q.exclude = [p.get_rid()]
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty() and not (hit["collider"] is Terrain or hit["collider"] is RoadBody or str((hit["collider"] as Node).name).begins_with("Traffic")):
+				found[str((hit["collider"] as Node).get_path())] = true
+		return found.keys()
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--at="):
+			continue
+		var v := a.trim_prefix("--at=").split(",")
+		var x := float(v[0])
+		var z := float(v[1])
+		var rad := float(v[2])
+		print("at ", x, ",", z, " blockers ", blockers.call(x, z, rad))
+		for ring in 14:
+			var done := false
+			for k in maxi(1, ring * 8):
+				var cx := x + cos(k * TAU / maxi(1, ring * 8)) * ring * 0.7
+				var cz := z + sin(k * TAU / maxi(1, ring * 8)) * ring * 0.7
+				if (blockers.call(cx, cz, rad + 0.3) as Array).is_empty():
+					print("want ", x, ",", z, " r ", rad, " -> clear at ", snappedf(cx, 0.1), ",", snappedf(cz, 0.1))
+					done = true
+					break
+			if done:
+				break

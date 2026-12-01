@@ -18,3 +18,5 @@ Run 41 (2026-11-30): Bonk Bow, plunger arrows, Sir Snortsalot, hoofprint trail, 
 
 Run 44 (2026-12-01): Soapbox Garage part models, pad, ramp, hologram, blueprint and balloon shaders are original code-built work; sounds reuse the procedural synth. The seated pose is the animation already in the KayKit character pack credited above. No third-party assets added.
 
+
+Run 46 (2026-12-01): puddle, road-film, splash-ring and rainbow shaders, the Rain Barrel model, and the rain loop and splosh sounds are original code-built work. No third-party assets added; no code copied from the research links.

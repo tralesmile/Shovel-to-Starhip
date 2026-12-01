@@ -31,6 +31,7 @@ func _run() -> void:
 		"test_race_course_rules", "test_race_drivers_and_start", "test_race_scoring_and_save", "test_spoiler_part",
 		"test_wind_and_senses", "test_deer_rules", "test_deer_herd", "test_bait_pile",
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
+		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -6304,4 +6305,179 @@ func test_derby_on_real_ground() -> bool:
 	race.abort()
 	world.queue_free()
 	await process_frame
+	return true
+
+
+func test_wet_ground_rules() -> bool:
+	check(Wet.step(0.0, true, 1.0, Wet.FILL_SECONDS * 0.5, 120.0) > 0.49, "rain soaks the ground")
+	check(Wet.step(0.9, true, 1.0, 999.0, 120.0) == 1.0, "and tops out at soaked")
+	var noon := Wet.step(1.0, false, 1.0, 10.0, 120.0)
+	var night := Wet.step(1.0, false, 0.0, 10.0, 120.0)
+	check(noon < night and night < 1.0, "sun dries faster than night (%.2f vs %.2f)" % [noon, night])
+	check(Wet.step(1.0, false, 1.0, 120.0 * Wet.DRY_DAYS + 0.1, 120.0) == 0.0, "a sunny spell dries everything")
+	check(Wet.morning(0.0, true, false) == Wet.MORNING_AFTER, "the morning after rain is still wet")
+	check(Wet.morning(0.0, false, true) == Wet.RAIN_MORNING, "waking into rain is already puddly")
+	check(Wet.morning(0.1, false, false) == 0.0, "two dry days leave nothing")
+	check(Wet.rainbow(true, 1.0, 1.0) == 0.0, "no rainbow while it pours")
+	check(Wet.rainbow(false, 0.8, 1.0) > 0.9, "a bright rainbow after")
+	check(Wet.rainbow(false, 0.8, 0.0) == 0.0 and Wet.rainbow(false, 0.0, 1.0) == 0.0, "none at night or when dry")
+	check(Wet.tyre_grip(0.0) == 1.0 and Wet.tyre_grip(1.0) < 0.6, "puddles steal tyre grip")
+	check(Wet.splash_power(2.0, 0.0) == 0.0 and Wet.splash_power(12.0, 8.0) == 1.0, "splash size grows with the drop")
+	check(Wet.splash_power(5.0, 0.0) > 0.3, "a plain jump already splashes")
+	check(Wet.splash_reach(1.0) > Wet.splash_reach(0.2), "bigger splashes reach further")
+	return true
+
+
+func test_puddle_map_and_slide() -> bool:
+	var img := Wet.bake()
+	var px := Wet.MAP_EXTENT / Wet.MAP_RES
+	var worst := 0.0
+	for i in Wet.SPOTS.size():
+		var s := Wet.SPOTS[i]
+		check(Wet.depth(s.x, s.y, 0.0) == 0.0, "puddle %d is empty when dry" % i)
+		check(Wet.depth(s.x, s.y, 1.0) == 1.0, "puddle %d is deep when soaked" % i)
+		check(Wet.depth(s.x + s.z * 1.1, s.y, 1.0) < 0.01 or i < 0, "puddle %d stops at its edge" % i)
+		check(Vector2(s.x, s.y).length() + s.z < Terrain.FLAT_RADIUS and absf(Terrain.height_at(s.x, s.y)) < 0.01, "puddle %d lies on flat ground" % i)
+		# The picture and the physics must agree.
+		var k := int((s.x + Wet.MAP_EXTENT * 0.5) / px)
+		var j := int((s.y + Wet.MAP_EXTENT * 0.5) / px)
+		var cx := (k + 0.5) * px - Wet.MAP_EXTENT * 0.5
+		var cz := (j + 0.5) * px - Wet.MAP_EXTENT * 0.5
+		worst = maxf(worst, absf(img.get_pixel(k, j).r - Wet.flood_value(cx, cz)))
+	check(worst < 0.001, "the baked map matches the rules (%.4f)" % worst)
+	check(Wet.flood_value(0.0, 0.0) >= 0.99, "the farm field never floods")
+	var main_script: Script = load("res://scripts/main.gd")
+	for tree: Vector3 in main_script.get_script_constant_map()["TREE_SPOTS"]:
+		check(Wet.depth(tree.x, tree.z, 1.0) == 0.0, "no tree grows out of a puddle %s" % tree)
+		for s in Wet.SPOTS:
+			check(Vector2(s.x - tree.x, s.y - tree.z).length() > s.z + 0.8, "tree %s is clear of puddle %s" % [tree, s])
+	var first := Wet.SPOTS[0]
+	check(Wet.depth(first.x, first.y, first.w + 0.2) > 0.9 and Wet.depth(first.x + first.z * 0.7, first.y, first.w + 0.05) == 0.0, "water spreads out from the middle")
+	var pours := [{"x": 40.0, "z": 30.0, "r": 2.5, "fill": 1.0}]
+	check(Wet.depth(40.0, 30.0, 0.0, pours) == 1.0, "a poured puddle is real water on dry ground")
+	check(Wet.depth(45.0, 30.0, 0.0, pours) == 0.0, "only where you poured it")
+	check(Wet.friction(0.0, 0.0) < 0.0, "dry grass has no slip")
+	check(Wet.friction(0.8, 0.0) == Wet.GRASS_FRICTION and Wet.friction(0.0, 0.5) == Wet.PUDDLE_FRICTION, "wet grass slips, puddles slip more")
+	check(not Wet.can_slide(5.0, Wet.PUDDLE_FRICTION) and Wet.can_slide(8.5, Wet.GRASS_FRICTION) and not Wet.can_slide(8.5, -1.0), "needs a sprint and wet ground")
+	var launch := Wet.slide_launch(Vector2(8.5, 0.0))
+	check(launch.x > 10.0 and launch.x <= Wet.SLIDE_MAX, "diving adds a burst (%.1f)" % launch.x)
+	var lengths: Array = []
+	for f in [Wet.PUDDLE_FRICTION, Wet.GRASS_FRICTION, -1.0]:
+		var v := launch
+		var dist := 0.0
+		var steps := 0
+		while v.length() >= Wet.SLIDE_END and steps < 600:
+			v = Wet.slide_step(v, Vector2.ZERO, f, 1.0 / 60.0)
+			dist += v.length() / 60.0
+			steps += 1
+		lengths.append(dist)
+	check(lengths[0] > lengths[1] * 1.7 and lengths[1] > lengths[2] * 1.8, "water carries furthest, dry ground grabs (%.1f / %.1f / %.1f m)" % lengths)
+	var turned := Wet.slide_step(Vector2(10, 0), Vector2(0, 1), Wet.PUDDLE_FRICTION, 0.1)
+	check(turned.angle() > 0.1 and turned.angle() <= Wet.SLIDE_STEER * 0.1 + 0.001, "you can only lean the line")
+	return true
+
+
+func test_wet_state_and_save() -> bool:
+	var rainy := 3
+	while not (Weather.is_wet(Weather.for_day(rainy)) and not Weather.is_wet(Weather.for_day(rainy + 1))):
+		rainy += 1
+	game.day = rainy - 1
+	game.advance_day()
+	check(game.ground_wet >= Wet.RAIN_MORNING - 0.001, "a rainy morning starts wet")
+	game.time_of_day = 0.4
+	game.ground_wet = 0.1
+	game.tick_wet(20.0)
+	check(game.ground_wet > 0.5, "rain keeps filling the puddles")
+	game.advance_day()
+	check(game.ground_wet == Wet.MORNING_AFTER, "the sunny morning after is still puddly")
+	game.time_of_day = 0.5
+	game.tick_wet(30.0)
+	check(game.ground_wet < Wet.MORNING_AFTER - 0.3, "then the sun dries it")
+	game.pour_puddle(Vector3(30, 0, 30), 2.5)
+	game.tick_wet(2.0)
+	check(game.water_depth(Vector3(30, 0, 30)) > 0.9, "poured water is underfoot")
+	check(game.water_depth(Vector3(30, 3.0, 30)) == 0.0, "not from a balcony above it")
+	check(game.water_depth(Vector3(400, 0, 60)) == 0.0, "never indoors")
+	game.tick_wet(GameState.POUR_TIME)
+	check(game.pours.is_empty() and game.water_depth(Vector3(30, 0, 30)) == 0.0, "poured puddles drain away")
+	for i in 7:
+		game.pour_puddle(Vector3(i * 6.0, 0, 30), 2.0)
+	check(game.pours.size() == GameState.MAX_POURS, "only as many as the shader can draw")
+	game.ground_wet = 0.63
+	game.best_slide = 9.5
+	var d := game.to_dict()
+	game.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(is_equal_approx(game.ground_wet, 0.63) and is_equal_approx(game.best_slide, 9.5) and game.pours.is_empty(), "wetness and best slide survive a save")
+	game.new_game(false)
+	check(game.ground_wet == 0.0 and game.best_slide == 0.0, "a new game starts dry")
+	return true
+
+
+func test_rain_barrel() -> bool:
+	check(RainBarrelSpot.loads(RainBarrelSpot.fill(0.0, RainBarrelSpot.SECONDS_PER_LOAD)) == 1, "one load per spell of rain")
+	check(RainBarrelSpot.fill(2.5, 999.0) == RainBarrelSpot.CAPACITY, "it holds three")
+	var idx := -1
+	for i in GameState.RECIPES.size():
+		if GameState.RECIPES[i]["id"] == "rain_barrel":
+			idx = i
+	check(idx >= 0, "there is a recipe")
+	game.add_item("plank", 3)
+	game.add_item("copper_ingot", 1)
+	check(game.craft(idx) and game.count("rain_barrel") == 1, "craft it from 3 planks and an ingot")
+	check(BuildWorld.is_furniture("rain_barrel"), "it has its own build slot")
+	var f := _field()
+	for p in f.plots:
+		p.from_dict({"state": FarmPlot.State.PLANTED, "crop": "carrot", "growth": 0})
+	var bw := BuildWorld.new()
+	root.add_child(bw)
+	game.day = 1
+	game.add_item("rain_barrel", 1)
+	check(bw.place("rain_barrel", Vector3(-2, 0, -2), 0, game), "placed with the builder")
+	var barrel: RainBarrelSpot = null
+	for n in get_nodes_in_group("rainbarrel"):
+		barrel = n
+	check(barrel != null and barrel.charge == 0.0, "a new barrel is empty")
+	if barrel == null:
+		return false
+	barrel.interact(game)
+	check(game.pours.is_empty(), "an empty barrel pours nothing")
+	barrel.rain_tick(RainBarrelSpot.SECONDS_PER_LOAD * 2.2)
+	check(RainBarrelSpot.loads(barrel.charge) == 2 and game.built[0].has("w"), "rain fills it and the level is saved")
+	barrel.interact(game)
+	var wet := f.plots.filter(func(p): return p.watered).size()
+	check(wet >= 4, "pulling the bung waters the plots in reach (%d)" % wet)
+	check(RainBarrelSpot.loads(barrel.charge) == 1 and game.pours.size() == 1, "one load used, one puddle made")
+	var spot := barrel.pour_spot()
+	check(absf(spot.z - (-2.0 + RainBarrelSpot.POUR_AHEAD)) < 0.01, "the puddle lands in front of the tap")
+	game.tick_wet(1.5)
+	check(game.water_depth(Vector3(spot.x, 0, spot.z)) > 0.5, "and it is deep enough to slide in")
+	for p in f.plots:
+		p.watered = false
+	check(barrel.morning_pour(game) >= 4, "on a dry morning it waters thirsty plots itself")
+	barrel.set_charge(2.0)
+	check(barrel.morning_pour(game) == 0 and RainBarrelSpot.loads(barrel.charge) == 2, "but saves its water when nothing is thirsty")
+	barrel.set_charge(1.4)
+	var kept := JSON.parse_string(JSON.stringify(game.to_dict())) as Dictionary
+	game.from_dict(kept)
+	bw.rebuild_from_game(game)
+	var again: RainBarrelSpot = null
+	for n in get_nodes_in_group("rainbarrel"):
+		if not n.get_parent().is_queued_for_deletion():
+			again = n
+	check(again != null and is_equal_approx(again.charge, 1.4), "the water survives a reload")
+	var rainy := 3
+	while not Weather.is_wet(Weather.for_day(rainy)):
+		rainy += 1
+	game.day = rainy - 1
+	for p in f.plots:
+		p.watered = false
+	if again != null:
+		again.set_charge(0.0)
+		game.advance_day()
+		check(again.charge == RainBarrelSpot.CAPACITY, "a rainy night fills it to the brim")
+	# Stomping and spraying water the crops too.
+	for p in f.plots:
+		p.watered = false
+	var got := SplashFx.soak(self, game, Vector3(-3, 0, -3), 2.1)
+	check(got["plots"] >= 2 and got["plots"] < 16, "a splash waters only what it reaches (%d)" % got["plots"])
 	return true

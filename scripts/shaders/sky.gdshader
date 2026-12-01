@@ -7,6 +7,7 @@ uniform float sunset = 0.0;
 uniform float night = 0.0;
 uniform float flash = 0.0;       // lightning: 0..1 whole-sky flash
 uniform float space = 0.0;      // 0 on the ground .. 1 above the air (and on the Moon)
+uniform float rainbow = 0.0;    // after the rain: 0 none .. 1 bright arc
 uniform float overcast = 0.0;   // rain: 0 clear .. 1 grey storm
 
 uniform vec3 day_top : source_color = vec3(0.30, 0.55, 0.92);
@@ -40,6 +41,22 @@ void sky() {
 	float sun = smoothstep(0.9990, 0.9994, sd) * (1.0 - overcast);
 	col = mix(col, vec3(1.0, 0.95, 0.8), sun * (1.0 - night));
 	col += vec3(1.0, 0.9, 0.7) * pow(max(sd, 0.0), 120.0) * 0.4 * (1.0 - night);
+	// A rainbow opposite the sun (the arc's centre is kept low enough that it always shows).
+	if (rainbow > 0.001) {
+		vec3 sn = normalize(sun_dir);
+		vec3 axis = normalize(vec3(-sn.x, clamp(-sn.y, -0.3, -0.12), -sn.z));
+		float ang = degrees(acos(clamp(dot(d, axis), -1.0, 1.0)));
+		for (int k = 0; k < 2; k++) {
+			// k = 1 is the faint outer bow with its colours the other way round.
+			float x = k == 0 ? (ang - 38.5) / 5.0 : (53.5 - ang) / 5.0;
+			if (x > -0.15 && x < 1.15) {
+				float hue = 0.76 * (1.0 - clamp(x, 0.0, 1.0));
+				vec3 band_col = clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+				float band = smoothstep(-0.15, 0.2, x) * (1.0 - smoothstep(0.8, 1.15, x));
+				col = mix(col, band_col * 0.85 + 0.2, band * rainbow * smoothstep(-0.01, 0.1, d.y) * (k == 0 ? 0.55 : 0.18));
+			}
+		}
+	}
 	// Moon opposite the sun.
 	float md = dot(d, -normalize(sun_dir));
 	float moon = smoothstep(0.9988, 0.9992, md);

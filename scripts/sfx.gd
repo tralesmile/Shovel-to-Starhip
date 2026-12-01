@@ -15,6 +15,7 @@ const KINDS := {
 	"step_wood": [150.0, 110.0, 0.05, 0.25],
 	"step_road": [70.0, 50.0, 0.05, 0.8],
 	"splash": [400.0, 150.0, 0.3, 0.7],
+	"splosh": [620.0, 170.0, 0.13, 0.82],
 	"clang": [1400.0, 900.0, 0.16, 0.2],
 	"sizzle": [2200.0, 1400.0, 0.4, 0.92],
 	"crack": [620.0, 90.0, 0.17, 0.72],
@@ -178,6 +179,74 @@ func _update_engine(pl: Node) -> void:
 	var spd: float = car.get("speed")
 	_engine.pitch_scale = engine_pitch(spd)
 	_engine.volume_db = linear_to_db(engine_volume(spd))
+
+
+static var _rain_wav: AudioStreamWAV
+
+
+## A seamless loop of rain: soft hiss with a patter of single drops on top.
+static func make_rain_loop() -> AudioStreamWAV:
+	if _rain_wav != null:
+		return _rain_wav
+	var n := int(RATE * 2.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	var raw := PackedFloat32Array()
+	raw.resize(n)
+	for i in n:
+		raw[i] = rng.randf_range(-1.0, 1.0)
+	var mix := PackedFloat32Array()
+	mix.resize(n)
+	var low := 0.0
+	var lower := 0.0
+	# Two passes over the loop so the filters match at the seam.
+	for pass_i in 2:
+		for i in n:
+			low = lerpf(low, raw[i], 0.45)
+			lower = lerpf(lower, raw[i], 0.04)
+			if pass_i == 1:
+				mix[i] = (low - lower) * 0.36
+	# Individual drops, wrapped round the seam.
+	for d in 150:
+		var at := rng.randi_range(0, n - 1)
+		var hz := rng.randf_range(900.0, 2600.0)
+		var amp := rng.randf_range(0.08, 0.3)
+		for k in 190:
+			mix[(at + k) % n] += sin(TAU * hz * k / RATE) * amp * exp(-k / 34.0)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		data.encode_s16(i * 2, int(clampf(mix[i], -1.0, 1.0) * 26000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	_rain_wav = w
+	return w
+
+
+var _rain_player: AudioStreamPlayer
+
+
+## 0 silent .. 1 downpour. Muffled (lower and quieter) under a roof.
+func set_rain(level: float, indoors: bool) -> void:
+	var vol := clampf(level, 0.0, 1.0) * (0.14 if indoors else 0.5)
+	if vol < 0.02:
+		if _rain_player != null and _rain_player.playing:
+			_rain_player.stop()
+		return
+	if _rain_player == null:
+		_rain_player = AudioStreamPlayer.new()
+		_rain_player.bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
+		_rain_player.stream = make_rain_loop()
+		add_child(_rain_player)
+	if not _rain_player.playing:
+		_rain_player.play()
+	_rain_player.volume_db = linear_to_db(vol)
+	_rain_player.pitch_scale = 0.62 if indoors else 1.0
 
 
 ## Play a named effect from anywhere (finds the Sfx node via its group).

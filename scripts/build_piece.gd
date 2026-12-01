@@ -119,6 +119,9 @@ func _ready() -> void:
 			stalk.position = Vector3(-0.68 + fmod(k * 0.397, 1.36), sz.y + 0.02, -0.45 + fmod(k * 0.271, 0.9))
 			stalk.rotation = Vector3(sin(k * 2.3) * 0.9, 0, cos(k * 1.7) * 0.9)
 			_mesh.add_child(stalk)
+	elif def["style"] == "rainbarrel":
+		var barrel := RainBarrelSpot.new()
+		add_child(barrel)
 	elif def["style"] == "sprinkler":
 		# Copper standpipe on a stone foot with a spinning four-nozzle head.
 		var foot := Art.cylinder(0.15, 0.2, 0.1, Color(0.62, 0.63, 0.68), 10)

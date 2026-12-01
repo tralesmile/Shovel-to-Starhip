@@ -159,6 +159,8 @@ func _ready() -> void:
 		_playtest_race()
 	if OS.get_cmdline_user_args().has("--hollow"):
 		_playtest_hollow()
+	if OS.get_cmdline_user_args().has("--puddles"):
+		_playtest_puddles()
 	if OS.get_cmdline_user_args().has("--muncher"):
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--sawmill"):
@@ -278,6 +280,18 @@ func _playtest_hollow() -> void:
 	Game.say("Playtest: hop on the teal cap, hold Jump and climb the caps to the golden spore.")
 
 
+## Playtest shortcut (run with  -- --puddles): a soaked world, rain barrel parts in your
+## pockets and you lined up with the farm gate puddle. It changes the save it is used on.
+func _playtest_puddles() -> void:
+	Game.ground_wet = 1.0
+	Game.add_item("plank", 6)
+	Game.add_item("copper_ingot", 2)
+	Game.add_item("rain_barrel", 1)
+	player.position = Vector3(10.0, 0.5, 9.5)
+	player._yaw = PI / 2.0
+	Game.say("Playtest: sprint, then tap Crouch to belly-slide. Jump into a puddle. Build the Rain Barrel.")
+
+
 ## Playtest shortcut (run with  -- --muncher): the parts to rebuild the Rock Muncher, and you
 ## standing by the Rockfall. It changes the save it is used on.
 func _playtest_muncher() -> void:
@@ -358,6 +372,7 @@ func _process(delta: float) -> void:
 			_rain.emitting = false
 			_rain.visible = false
 			_thunder_in = -1.0
+			_sky_mat.set_shader_parameter("rainbow", 0.0)
 	for n in _npcs:
 		n.update_routine(Game.time_of_day, delta)
 	_update_witnesses(delta)
@@ -484,6 +499,7 @@ func _update_weather(day: float, sunset: float, night: float) -> void:
 		add_child(_rain)
 	_update_lightning(w, get_process_delta_time())
 	var indoors := player != null and Police.is_hidden(player.global_position)
+	_update_wet_ground(w, day, sunset, night, indoors)
 	_rain.emitting = _rain_level > 0.05 and not indoors
 	_rain.visible = not indoors
 	var n := Weather.drops(w)
@@ -491,6 +507,58 @@ func _update_weather(day: float, sunset: float, night: float) -> void:
 		_rain.amount = n
 	if player != null and player.camera != null:
 		_rain.global_position = player.global_position + Vector3(0, 10, 0)
+
+
+var _wet_mats: Array[ShaderMaterial] = []
+
+
+## Hand the puddle map to the ground and the road film once.
+func _setup_wet_ground() -> void:
+	var map := ImageTexture.create_from_image(Wet.bake())
+	var film := MeshInstance3D.new()
+	film.name = "RoadFilm"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(Wet.MAP_EXTENT, CarPhysics.ROAD_ASPHALT_HALF * 2.0)
+	film.mesh = plane
+	film.position = Vector3(0, CarPhysics.ASPHALT_Y + 0.018, CarPhysics.ROAD_Z)
+	film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fm := ShaderMaterial.new()
+	fm.shader = load("res://scripts/shaders/road_puddle.gdshader")
+	film.material_override = fm
+	add_child(film)
+	_wet_mats = [(get_node("Terrain") as Terrain).ground_material, fm]
+	for m in _wet_mats:
+		m.set_shader_parameter("puddle_map", map)
+		m.set_shader_parameter("puddle_extent", Wet.MAP_EXTENT)
+
+
+func _update_wet_ground(w: String, day: float, sunset: float, night: float, indoors: bool) -> void:
+	if _wet_mats.is_empty():
+		_setup_wet_ground()
+	var raining := Weather.is_wet(w)
+	var falling := _rain_level if raining else 0.0
+	var discs := PackedVector4Array()
+	for p in Game.pour_discs():
+		discs.append(Vector4(p["x"], p["z"], p["r"], p["fill"]))
+	while discs.size() < GameState.MAX_POURS:
+		discs.append(Vector4.ZERO)
+	SplashFx.night_dim = night
+	var mirror := Color(0.62, 0.76, 0.95) * day + Color(0.98, 0.62, 0.5) * sunset + Color(0.1, 0.14, 0.3) * night
+	mirror = mirror.lerp(Color(0.55, 0.59, 0.66) * (1.0 - night * 0.75), _rain_level * 0.8)
+	var sun_dir := sun.global_transform.basis.z
+	for m in _wet_mats:
+		m.set_shader_parameter("wetness", Game.ground_wet)
+		m.set_shader_parameter("raining", clampf(falling * 1.5, 0.0, 1.0))
+		m.set_shader_parameter("pours", discs)
+		m.set_shader_parameter("sky_mirror", Vector3(mirror.r, mirror.g, mirror.b))
+		m.set_shader_parameter("sun_mirror", sun_dir)
+		m.set_shader_parameter("sun_glint", (1.0 - _rain_level) * (1.0 - night * 0.7))
+	get_node("RoadFilm").visible = Game.ground_wet > 0.01 or not Game.pours.is_empty()
+	_sky_mat.set_shader_parameter("rainbow", Wet.rainbow(raining, Game.ground_wet, day) * (1.0 - _rain_level))
+	var sfx := get_node_or_null("Sfx") as Sfx
+	if sfx != null:
+		var away := space != null and space.away()
+		sfx.set_rain(0.0 if away or (player != null and MineCave.inside(player.global_position)) else falling, indoors)
 
 
 ## Storm lightning: sky flash + brief light surge, then the rumble arrives later (farther bolt = longer wait).
@@ -1162,6 +1230,8 @@ func _build_flowers() -> void:
 		for k in rng.randi_range(6, 14):
 			var p := c + Vector3(rng.randf_range(-1.6, 1.6), 0, rng.randf_range(-1.6, 1.6))
 			p.y = Terrain.height_at(p.x, p.z)
+			if Wet.flood_value(p.x, p.z) < 0.99:
+				p.y -= 5.0   # no daisies in the puddles (hidden, so the colour list stays in step)
 			spots.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), p))
 			tints.append(col.lightened(rng.randf_range(-0.1, 0.15)))
 	var stem := CylinderMesh.new()

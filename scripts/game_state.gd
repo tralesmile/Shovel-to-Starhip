@@ -41,6 +41,7 @@ const ITEMS := {
 	"squeaky_chicken": {"name": "Squeaky Chicken", "buy": 0, "sell": 0},
 	"velvet_picks": {"name": "Velvet Picks", "buy": 0, "sell": 0},
 	"sprinkler": {"name": "Copper Sprinkler", "buy": 0, "sell": 0},
+	"rain_barrel": {"name": "Rain Barrel", "buy": 0, "sell": 0},
 	"hay": {"name": "Hay Bundle", "buy": 0, "sell": 3},
 	"sunmint": {"name": "Sunmint", "buy": 0, "sell": 14},
 	"scythe": {"name": "Scythe", "buy": 0, "sell": 0},
@@ -204,6 +205,7 @@ const RECIPES := [
 	{"id": "squeaky_chicken", "name": "Squeaky Chicken", "in": {"hay": 3, "plank": 1}, "out": {"squeaky_chicken": 1}},
 	{"id": "velvet_picks", "name": "Velvet Picks", "in": {"copper_ingot": 1, "rabbit_pelt": 1}, "out": {"velvet_picks": 1}, "once": true},
 	{"id": "compost", "name": "Compost", "in": {"hay": 3}, "out": {"compost": 2}},
+	{"id": "rain_barrel", "name": "Rain Barrel", "in": {"plank": 3, "copper_ingot": 1}, "out": {"rain_barrel": 1}},
 	{"id": "sprinkler", "name": "Copper Sprinkler", "in": {"copper_ingot": 1, "plank": 1, "stone": 2}, "out": {"sprinkler": 1}},
 	{"id": "crystal_lamp", "name": "Crystal Lamp", "in": {"glow_crystal": 1, "stone": 2, "copper_ingot": 1}, "out": {"crystal_lamp": 1}},
 	{"id": "scarecrow", "name": "Scarecrow", "in": {"hay": 4, "wood": 3, "turnip": 1}, "out": {"scarecrow": 1}},
@@ -239,7 +241,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
 	"venison": 0.8, "roast_venison": 0.8, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
-	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0}
+	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags
@@ -290,6 +292,12 @@ var total_earned: int = 0
 var fish_log: Dictionary = {}   ## species -> {n, best (cm)}
 var crime_suspicion: float = 0.0   ## highest witness meter right now (HUD only)
 var fence_sold_today: int = 0   ## items fenced today (resets each morning)
+var ground_wet := 0.0    ## 0 dry .. 1 soaked; puddles follow it (saved)
+var best_slide := 0.0    ## longest belly slide in metres (saved)
+var pours: Array = []    ## puddles you poured: {x, z, r, left} (not saved)
+const POUR_TIME := 45.0  ## seconds a poured puddle lasts
+const POUR_FADE := 18.0  ## it drains away over the last stretch
+const MAX_POURS := 4     ## the ground shader draws this many
 var heat: float = 0.0           ## 0..MAX_HEAT, rises when witnesses sound the alarm
 
 var goat_friend := false   ## the goat is tamed (restored from the goat's own save entry)
@@ -352,6 +360,7 @@ func _process(delta: float) -> void:
 		check_story()
 	if not clock_running:
 		return
+	tick_wet(delta)
 	time_of_day += delta / DAY_LENGTH
 	if time_of_day >= 1.0:
 		time_of_day -= 1.0
@@ -838,10 +847,60 @@ func arrest() -> Dictionary:
 	return {"fine": fine, "loot": lost}
 
 
+# ---------------------------------------------------------------- wet ground
+
+## How much sun there is to dry things (0 night .. 1 day).
+func sun_amount() -> float:
+	return clampf(sin((time_of_day - 0.25) * TAU) * 3.0, 0.0, 1.0)
+
+
+func tick_wet(delta: float) -> void:
+	var raining := Weather.is_wet(weather())
+	ground_wet = Wet.step(ground_wet, raining, sun_amount(), delta, DAY_LENGTH)
+	for i in range(pours.size() - 1, -1, -1):
+		pours[i]["left"] -= delta
+		if pours[i]["left"] <= 0.0:
+			pours.remove_at(i)
+	if raining and is_inside_tree():
+		get_tree().call_group("rainbarrel", "rain_tick", delta)
+
+
+func pour_puddle(at: Vector3, radius: float) -> void:
+	pours.append({"x": at.x, "z": at.z, "r": radius, "left": POUR_TIME})
+	while pours.size() > MAX_POURS:
+		pours.pop_front()
+
+
+## Poured puddles as the wet rules and shaders see them: {x, z, r, fill}.
+func pour_discs() -> Array:
+	var out: Array = []
+	for p in pours:
+		# They spread in the first second, then drain at the end.
+		var spread := clampf((POUR_TIME - float(p["left"])) / 1.2, 0.15, 1.0)
+		out.append({"x": p["x"], "z": p["z"], "r": p["r"], "fill": spread * clampf(float(p["left"]) / POUR_FADE, 0.0, 1.0)})
+	return out
+
+
+## Standing water under a world position (0 indoors, up high or off the map).
+func water_depth(at: Vector3) -> float:
+	if absf(at.x) > Wet.MAP_EXTENT * 0.5 or absf(at.z) > Wet.MAP_EXTENT * 0.5:
+		return 0.0
+	if at.y > Terrain.height_at(at.x, at.z) + CarPhysics.road_height(at.x, at.z) + 0.3:
+		return 0.0
+	if ground_wet <= 0.0 and pours.is_empty():
+		return 0.0
+	return Wet.depth(at.x, at.z, ground_wet, pour_discs())
+
+
 # ---------------------------------------------------------------- time
 
 func advance_day() -> void:
+	var yesterday_wet := Weather.is_wet(weather())
 	day += 1
+	pours.clear()
+	ground_wet = Wet.morning(ground_wet, yesterday_wet, Weather.is_wet(weather()))
+	if is_inside_tree() and (yesterday_wet or Weather.is_wet(weather())):
+		get_tree().call_group("rainbarrel", "fill_up")
 	heat = maxf(0.0, heat - HEAT_DECAY_PER_DAY)
 	fence_sold_today = 0
 	for node in get_tree().get_nodes_in_group("daily"):
@@ -854,6 +913,9 @@ func advance_day() -> void:
 	# Sprinklers run last, once every plot has had its night.
 	for node in get_tree().get_nodes_in_group("sprinkler"):
 		node.morning_spray()
+	# Rain barrels only spend water on plots nobody else has reached.
+	for node in get_tree().get_nodes_in_group("rainbarrel"):
+		node.morning_pour(self)
 	day_changed.emit(day)
 	if Weather.is_wet(w):
 		say(Weather.morning_line(w))
@@ -936,6 +998,8 @@ func to_dict() -> Dictionary:
 		"fish_log": fish_log.duplicate(true),
 		"heat": heat,
 		"fence_sold_today": fence_sold_today,
+		"ground_wet": ground_wet,
+		"best_slide": best_slide,
 		"reputation": reputation,
 		"car_owned": car_owned,
 		"soap_design": soap_design.duplicate(true),
@@ -1000,6 +1064,9 @@ func from_dict(data: Dictionary) -> void:
 	heat = float(data.get("heat", 0.0))
 	reputation = float(data.get("reputation", 0.0))
 	fence_sold_today = int(data.get("fence_sold_today", 0))
+	pours.clear()
+	ground_wet = clampf(float(data.get("ground_wet", Wet.RAIN_MORNING if Weather.is_wet(Weather.for_day(day)) else 0.0)), 0.0, 1.0)
+	best_slide = clampf(float(data.get("best_slide", 0.0)), 0.0, 999.0)
 	car_owned = bool(data.get("car_owned", false))
 	soap_design = SoapDesign.sanitize(data.get("soap_design", []))
 	soap_blueprint = SoapDesign.sanitize(data.get("soap_blueprint", []))
