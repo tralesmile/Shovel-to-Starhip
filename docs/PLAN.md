@@ -66,6 +66,11 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [ ] (v1 DONE 2026-11-24: 4 crates + 2 barrels as RigidBody3D props around the farm, shoved by walking into them, axe/pickaxe smashes in 2 hits into plank pickups + loot (seeds/wood/ore/gem), hit-stop + shake + wobble; drop-from-inventory DONE v1 2026-11-24 via G; knockable cones, picket panels, mailboxes and hay-bale pyramid DONE v1 2026-11-26 run 27 (car only); still to do: fences/other props, more prop kinds) Ragdoll or physics props for crates, barrels, fences; destructible small props
 - [ ] LOD/occlusion and performance budget (60 fps Low mode)
 
+### Research backlog 2026-12-02 (run 50; searches returned links only)
+Weakest part vs comparables (Stardew Valley): only one artisan machine; the farm economy had a single value-add step. Sources: https://stardewvalleywiki.com/Preserves_jar | https://wiki.stardewvalley.net/Keg | Godot liquid shaders https://godotshaders.com/shader/liquid-in-mesh/
+- [x] APPLIED run 50: Gran's Pickle Keg (rock to speed, fizz-over, sight-glass liquid shader, physical bottles).
+- [ ] Preserves-jar row (several jars on a shelf), bakery oven with visible fire, bottles/loaves as townsfolk gifts, keg quality by crop freshness.
+
 ### Research backlog 2026-12-01 (run 49; 2 searches returned links only, so ideas come from the result titles plus general genre knowledge)
 Weakest part vs comparables (Stardew Valley, Valheim, Palworld): turning raw goods into worth. Crops went straight to the sell bin at raw prices; the windmill was a toy to ride. Stardew's artisan machines (mill, keg, preserves jar) make "put it in, come back, it is worth more" the heart of a farm economy, and the machine is a thing you look at and tinker with.
 - Sources: Stardew Mill https://stardewvalleywiki.com/Mill | Stardew artisan goods https://stardewvalleywiki.com/Artisan_Goods | Artisan equipment https://stardewvalleywiki.com/Artisan_equipment | Godot verlet rope / catenary for cargo lines https://github.com/Donitzo/godot-catenary , https://github.com/Tshmofen/verlet-rope-4

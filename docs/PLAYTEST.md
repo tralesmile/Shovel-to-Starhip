@@ -7,3 +7,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 
 (Run 49 note) Millstone untested by hand: `-- --flour` gives you parts, turnips, carrots and eggs near it (east of the farm, by the windmill). Mend it, tip in turnips ([E]), ride/pump the windmill sails to speed it, tap [E] to crank, collect the flour sacks, bake a loaf at the workbench.
 
+
+(Run 50 note) Pickle Keg untested by hand: `-- --keg` gives parts and crops beside it (just east of the workbench, behind the fence). Mend, tip in crops, tap [E] to rock (don't overdo it), wait or rock until done, [E] to uncork, collect bottles, sell them.

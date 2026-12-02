@@ -58,6 +58,7 @@ func _ready() -> void:
 	_build_rockfall()
 	_build_sawmill()
 	_build_flour_mill()
+	_build_pickle_keg()
 	var garage := SoapGarage.new()
 	garage.game = Game
 	add_child(garage)
@@ -190,6 +191,8 @@ func _ready() -> void:
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--flour"):
 		_playtest_flour()
+	if OS.get_cmdline_user_args().has("--keg"):
+		_playtest_keg()
 	if OS.get_cmdline_user_args().has("--sawmill"):
 		_playtest_sawmill()
 	if OS.get_cmdline_user_args().has("--treasure"):
@@ -377,6 +380,17 @@ func _playtest_henhouse() -> void:
 	Game.tool_changed.emit(Game.current_tool)
 	player.position = Vector3(-13, 0.5, 9.0)
 	Game.say("Playtest: fence a 2x2 pen (with the gate), put the nest inside, then carry hens in.")
+
+
+## Playtest shortcut (run with  -- --keg): mending parts and crops, you at the Pickle Keg.
+func _playtest_keg() -> void:
+	for id in PickleKeg.REPAIR:
+		Game.add_item(id, int(PickleKeg.REPAIR[id]))
+	Game.add_item("tomato", 3)
+	Game.add_item("carrot", 2)
+	Game.add_item("turnip", 2)
+	player.position = PickleKeg.SPOT + Vector3(0.0, 1.0, 3.0)
+	Game.say("Playtest: mend Gran's Pickle Keg, tip in crops, rock it with [E] (not too hard!), uncork the bottles.")
 
 
 ## Playtest shortcut (run with  -- --flour): mending parts, crops and an egg, you at the millstone.
@@ -1086,6 +1100,13 @@ func _build_sawmill() -> void:
 	add_child(saw)
 
 
+## Gran's Pickle Keg beside the workbench.
+func _build_pickle_keg() -> void:
+	var pk := PickleKeg.new()
+	pk.game = Game
+	add_child(pk)
+
+
 ## Gran's Millstone beside the windmill: sail-powered flour.
 func _build_flour_mill() -> void:
 	var fm := FlourMill.new()
@@ -1154,7 +1175,7 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
-		if on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or TreasureHunt.near_site(pos.x, pos.z):
+		if on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or TreasureHunt.near_site(pos.x, pos.z):
 			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)
@@ -1306,7 +1327,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z):
+		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z):
 			continue
 		centers.append(c)
 	for c in centers:

@@ -56,6 +56,10 @@ func _run() -> void:
 		await _windmill_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=k1")):
+		await _keg_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=f1")):
 		await _flour_shots(p)
 		get_tree().quit()
@@ -3993,3 +3997,35 @@ func _flour_shots(p: Player) -> void:
 	await look.call(Vector3(-1.8, 0.3, 5.0), mill.rotation.y + 0.2, "f3_grinding.png")
 	await _wait(120)
 	await look.call(Vector3(5.0, 0.3, 8.5), mill.rotation.y + 0.6, "f4_far.png")
+
+
+## Gran's Pickle Keg: leaky, mended, brewing, fizzing and uncorked bottles.
+func _keg_shots(p: Player) -> void:
+	# (use --only=k1,k2,k3,k4)
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var keg := main.get_node("PickleKeg") as PickleKeg
+	p.visible = false
+	var look := func(pos: Vector3, yaw: float, file: String):
+		await _view(p, 0.4, keg.to_global(pos), yaw, -0.15, 5.0, file)
+	await _wait(30)
+	await look.call(Vector3(0.8, 0.3, 3.6), 0.2, "k1_leaky.png")
+	for id in PickleKeg.REPAIR:
+		Game.add_item(id, int(PickleKeg.REPAIR[id]))
+	keg.repair(Game)
+	keg.load_item("tomato")
+	keg.load_item("carrot")
+	keg.load_item("tomato")
+	await look.call(Vector3(0.8, 0.3, 3.6), 0.2, "k2_brewing.png")
+	keg.fizz = 0.7
+	for k in 6:
+		keg._shake_cd = 0.0
+		keg.fizz = 0.5
+		keg.shake()
+		await _wait(5)
+	await look.call(Vector3(0.0, 0.3, 3.2), 0.0, "k3_sloshing.png")
+	keg.advance(200.0)
+	await look.call(Vector3(0.8, 0.3, 3.6), 0.2, "k4_ready.png")
+	keg.uncork()
+	await _wait(55)
+	await look.call(Vector3(1.5, 0.3, 4.5), 0.3, "k5_bottles.png")

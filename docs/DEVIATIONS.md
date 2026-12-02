@@ -116,3 +116,5 @@ Format: `- YYYY-MM-DD HH:MM | what happened | what was done instead | follow-up 
 
 - 2026-12-01 | run 49: fresh session, so Godot 4.7.1 was downloaded again; existing clone was detached HEAD, checked out main and pulled. Both WebSearches returned links only. No export/release cut (owner smoke pass still pending). Scoped the run to one coherent system (Millstone) instead of also doing zipline cargo; logged that as the next item. New global classes need `godot --headless --import` once before running.
 
+
+- 2026-12-02 | run 50: fresh session, Godot 4.7.1 downloaded again, existing clone reused. WebSearch returned links only. 'ready' is a Node signal, so the keg's finished-bottle list is named `bottled`. Keg not added to the world map LANDMARKS (avoids touching map tests). No release cut (owner smoke pass pending).

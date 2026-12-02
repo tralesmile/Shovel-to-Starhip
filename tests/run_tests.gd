@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7142,6 +7142,65 @@ func test_flour_rules() -> bool:
 	check(sell > 3 * int(GameState.ITEMS["flour"]["sell"]) + int(GameState.ITEMS["egg"]["sell"]), "baking beats selling the sacks")
 	var recipe := GameState.RECIPES.filter(func(r): return r["id"] == "loaf")
 	check(recipe.size() == 1 and recipe[0]["in"].has("flour") and recipe[0]["in"].has("egg"), "loaf recipe is flour + egg")
+	return true
+
+
+func test_pickle_keg() -> bool:
+	var host := Node3D.new()
+	root.add_child(host)
+	var keg := PickleKeg.new()
+	keg.game = game
+	host.add_child(keg)
+	check(PickleKeg.brewable("tomato") and not PickleKeg.brewable("stone"), "only crops brew")
+	check(PickleKeg.bottle_for("tomato") == "tomato_juice" and PickleKeg.bottle_for("rock") == "", "bottle mapping")
+	check(not keg.load_item("tomato"), "a leaky keg takes nothing")
+	for id in PickleKeg.REPAIR:
+		game.add_item(id, int(PickleKeg.REPAIR[id]))
+	check(keg.repair(game) and keg.repaired and game.count("plank") == 0, "mended and parts spent")
+	for i in PickleKeg.SLOTS:
+		check(keg.load_item("tomato"), "slot %d" % i)
+	check(not keg.load_item("carrot"), "full keg refuses")
+	check(PickleKeg.fill_for(4, 0) == 1.0 and PickleKeg.fill_for(1, 1) == 0.5 and PickleKeg.fill_for(0, 0) == 0.0, "fill levels")
+	check(keg.advance(PickleKeg.FERMENT_SECONDS - 1.0) == 0, "not ready yet")
+	keg._shake_cd = 0.0
+	keg.fizz = 0.0
+	check(keg.shake(), "a rock adds time")
+	check(keg.bottled.size() == PickleKeg.SLOTS and keg.brewing.is_empty(), "all four finish")
+	check(not keg.shake(), "nothing to rock once done")
+	var before := host.get_children().filter(func(c): return c is WoodLog and c.item_id == "tomato_juice").size()
+	check(keg.uncork() == 4 and keg.bottled.is_empty() and keg.made == 4, "uncork releases all bottles")
+	var after := host.get_children().filter(func(c): return c is WoodLog and c.item_id == "tomato_juice").size()
+	check(after - before == 4, "four physical bottles")
+	# Shaking too hard pops the cork and costs progress.
+	keg.load_item("carrot")
+	keg.advance(30.0)
+	keg.fizz = 0.8
+	keg._shake_cd = 0.0
+	keg.shake()
+	check(keg.fizz < 0.5 and float(keg.brewing[0]["t"]) < 30.0 + PickleKeg.SHAKE_GAIN, "overshaking pops the cork")
+	check(PickleKeg.fizz_after(0.0, 4, 0.0) >= 1.0 and PickleKeg.fizz_after(1.0, 0, 10.0) == 0.0, "fizz rises and settles")
+	var r := PickleKeg.slosh_step(0.5, 0.0, 0.0, 0.02)
+	check(float(r[1]) < 0.0 and float(r[0]) < 0.5, "slosh springs back")
+	var x := 0.5
+	var v := 0.0
+	for i in 400:
+		var q := PickleKeg.slosh_step(x, v, 0.0, 0.016)
+		x = q[0]
+		v = q[1]
+	check(absf(x) < 0.02, "slosh settles")
+	var d := keg.to_dict()
+	var again := PickleKeg.new()
+	again.game = game
+	host.add_child(again)
+	again.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(again.repaired and again.brewing.size() == 1 and again.made == 4, "state survives a save")
+	again.from_dict({"repaired": true, "brewing": [{"id": "stone", "t": 5}, {"id": "turnip", "t": 9999}], "bottled": ["tomato_juice", "bogus"]})
+	check(again.brewing.size() == 1 and float(again.brewing[0]["t"]) == PickleKeg.FERMENT_SECONDS and again.bottled == ["tomato_juice"], "bad saved data is cleaned")
+	game.add_item("tomato", 1)
+	check(PickleKeg.pocket_item(game) == "tomato" and keg.prompt(game).contains("Tip a Tomato"), "prompt offers to tip in")
+	check(GameState.ITEMS["tomato_juice"]["sell"] > GameState.ITEMS["tomato"]["sell"] * 2, "juice is worth much more than the raw crop")
+	check(PickleKeg.in_yard(PickleKeg.SPOT.x, PickleKeg.SPOT.z) and not Meadow.spot_ok(PickleKeg.SPOT.x, PickleKeg.SPOT.z), "no grass on the keg floor")
+	host.queue_free()
 	return true
 
 

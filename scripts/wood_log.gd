@@ -81,6 +81,9 @@ func _ready() -> void:
 	if item_id == "loaf":
 		_build_loaf()
 		return
+	if item_id in ["tomato_juice", "pickled_carrot", "pickled_turnip"]:
+		_build_bottle()
+		return
 	if item_id == "hay":
 		_build_hay()
 		return
@@ -256,6 +259,45 @@ func _build_flour_sack() -> void:
 	ear.position = Vector3(0, 0.3, 0)
 	ear.scale = Vector3(1.4, 0.9, 1.0)
 	add_child(ear)
+
+
+## A corked glass bottle or jar of pickles: tinted glass, bright liquid, a cork that rattles.
+func _build_bottle() -> void:
+	mass = 0.5
+	angular_damp = 1.8
+	var cs := CollisionShape3D.new()
+	var cy := CylinderShape3D.new()
+	cy.radius = 0.1
+	cy.height = 0.34
+	cs.shape = cy
+	add_child(cs)
+	var col := WoodLog.drop_color(item_id)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.8, 0.95, 1.0, 0.35)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.1
+	var body := Art.cylinder(0.1, 0.1, 0.26, col, 10)
+	body.material_override = glass
+	add_child(body)
+	var liq := Art.cylinder(0.085, 0.085, 0.19, col, 10)
+	liq.position = Vector3(0, -0.02, 0)
+	var lm := StandardMaterial3D.new()
+	lm.albedo_color = col
+	lm.emission_enabled = true
+	lm.emission = col
+	lm.emission_energy_multiplier = 0.25
+	liq.material_override = lm
+	add_child(liq)
+	var neck := Art.cylinder(0.04, 0.06, 0.1, Color(0.8, 0.95, 1.0), 8)
+	neck.position = Vector3(0, 0.17, 0)
+	neck.material_override = glass
+	add_child(neck)
+	var cork := Art.cylinder(0.045, 0.04, 0.05, Color(0.8, 0.6, 0.38), 6)
+	cork.position = Vector3(0, 0.23, 0)
+	add_child(cork)
+	var label := Art.box(Vector3(0.12, 0.09, 0.02), Color(0.98, 0.92, 0.75))
+	label.position = Vector3(0, 0, 0.1)
+	add_child(label)
 
 
 ## A crusty oval loaf with three slashes.
@@ -557,13 +599,16 @@ static func drop_color(id: String) -> Color:
 		"turnip": return Color(0.92, 0.85, 0.95)
 		"flour": return Color(0.97, 0.95, 0.9)
 		"loaf": return Color(0.78, 0.5, 0.22)
+		"tomato_juice": return Color(0.88, 0.2, 0.15)
+		"pickled_carrot": return Color(0.95, 0.55, 0.15)
+		"pickled_turnip": return Color(0.85, 0.75, 0.9)
 		"tomato": return Color(0.9, 0.2, 0.15)
 	return Color(0.6, 0.6, 0.62)
 
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Pure (tested): things that come out of a rock and look like it.
