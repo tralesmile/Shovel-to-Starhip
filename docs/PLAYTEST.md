@@ -9,3 +9,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 
 
 (Run 50 note) Pickle Keg untested by hand: `-- --keg` gives parts and crops beside it (just east of the workbench, behind the fence). Mend, tip in crops, tap [E] to rock (don't overdo it), wait or rock until done, [E] to uncork, collect bottles, sell them.
+
+(Run 51 note) Bread Oven untested by hand: `-- --oven` gives parts, 6 flour, 3 eggs, hay and wood; the oven is just west of the General Store, east of the sell bin. Mend, slide in dough ([E]), keep the gauge needle in the yellow band by stoking, take the bread out. Check the fire looks good at dusk.

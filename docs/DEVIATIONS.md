@@ -118,3 +118,4 @@ Format: `- YYYY-MM-DD HH:MM | what happened | what was done instead | follow-up 
 
 
 - 2026-12-02 | run 50: fresh session, Godot 4.7.1 downloaded again, existing clone reused. WebSearch returned links only. 'ready' is a Node signal, so the keg's finished-bottle list is named `bottled`. Keg not added to the world map LANDMARKS (avoids touching map tests). No release cut (owner smoke pass pending).
+- 2026-12-02 | run 51: fresh session, Godot 4.7.1 downloaded again, existing clone reused. WebSearch returned links only. Oven spot moved three times (first overlapped Honest Hank's lot, then the notice board, then the store); screenshots use a dedicated Camera3D because the player got shoved by colliders at some view points. Oven added to the main.gd/meadow yard checks. No export/release cut (owner smoke pass still pending). PLAN items left unchecked on purpose (they stay open as umbrella items).

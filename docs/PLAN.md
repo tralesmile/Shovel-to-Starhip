@@ -66,6 +66,14 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [ ] (v1 DONE 2026-11-24: 4 crates + 2 barrels as RigidBody3D props around the farm, shoved by walking into them, axe/pickaxe smashes in 2 hits into plank pickups + loot (seeds/wood/ore/gem), hit-stop + shake + wobble; drop-from-inventory DONE v1 2026-11-24 via G; knockable cones, picket panels, mailboxes and hay-bale pyramid DONE v1 2026-11-26 run 27 (car only); still to do: fences/other props, more prop kinds) Ragdoll or physics props for crates, barrels, fences; destructible small props
 - [ ] LOD/occlusion and performance budget (60 fps Low mode)
 
+### Research backlog 2026-12-02 (run 51; 2 searches returned links only, so ideas come from the result titles plus general genre knowledge)
+Weakest part vs comparables (Stardew Valley, Core Keeper cooking): the Keg and Millstone were set-and-forget; nothing asked you to tend a process by hand, and flour had no better use than a workbench recipe. Cooking in the best games is a small skill loop with a visible flame.
+- Sources: Stardew artisan equipment https://stardewvalleywiki.com/Artisan_equipment | Preserves Jar https://stardewvalleywiki.com/Preserves_jar | Godot torch/fire shader reference https://godotshaders.com/shader/procedural-torch-candle-shader-fire-smoke-sparks/ | Godot particles docs https://docs.godotengine.org/en/stable/tutorials/3d/particles/index.html
+- [x] APPLIED run 51: Gran's Bread Oven (tend the fire in a golden heat band; hay vs wood; Golden Fire Loaf vs Charcoal Brick), written-from-scratch flame quad shader whose height and colour follow the heat, flickering fire light, heat gauge.
+- [ ] Oven also roasts veg and meat (cooked_meat, roast turnip) with the same heat loop; pie recipe (veggie pie baked, not crafted).
+- [ ] Bread and charcoal as townsfolk gifts and fuel (charcoal burns hotter); bread stall at the market.
+- [ ] Preserves-jar row, keg quality by crop freshness, oven bake-off festival with judged loaves.
+
 ### Research backlog 2026-12-02 (run 50; searches returned links only)
 Weakest part vs comparables (Stardew Valley): only one artisan machine; the farm economy had a single value-add step. Sources: https://stardewvalleywiki.com/Preserves_jar | https://wiki.stardewvalley.net/Keg | Godot liquid shaders https://godotshaders.com/shader/liquid-in-mesh/
 - [x] APPLIED run 50: Gran's Pickle Keg (rock to speed, fizz-over, sight-glass liquid shader, physical bottles).

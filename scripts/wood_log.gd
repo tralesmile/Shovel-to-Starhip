@@ -78,7 +78,7 @@ func _ready() -> void:
 	if item_id == "flour":
 		_build_flour_sack()
 		return
-	if item_id == "loaf":
+	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
 		_build_loaf()
 		return
 	if item_id in ["tomato_juice", "pickled_carrot", "pickled_turnip"]:
@@ -310,6 +310,10 @@ func _build_loaf() -> void:
 	cs.shape = bx
 	add_child(cs)
 	var crust := Color(0.78, 0.5, 0.22)
+	if item_id == "golden_loaf":
+		crust = Color(0.98, 0.72, 0.2)
+	elif item_id == "charcoal_loaf":
+		crust = Color(0.12, 0.1, 0.1)
 	var body := Art.sphere(0.2, crust, 6, 10)
 	body.scale = Vector3(1.15, 0.6, 0.72)
 	add_child(body)
@@ -599,6 +603,8 @@ static func drop_color(id: String) -> Color:
 		"turnip": return Color(0.92, 0.85, 0.95)
 		"flour": return Color(0.97, 0.95, 0.9)
 		"loaf": return Color(0.78, 0.5, 0.22)
+		"golden_loaf": return Color(0.98, 0.72, 0.2)
+		"charcoal_loaf": return Color(0.15, 0.13, 0.13)
 		"tomato_juice": return Color(0.88, 0.2, 0.15)
 		"pickled_carrot": return Color(0.95, 0.55, 0.15)
 		"pickled_turnip": return Color(0.85, 0.75, 0.9)
@@ -608,7 +614,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Pure (tested): things that come out of a rock and look like it.

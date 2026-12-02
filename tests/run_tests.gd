@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_bread_oven", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7200,6 +7200,68 @@ func test_pickle_keg() -> bool:
 	check(PickleKeg.pocket_item(game) == "tomato" and keg.prompt(game).contains("Tip a Tomato"), "prompt offers to tip in")
 	check(GameState.ITEMS["tomato_juice"]["sell"] > GameState.ITEMS["tomato"]["sell"] * 2, "juice is worth much more than the raw crop")
 	check(PickleKeg.in_yard(PickleKeg.SPOT.x, PickleKeg.SPOT.z) and not Meadow.spot_ok(PickleKeg.SPOT.x, PickleKeg.SPOT.z), "no grass on the keg floor")
+	host.queue_free()
+	return true
+
+
+func test_bread_oven() -> bool:
+	var host := Node3D.new()
+	root.add_child(host)
+	var oven := BreadOven.new()
+	oven.game = game
+	host.add_child(oven)
+	check(BreadOven.in_band(0.6) and not BreadOven.in_band(0.3) and not BreadOven.in_band(0.9), "golden band")
+	check(BreadOven.bake_rate(0.05) == 0.0 and BreadOven.bake_rate(0.3) < 1.0 and BreadOven.bake_rate(0.6) == 1.0 and BreadOven.bake_rate(0.95) > 1.0, "bake rate by heat")
+	check(BreadOven.burn_rate(0.8) == 0.0 and BreadOven.burn_rate(0.95) > 0.05, "only scorching burns")
+	check(BreadOven.heat_after(0.8, 10.0) < 0.8 and BreadOven.heat_after(0.0, 10.0) == 0.0, "fire dies down")
+	check(BreadOven.stoke_amount("wood") > BreadOven.stoke_amount("hay") and BreadOven.stoke_amount("stone") == 0.0, "wood beats hay")
+	check(BreadOven.outcome(40.0, 50.0, 0.2) == "golden_loaf" and BreadOven.outcome(10.0, 50.0, 0.0) == "loaf" and BreadOven.outcome(40.0, 50.0, 1.0) == "charcoal_loaf", "outcomes")
+	check(not oven.add_dough() and not oven.stoke("hay"), "a cracked oven does nothing")
+	for id in BreadOven.REPAIR:
+		game.add_item(id, int(BreadOven.REPAIR[id]))
+	check(oven.repair(game) and oven.repaired and game.count("stone") == 0, "mended and parts spent")
+	game.add_item("flour", 4)
+	game.add_item("egg", 2)
+	check(BreadOven.can_make_dough(game) and oven.prompt(game).contains("dough"), "prompt offers dough")
+	oven.use(game)
+	oven.use(game)
+	check(oven.dough == 2 and game.count("flour") == 0 and game.count("egg") == 0, "two doughs loaded")
+	check(oven.stoke("wood") and oven.heat >= 0.4, "wood stoke heats")
+	oven._stoke_cd = 0.0
+	oven.heat = 0.6
+	for i in 100:
+		oven.heat = 0.6
+		if oven.advance(0.5):
+			break
+	check(oven.ready_loaves == ["golden_loaf", "golden_loaf"] and oven.dough == 0, "perfect fire gives golden loaves")
+	check(oven.prompt(game).contains("Slide out"), "prompt offers to take out")
+	oven.game = null
+	check(oven.take_out() == 2 and oven.made == 2 and oven.ready_loaves.is_empty(), "bread comes out")
+	oven.game = game
+	oven.dough = 1
+	for i in 200:
+		oven.heat = 1.0
+		if oven.advance(0.5):
+			break
+	check(oven.ready_loaves == ["charcoal_loaf"], "a roaring fire chars it")
+	oven.ready_loaves = []
+	oven.dough = 1
+	for i in 400:
+		oven.heat = 0.2
+		if oven.advance(0.5):
+			break
+	check(oven.ready_loaves == ["loaf"], "a cool fire still bakes, just plain")
+	oven.ready_loaves = ["golden_loaf"]
+	oven.heat = 0.5
+	var d := oven.to_dict()
+	var again := BreadOven.new()
+	again.from_dict(JSON.parse_string(JSON.stringify(d)))
+	check(again.repaired and again.ready_loaves == ["golden_loaf"] and absf(again.heat - 0.5) < 0.001, "state survives a save")
+	again.from_dict({"repaired": true, "heat": 9, "dough": 99, "ready": ["loaf", "bogus"], "burn": 5})
+	check(again.heat == 1.0 and again.dough == BreadOven.SLOTS and again.ready_loaves == ["loaf"] and again.burn < 1.0, "bad saved data is cleaned")
+	check(GameState.ITEMS["golden_loaf"]["sell"] > GameState.ITEMS["loaf"]["sell"] * 2 and GameState.ITEMS["charcoal_loaf"]["sell"] < 10, "values")
+	check(BreadOven.in_yard(BreadOven.SPOT.x, BreadOven.SPOT.z) and not Meadow.spot_ok(BreadOven.SPOT.x, BreadOven.SPOT.z), "no grass on the oven floor")
+	check(not BreadOven.in_yard(PickleKeg.SPOT.x, PickleKeg.SPOT.z), "oven keeps clear of the keg")
 	host.queue_free()
 	return true
 

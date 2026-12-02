@@ -56,6 +56,10 @@ func _run() -> void:
 		await _windmill_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=o1")):
+		await _oven_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=k1")):
 		await _keg_shots(p)
 		get_tree().quit()
@@ -4029,3 +4033,53 @@ func _keg_shots(p: Player) -> void:
 	keg.uncork()
 	await _wait(55)
 	await look.call(Vector3(1.5, 0.3, 4.5), 0.3, "k5_bottles.png")
+
+
+## Gran's Bread Oven: cracked, mended, baking at three heats, and bread flying out.
+func _oven_shots(p: Player) -> void:
+	# (use --only=o1)
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var oven := main.get_node("BreadOven") as BreadOven
+	p.visible = false
+	if OS.get_cmdline_user_args().has("--scan"):
+		for n in main.get_children():
+			if n is Node3D and n.global_position.x > -2.0 and n.global_position.x < 24.0 and n.global_position.z > -4.0 and n.global_position.z < 16.0:
+				print("SCAN ", n.name, " ", n.global_position)
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	main.add_child(cam)
+	var look := func(pos: Vector3, _yaw: float, file: String):
+		if not _wanted(file):
+			return
+		Game.time_of_day = 0.78
+		cam.make_current()
+		cam.global_position = oven.to_global(Vector3(-2.0, 1.7, 3.4))
+		cam.look_at(oven.to_global(Vector3(0.0, 0.8, 0.5)), Vector3.UP)
+		await _wait(40)
+		await _shot(file)
+	await _wait(30)
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o1_cracked.png")
+	for id in BreadOven.REPAIR:
+		Game.add_item(id, int(BreadOven.REPAIR[id]))
+	oven.repair(Game)
+	oven.dough = 3
+	oven.heat = 0.1
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o2_cold.png")
+	oven.heat = 0.62
+	oven.progress = 20.0
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o3_golden.png")
+	oven.stoke("wood")
+	oven.heat = 0.95
+	oven.burn = 0.5
+	await _wait(6)
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o4_scorching.png")
+	oven.progress = 49.8
+	oven.burn = 0.0
+	oven.sweet = 45.0
+	oven.heat = 0.6
+	await _wait(30)
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o5_done.png")
+	oven.take_out()
+	await _wait(50)
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o6_loaves.png")
