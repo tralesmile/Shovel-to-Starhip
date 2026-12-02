@@ -4083,3 +4083,16 @@ func _oven_shots(p: Player) -> void:
 	oven.take_out()
 	await _wait(50)
 	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o6_loaves.png")
+	oven.ready_loaves = []
+	oven.heat = 0.6
+	oven.add_roast("carrot")
+	oven.add_roast("tomato")
+	oven.add_roast("turnip")
+	oven.progress = 25.0
+	await _wait(40)
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o7_roast.png")
+	oven.progress = 49.9
+	oven.sweet = 45.0
+	oven.heat = 0.6
+	await _wait(30)
+	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o8_roast_done.png")

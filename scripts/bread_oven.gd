@@ -17,6 +17,8 @@ const STOKE_GAP := 0.4
 const DOUGH := {"flour": 2, "egg": 1}
 const REPAIR := {"stone": 6, "plank": 2}
 const FIRE_SHADER := preload("res://scripts/shaders/oven_fire.gdshader")
+## What the roast tray takes -> what a golden bake makes. A plain bake only warms it (you get it back).
+const ROAST := {"turnip": "roast_turnip", "carrot": "roast_carrot", "tomato": "roast_tomato", "rabbit_meat": "cooked_meat", "venison": "roast_venison"}
 const BRICK := Color(0.68, 0.3, 0.2)
 
 var game: GameState
@@ -27,6 +29,7 @@ var progress := 0.0            ## seconds of effective baking (saved)
 var sweet := 0.0               ## seconds spent in the golden band (saved)
 var burn := 0.0                ## 0..1, char (saved)
 var ready_loaves: Array = []   ## finished item ids waiting inside (saved)
+var roast_src: Array = []      ## raw ids on the roast tray (saved); empty = bread tray
 var made := 0                  ## loaves ever taken out (saved)
 var flare := 0.0
 var _stoke_cd := 0.0
@@ -34,6 +37,7 @@ var _squash := 0.0
 var _squash_v := 0.0
 var _needle := 0.0
 var _flick := 0.0
+var _sizzle := 0.0
 var _spot: Spot
 var _wreck: Node3D
 var _working: Node3D
@@ -98,6 +102,22 @@ static func outcome(sweet_s: float, progress_s: float, burn_v: float) -> String:
 	if progress_s > 0.0 and sweet_s / progress_s >= 0.6:
 		return "golden_loaf"
 	return "loaf"
+
+
+## Pure (tested): what a roast tray yields for one raw item.
+static func roast_result(raw: String, outcome_id: String) -> String:
+	if outcome_id == "charcoal_loaf":
+		return "charcoal_loaf"
+	if outcome_id == "golden_loaf":
+		return str(ROAST.get(raw, raw))
+	return raw
+
+
+static func roastable(g: GameState) -> String:
+	for id in ROAST:
+		if g.count(id) > 0:
+			return id
+	return ""
 
 
 static func can_make_dough(g: GameState) -> bool:
@@ -165,10 +185,14 @@ func prompt(g: GameState) -> String:
 	if dough == 0:
 		if can_make_dough(g):
 			return "[E] Slide in dough (2 flour + egg)"
-		return "Bread Oven ready. Bring 2 flour + 1 egg per loaf (up to 3)."
+		if roastable(g) != "":
+			return "[E] Put %s on the roast tray (veg and meat roast golden too)" % GameState.ITEMS[roastable(g)]["name"]
+		return "Bread Oven ready. Bring 2 flour + 1 egg per loaf (up to 3), or something to roast."
 	var fuel := fuel_item(g, heat)
-	if progress < 5.0 and dough < SLOTS and can_make_dough(g):
+	if progress < 5.0 and dough < SLOTS and roast_src.is_empty() and can_make_dough(g):
 		return "[E] Add more dough (%d/%d)  |  fire: %s" % [dough, SLOTS, heat_word()]
+	if progress < 5.0 and dough < SLOTS and not roast_src.is_empty() and roastable(g) != "":
+		return "[E] Add %s to the roast tray (%d/%d)" % [GameState.ITEMS[roastable(g)]["name"], dough, SLOTS]
 	if fuel != "":
 		return "[E] Stoke with %s  |  fire: %s (%d%%), baked %d%%" % [GameState.ITEMS[fuel]["name"], heat_word(), int(heat * 100.0), int(progress / BAKE_SECONDS * 100.0)]
 	return "Oven baking: fire %s, %d%% done. Need hay or wood to stoke." % [heat_word(), int(progress / BAKE_SECONDS * 100.0)]
@@ -186,11 +210,20 @@ func use(g: GameState) -> void:
 			for id in DOUGH:
 				g.remove_item(id, int(DOUGH[id]))
 			add_dough()
+		elif roastable(g) != "":
+			var rid2 := roastable(g)
+			g.remove_item(rid2, 1)
+			add_roast(rid2)
 		else:
-			g.say("The oven yawns. It wants 2 flour and an egg.")
+			g.say("The oven yawns. It wants 2 flour and an egg, or something to roast.")
 			_squash_v += 1.5
 		return
-	if progress < 5.0 and dough < SLOTS and can_make_dough(g):
+	if progress < 5.0 and dough < SLOTS and not roast_src.is_empty() and roastable(g) != "":
+		var rid := roastable(g)
+		g.remove_item(rid, 1)
+		add_roast(rid)
+		return
+	if progress < 5.0 and dough < SLOTS and roast_src.is_empty() and can_make_dough(g):
 		for id in DOUGH:
 			g.remove_item(id, int(DOUGH[id]))
 		add_dough()
@@ -211,6 +244,16 @@ func add_dough() -> bool:
 	if is_inside_tree():
 		Sfx.play_on(self, "thud", 1.5)
 		FX.burst(self, to_global(Vector3(0, 0.9, 0.6)), Color(1.0, 0.95, 0.85), 8, 0.07, 1.6, -1.0, "sphere", 60.0)
+	_refresh()
+	return true
+
+
+func add_roast(raw: String) -> bool:
+	if not ROAST.has(raw) or (dough > 0 and roast_src.size() != dough):
+		return false
+	if not add_dough():
+		return false
+	roast_src.append(raw)
 	_refresh()
 	return true
 
@@ -250,8 +293,13 @@ func advance(dt: float) -> bool:
 	burn = clampf(burn + burn_rate(heat) * dt, 0.0, 1.0)
 	if burn >= 1.0 or progress >= BAKE_SECONDS:
 		var id := outcome(sweet, progress, burn)
-		for i in dough:
-			ready_loaves.append(id)
+		if roast_src.is_empty():
+			for i in dough:
+				ready_loaves.append(id)
+		else:
+			for raw in roast_src:
+				ready_loaves.append(roast_result(str(raw), id))
+			roast_src = []
 		dough = 0
 		progress = 0.0
 		sweet = 0.0
@@ -330,9 +378,12 @@ func _refresh() -> void:
 			col = WoodLog.drop_color(str(ready_loaves[i]))
 		else:
 			var p := progress / BAKE_SECONDS
-			col = Color(0.93, 0.85, 0.65).lerp(Color(0.78, 0.5, 0.22), clampf(p * 1.4, 0.0, 1.0)).lerp(Color(0.1, 0.08, 0.08), burn)
+			var raw_col := Color(0.93, 0.85, 0.65)
+			if i < roast_src.size():
+				raw_col = WoodLog.drop_color(str(roast_src[i]))
+			col = raw_col.lerp(raw_col.darkened(0.35).lerp(Color(0.78, 0.5, 0.22), 0.4), clampf(p * 1.4, 0.0, 1.0)).lerp(Color(0.1, 0.08, 0.08), burn)
 		(m.material_override as StandardMaterial3D).albedo_color = col
-	_tag.text = "GRAN'S BREAD OVEN\n%s" % ("%d loaves baked" % made if repaired else "(cracked: %s)" % repair_text())
+	_tag.text = "GRAN'S OVEN\n%s" % ("%d loaves baked" % made if repaired else "(cracked: %s)" % repair_text())
 
 
 func _physics_process(delta: float) -> void:
@@ -361,6 +412,14 @@ func _process(delta: float) -> void:
 	var wob := 0.85 + 0.15 * sin(_flick * 23.0) * sin(_flick * 7.3)
 	_light.light_energy = (0.15 + 3.2 * heat + 2.0 * flare) * wob if repaired else 0.0
 	_light.light_color = Color(1.0, 0.45, 0.15).lerp(Color(1.0, 0.8, 0.45), heat)
+	# Sizzle: roasting food in the golden band spits little steam puffs and pops.
+	if repaired and not roast_src.is_empty() and in_band(heat) and is_inside_tree():
+		_sizzle -= delta
+		if _sizzle <= 0.0:
+			_sizzle = randf_range(0.18, 0.45)
+			FX.burst(self, to_global(Vector3(randf_range(-0.3, 0.3), 0.55, 1.0)), Color(1.0, 0.95, 0.85, 0.8), 3, 0.05, 0.9, 0.4, "sphere", 30.0)
+			if randf() < 0.35:
+				Sfx.play_on(self, "crack", randf_range(1.6, 2.2))
 	_smoke.emitting = repaired and heat > 0.08
 	_smoke.speed_scale = 0.7 + heat
 	_smoke.color = Color(0.7, 0.7, 0.72, 0.5).lerp(Color(0.1, 0.1, 0.1, 0.7), burn)
@@ -370,7 +429,7 @@ func _process(delta: float) -> void:
 
 func to_dict() -> Dictionary:
 	return {"repaired": repaired, "heat": heat, "dough": dough, "progress": progress, "sweet": sweet,
-		"burn": burn, "ready": ready_loaves.duplicate(), "made": made}
+		"burn": burn, "ready": ready_loaves.duplicate(), "made": made, "roast": roast_src.duplicate()}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -381,9 +440,15 @@ func from_dict(d: Dictionary) -> void:
 	sweet = clampf(float(d.get("sweet", 0.0)), 0.0, progress)
 	burn = clampf(float(d.get("burn", 0.0)), 0.0, 0.99)
 	made = maxi(0, int(d.get("made", 0)))
+	roast_src = []
+	for rid in d.get("roast", []):
+		if ROAST.has(str(rid)) and roast_src.size() < dough:
+			roast_src.append(str(rid))
+	if roast_src.size() != dough and not roast_src.is_empty():
+		roast_src = []
 	ready_loaves = []
 	for id in d.get("ready", []):
-		if str(id) in ["loaf", "golden_loaf", "charcoal_loaf"] and ready_loaves.size() + dough <= SLOTS:
+		if (str(id) in ["loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato"] or ROAST.has(str(id)) or str(id) in ROAST.values()) and ready_loaves.size() + dough <= SLOTS:
 			ready_loaves.append(str(id))
 	_refresh()
 

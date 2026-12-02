@@ -7251,6 +7251,25 @@ func test_bread_oven() -> bool:
 		if oven.advance(0.5):
 			break
 	check(oven.ready_loaves == ["loaf"], "a cool fire still bakes, just plain")
+	# Roast tray.
+	oven.ready_loaves = []
+	check(BreadOven.roast_result("carrot", "golden_loaf") == "roast_carrot" and BreadOven.roast_result("carrot", "loaf") == "carrot" and BreadOven.roast_result("carrot", "charcoal_loaf") == "charcoal_loaf", "roast outcomes")
+	game.add_item("carrot", 2)
+	game.add_item("turnip", 1)
+	check(BreadOven.roastable(game) != "" and oven.prompt(game).contains("roast"), "prompt offers roast")
+	oven.use(game)
+	oven.use(game)
+	check(oven.dough == 2 and oven.roast_src.size() == 2, "two items on the roast tray")
+	oven.heat = 0.6
+	for i in 200:
+		oven.heat = 0.6
+		if oven.advance(0.5):
+			break
+	check(oven.ready_loaves.size() == 2 and oven.ready_loaves[0].begins_with("roast_") and oven.roast_src.is_empty(), "golden roast")
+	check(not oven.add_roast("stone") and GameState.ITEMS["roast_tomato"]["sell"] > GameState.ITEMS["tomato"]["sell"] * 2, "roast values")
+	var rd := BreadOven.new()
+	rd.from_dict({"repaired": true, "dough": 1, "roast": ["carrot"], "ready": ["roast_carrot", "bogus"]})
+	check(rd.roast_src == ["carrot"] and rd.ready_loaves == ["roast_carrot"], "roast saved/cleaned")
 	oven.ready_loaves = ["golden_loaf"]
 	oven.heat = 0.5
 	var d := oven.to_dict()

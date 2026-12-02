@@ -140,6 +140,9 @@ const ITEMS := {
 	"golden_truffle": {"name": "Golden Truffle", "buy": 0, "sell": 160},
 	"boar_bristle": {"name": "Boar Bristle", "buy": 0, "sell": 22},
 	"venison": {"name": "Venison", "buy": 0, "sell": 30},
+	"roast_turnip": {"name": "Roast Turnip", "buy": 0, "sell": 95},
+	"roast_carrot": {"name": "Roast Carrot", "buy": 0, "sell": 195},
+	"roast_tomato": {"name": "Blistered Tomato", "buy": 0, "sell": 330},
 	"roast_venison": {"name": "Roast Venison", "buy": 0, "sell": 68},
 	"deer_hide": {"name": "Deer Hide", "buy": 0, "sell": 36},
 	"antler": {"name": "Shed Antler", "buy": 0, "sell": 55},
@@ -260,7 +263,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "goat_cart": 0.0, "cart_rails": 0.0, "cart_net": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
-	"venison": 0.8, "roast_venison": 0.8, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
+	"venison": 0.8, "roast_venison": 0.8, "roast_turnip": 0.4, "roast_carrot": 0.4, "roast_tomato": 0.4, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
 	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0, "flour": 0.5, "loaf": 0.4, "golden_loaf": 0.4, "charcoal_loaf": 0.3, "millstone_stone": 0.0, "tomato_juice": 0.6, "pickled_carrot": 0.6, "pickled_turnip": 0.6, "zip_tall": 3.0, "zip_short": 2.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow

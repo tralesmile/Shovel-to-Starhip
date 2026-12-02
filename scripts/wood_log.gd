@@ -78,6 +78,9 @@ func _ready() -> void:
 	if item_id == "flour":
 		_build_flour_sack()
 		return
+	if item_id in ["roast_turnip", "roast_carrot", "roast_tomato"]:
+		_build_roast_veg()
+		return
 	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
 		_build_loaf()
 		return
@@ -604,6 +607,9 @@ static func drop_color(id: String) -> Color:
 		"flour": return Color(0.97, 0.95, 0.9)
 		"loaf": return Color(0.78, 0.5, 0.22)
 		"golden_loaf": return Color(0.98, 0.72, 0.2)
+		"roast_turnip": return Color(0.75, 0.55, 0.38)
+		"roast_carrot": return Color(0.85, 0.42, 0.1)
+		"roast_tomato": return Color(0.7, 0.14, 0.1)
 		"charcoal_loaf": return Color(0.15, 0.13, 0.13)
 		"tomato_juice": return Color(0.88, 0.2, 0.15)
 		"pickled_carrot": return Color(0.95, 0.55, 0.15)
@@ -614,7 +620,27 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+
+
+## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.
+func _build_roast_veg() -> void:
+	var cs := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 0.17
+	cs.shape = sh
+	add_child(cs)
+	var col := drop_color(item_id)
+	var body := Art.sphere(0.17, col, 6, 10)
+	body.scale = Vector3(1.0, 0.85 if item_id != "roast_carrot" else 0.6, 1.0 if item_id != "roast_carrot" else 1.5)
+	add_child(body)
+	for k in 3:
+		var scorch := Art.sphere(0.05, col.darkened(0.6), 4, 6)
+		scorch.position = Vector3(cos(k * 2.1) * 0.12, 0.05 + 0.03 * k, sin(k * 2.1) * 0.12)
+		add_child(scorch)
+	var glaze := Art.sphere(0.04, Color(1.0, 0.9, 0.6), 4, 6)
+	glaze.position = Vector3(-0.06, 0.12, 0.06)
+	add_child(glaze)
 
 
 ## Pure (tested): things that come out of a rock and look like it.
