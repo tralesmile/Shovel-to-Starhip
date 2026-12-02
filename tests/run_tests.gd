@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7298,6 +7298,46 @@ func test_cheese_press() -> bool:
 	check(GameState.ITEMS["prize_wheel"]["sell"] > GameState.ITEMS["goat_cheese"]["sell"] and GameState.ITEMS["goat_cheese"]["sell"] > GameState.ITEMS["crumbly_cheese"]["sell"], "tiers pay more")
 	check(CheesePress.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z) and not Meadow.spot_ok(CheesePress.SPOT.x, CheesePress.SPOT.z), "no grass on the press floor")
 	check(not CheesePress.in_yard(JarShelf.SPOT.x, JarShelf.SPOT.z) and not JarShelf.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z), "press keeps clear of the jar shelf")
+	host.queue_free()
+	return true
+
+
+func test_hay_silo() -> bool:
+	var game := GameState.new()
+	var host := Node3D.new()
+	var hs := HaySilo.new()
+	hs.game = game
+	host.add_child(hs)
+	check(HaySilo.accepted(28, 10) == 2 and HaySilo.accepted(30, 5) == 0 and HaySilo.accepted(0, -3) == 0, "silo capacity")
+	check(HaySilo.can_fork(3, 0) and not HaySilo.can_fork(2, 0) and not HaySilo.can_fork(9, HaySilo.PORTION_CAP), "fork needs hay and room")
+	check(HaySilo.hungry(-1, 3) and not HaySilo.hungry(3, 3), "fed once a day")
+	check(HaySilo.milk_yield(true) == 2 and HaySilo.milk_yield(false) == 1, "a fed goat gives two pails")
+	check(HaySilo.hearts_after(2, 5) == 3 and HaySilo.hearts_after(5, 5) == 5, "hearts cap")
+	check(absf(HaySilo.level_frac(15) - 0.5) < 0.001 and HaySilo.level_frac(99) == 1.0, "level gauge")
+	check(HaySilo.slot_offset(0).x < HaySilo.slot_offset(2).x and HaySilo.slot_offset(1).x == 0.0, "slots spread out")
+	check(not hs.fork_hay() and hs.store(5) == 5 and hs.hay == 5, "store works even before mending only via use")
+	hs.hay = 0
+	for id in HaySilo.REPAIR:
+		game.add_item(id, int(HaySilo.REPAIR[id]))
+	check(hs.repair(game) and hs.repaired and game.count("plank") == 0, "mended, parts spent")
+	game.add_item("hay", 40)
+	hs.use(game, false)
+	check(hs.hay == HaySilo.HAY_CAP and game.count("hay") == 10, "tip in up to the cap")
+	check(hs.fork_hay() and hs.portions == 1 and hs.hay == HaySilo.HAY_CAP - HaySilo.HAY_PER_PORTION, "fork a portion")
+	hs.fork_hay(); hs.fork_hay()
+	check(not hs.fork_hay() and hs.portions == HaySilo.PORTION_CAP, "trough caps")
+	var c := Critter.new()
+	c.kind = Critter.Kind.GOAT
+	c.fed_day = 2
+	check(c.to_dict()["fed_day"] == 2, "fed day saved")
+	hs.meal_done(c)
+	check(hs.portions == HaySilo.PORTION_CAP - 1 and hs.fed_total == 1, "a meal eats a portion")
+	var again := HaySilo.new()
+	again.from_dict({"repaired": true, "hay": 999, "portions": 9, "fed": -4})
+	check(again.hay == HaySilo.HAY_CAP and again.portions == HaySilo.PORTION_CAP and again.fed_total == 0, "saved data is cleaned")
+	check(HaySilo.in_yard(HaySilo.SPOT.x, HaySilo.SPOT.z) and not Meadow.spot_ok(HaySilo.SPOT.x, HaySilo.SPOT.z), "no grass on the silo floor")
+	check(not HaySilo.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z) and not CheesePress.in_yard(HaySilo.SPOT.x + 2.8, HaySilo.SPOT.z), "silo keeps clear of the cheese press")
+	c.free()
 	host.queue_free()
 	return true
 

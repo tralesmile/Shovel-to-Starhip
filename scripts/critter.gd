@@ -58,6 +58,11 @@ const CALL_WARP_DIST := 14.0
 var hearts := 0
 var petted_day := -1
 var milk_day := -1            ## last day this goat was milked (saved)
+var fed_day := -1             ## last day she ate at the Feed Trough (saved)
+var feed_target: HaySilo = null
+var feed_slot := 0
+var feed_eating := 0.0        ## seconds left of a meal in progress (0 = not eating)
+var _feed_arrived := false
 var held := false
 var thrown := false
 var fly_vel := Vector3.ZERO
@@ -385,7 +390,10 @@ func pet(game: GameState) -> void:
 		if host != null and is_inside_tree():
 			Boulder.spawn_ore(host, game, "goat_milk", global_position + Vector3(0, 0.9, 0), Vector3(randf_range(-1.0, 1.0), 3.4, randf_range(-1.0, 1.0)), 0.4)
 			Sfx.play_on(self, "splosh", 1.5)
-		game.say("You milk the goat. A pail of Goat Milk pops out!")
+		var yield_n := HaySilo.milk_yield(fed_day == game.day)
+		for k in range(1, yield_n):
+			Boulder.spawn_ore(host, game, "goat_milk", global_position + Vector3(0, 1.0, 0), Vector3(randf_range(-1.0, 1.0), 3.8, randf_range(-1.0, 1.0)), 0.6)
+		game.say("You milk the goat. A pail of Goat Milk pops out!" if yield_n == 1 else "A well-fed goat: TWO pails of Goat Milk pop out!")
 	if tamed:
 		var r := pet_result(hearts, petted_day, game.day)
 		hearts = int(r["hearts"])
@@ -541,6 +549,7 @@ func call_to(at: Vector3, behind: Vector3) -> bool:
 	if not tamed or held or thrown or ridden or penned:
 		return false   # settled hens stay at home
 	_drop_cargo()
+	_stop_eating()
 	_wait = 0.0
 	if Vector2(at.x - global_position.x, at.z - global_position.z).length() > CALL_WARP_DIST:
 		var side := Vector3(behind.z, 0, -behind.x) * randf_range(-3.0, 3.0)
@@ -550,6 +559,57 @@ func call_to(at: Vector3, behind: Vector3) -> bool:
 		FX.burst(get_parent(), spot + Vector3(0, 0.4, 0), Color(1, 1, 1), 8, 0.14, 2.0, -1.0, "sphere", 180.0)
 	_called = CALL_TIME
 	_happy_t = CALL_TIME
+	return true
+
+
+## Sent by the Feed Trough: trot over and eat.
+func go_eat(trough: HaySilo, slot: int) -> void:
+	feed_target = trough
+	feed_slot = slot
+	feed_eating = 0.0
+	_feed_arrived = false
+	_drop_cargo()
+	_happy_t = 1.5
+
+
+func _stop_eating() -> void:
+	feed_target = null
+	feed_eating = 0.0
+	_feed_arrived = false
+
+
+## Returns true while the meal (walk, munch) is in charge of her movement.
+func _feed_tick(delta: float) -> bool:
+	if not is_instance_valid(feed_target) or held or thrown or ridden or penned or _called > 0.0:
+		_stop_eating()
+		return false
+	var spot := feed_target.slot_pos(feed_slot)
+	var to := spot - global_position
+	to.y = 0
+	if not _feed_arrived:
+		if to.length() > 0.35:
+			_run_toward(delta, to, 5.5 if kind == Kind.GOAT else 4.0)
+			return true
+		_feed_arrived = true
+		feed_eating = HaySilo.EAT_SECONDS
+		rotation.y = lerp_angle(rotation.y, atan2(feed_target.trough_pos().x - global_position.x, feed_target.trough_pos().z - global_position.z), 1.0)
+		return true
+	rotation.y = lerp_angle(rotation.y, atan2(feed_target.trough_pos().x - global_position.x, feed_target.trough_pos().z - global_position.z), minf(1.0, 6.0 * delta))
+	var prev := feed_eating
+	feed_eating -= delta
+	if int(prev * 2.0) != int(feed_eating * 2.0):
+		Sfx.play_on(self, "rustle", 1.4 + 0.2 * sin(_t))
+	if feed_eating <= 0.0:
+		var done := feed_target
+		_stop_eating()
+		var g := get_node_or_null("/root/Game") as GameState
+		if g != null and HaySilo.hungry(fed_day, g.day):
+			fed_day = g.day
+			hearts = HaySilo.hearts_after(hearts, MAX_HEARTS)
+			_hearts_burst(4)
+			Sfx.play_on(self, "cluck" if kind == Kind.CHICKEN else "bleat", 1.2)
+			g.say("%s  Well fed! (%s)" % ["The goat burps happily." if kind == Kind.GOAT else "The hen puffs up proudly.", heart_text(hearts)])
+		done.meal_done(self)
 	return true
 
 
@@ -1005,7 +1065,7 @@ func _pose(delta: float) -> void:
 	var state := {"happy": _happy_t > 0.0, "flap": 0.0, "air": thrown, "gallop": _speed_now > 4.5}
 	match kind:
 		Kind.CHICKEN:
-			state["graze"] = idle and cycle < 3.5
+			state["graze"] = (idle and cycle < 3.5) or feed_eating > 0.0
 			state["call"] = thrown or _startle_t > 0.0 or (idle and cycle > 8.4)
 			state["flap"] = 1.0 if thrown or _startle_t > 0.0 else (0.45 if _speed_now > 3.2 else 0.0)
 			state["gallop"] = false
@@ -1015,8 +1075,8 @@ func _pose(delta: float) -> void:
 				state["flap"] = 0.75 if state["air"] else 0.0
 				state["call"] = lay_state == "sit" and _lay_t > SIT_LAY_AT and fmod(_lay_t, 0.34) < 0.2
 		Kind.GOAT:
-			state["graze"] = idle and cycle < 4.0
-			state["chew"] = idle and cycle >= 4.0 and cycle < 6.5
+			state["graze"] = (idle and cycle < 4.0) or feed_eating > 0.0
+			state["chew"] = (idle and cycle >= 4.0 and cycle < 6.5) or feed_eating > 0.0
 			state["call"] = _called > 0.0 and fmod(_t, 1.2) < 0.3
 		Kind.RABBIT:
 			state["graze"] = idle and cycle < 3.0
@@ -1034,7 +1094,7 @@ func _refresh_bags() -> void:
 
 
 func to_dict() -> Dictionary:
-	var d := {"affection": affection, "tamed": tamed, "hearts": hearts, "petted_day": petted_day, "milk_day": milk_day}
+	var d := {"affection": affection, "tamed": tamed, "hearts": hearts, "petted_day": petted_day, "milk_day": milk_day, "fed_day": fed_day}
 	if penned:
 		d["pen"] = [snappedf(position.x, 0.01), snappedf(position.z, 0.01), pen_cell.x, pen_cell.y]
 	return d
@@ -1046,6 +1106,7 @@ func from_dict(d: Dictionary) -> void:
 	hearts = int(d.get("hearts", 1 if tamed else 0))
 	petted_day = int(d.get("petted_day", -1))
 	milk_day = int(d.get("milk_day", -1))
+	fed_day = int(d.get("fed_day", -1))
 	move_out()
 	var pen: Array = d.get("pen", [])
 	if tamed and kind == Kind.CHICKEN and pen.size() == 4:
@@ -1111,6 +1172,8 @@ func _walk(delta: float) -> void:
 		return
 	if tamed:
 		var pl := get_tree().get_first_node_in_group("player") as Node3D
+		if feed_target != null and _feed_tick(delta):
+			return
 		if pl != null and pl.visible:
 			if kind == Kind.CHICKEN:
 				_egg_t += delta

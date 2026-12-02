@@ -62,7 +62,7 @@ static func spot_ok(x: float, z: float) -> bool:
 		return false   # the moss of Glowcap Hollow
 	if Vector2(x - DerbyPost.POS.x, z - DerbyPost.POS.z).length() < 1.4:
 		return false   # the Derby entry flag
-	if Sawmill.in_yard(x, z) or SoapGarage.in_yard(x, z) or Windmill.in_yard(x, z) or FlourMill.in_yard(x, z) or PickleKeg.in_yard(x, z) or JarShelf.in_yard(x, z) or CheesePress.in_yard(x, z) or BreadOven.in_yard(x, z):
+	if Sawmill.in_yard(x, z) or SoapGarage.in_yard(x, z) or Windmill.in_yard(x, z) or FlourMill.in_yard(x, z) or PickleKeg.in_yard(x, z) or JarShelf.in_yard(x, z) or CheesePress.in_yard(x, z) or HaySilo.in_yard(x, z) or BreadOven.in_yard(x, z):
 		return false   # the sawdust floor of the sawmill
 	if Vector2(x - MineCave.ENTRANCE.x, z - MineCave.ENTRANCE.z + 1.0).length() < 4.0:
 		return false

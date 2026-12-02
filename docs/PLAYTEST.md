@@ -21,3 +21,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 55 note) Jar Shelf untested by hand: `-- --jars` (shelf just south of the sell bin, west of the keg). Mend, pack crops, wait ~10 s until a lid swells and glows, press [E] to burp it; burp twice per jar for a Reserve; ignore a jar and the lid pops.
 
 (Run 56 note) Cheese Press untested by hand: `-- --cheese` gives parts and 4 milks; the press is west of the Jar Shelf, by the farm fence. Mend, pour 2 milks, then tap [E] steadily; keep the needle in the green. Over-cranking squirts. Goat milk: pet a tamed goat (first pet each morning) and pick up the pail. Check tap rhythm feels fair (decay 0.2/s, +0.2 per tap).
+
+(Run 57 note) Hay Silo untested by hand: `-- --silo` (silo is west of the Cheese Press, by the farm fence and road). Mend, tip in hay ([E] at the tower), fork hay into the trough ([E] at the trough), then walk near your tamed goat/hens: they should trot over and munch for 4 s. Pet a fed goat for two pails. Check the silo does not clip the fence/field.

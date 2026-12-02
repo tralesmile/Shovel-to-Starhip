@@ -64,6 +64,10 @@ func _run() -> void:
 		await _cheese_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=h1")):
+		await _silo_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=j1")):
 		await _jar_shots(p)
 		get_tree().quit()
@@ -4078,6 +4082,46 @@ func _cheese_shots(p: Player) -> void:
 		cp.pressure = 0.9
 		cp.crank()
 	await look.call("c4_squirt.png")
+
+
+## Gran's Hay Silo: leaning, mended and stocked, animals munching (use --only=h1,h2,h3).
+func _silo_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var hs := main.get_node("HaySilo") as HaySilo
+	p.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	main.add_child(cam)
+	var look := func(file: String):
+		if not _wanted(file):
+			return
+		Game.time_of_day = 0.4
+		cam.make_current()
+		cam.global_position = hs.to_global(Vector3(3.2, 2.4, 6.5))
+		cam.look_at(hs.to_global(Vector3(1.6, 1.4, 0.0)), Vector3.UP)
+		await _wait(40)
+		await _shot(file)
+	await _wait(30)
+	await look.call("h1_leaning.png")
+	for id in HaySilo.REPAIR:
+		Game.add_item(id, int(HaySilo.REPAIR[id]))
+	hs.repair(Game)
+	hs.store(22)
+	hs.fork_hay()
+	hs.fork_hay()
+	await look.call("h2_stocked.png")
+	var goat := Critter.new()
+	goat.kind = Critter.Kind.GOAT
+	goat.tamed = true
+	goat.position = hs.slot_pos(0)
+	main.add_child(goat)
+	goat.go_eat(hs, 0)
+	hs._eaters.append(goat)
+	await _wait(60)
+	goat.feed_eating = 3.0
+	goat._feed_arrived = true
+	await look.call("h3_munching.png")
 
 
 ## Gran's Jar Shelf: wobbly, packed, lids swelling, jars ready (use --only=j1,j2,j3,j4).
