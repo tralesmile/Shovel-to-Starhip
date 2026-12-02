@@ -76,8 +76,13 @@ Weakest part vs comparables (Stardew Valley, Core Keeper cooking): the Keg and M
 - [x] APPLIED run 51: Gran's Bread Oven (tend the fire in a golden heat band; hay vs wood; Golden Fire Loaf vs Charcoal Brick), written-from-scratch flame quad shader whose height and colour follow the heat, flickering fire light, heat gauge.
 - [x] DONE run 52: Oven roast tray (turnip, carrot, tomato, rabbit, venison; golden = roast item worth ~2.7x, cool = warmed raw back, scorched = charcoal), sizzle steam puffs and pops while roasting in the band.
 - [x] Pie recipe (veggie pie baked, not crafted). DONE run 54.
-- [ ] Bread and charcoal as townsfolk gifts and fuel (charcoal burns hotter); bread stall at the market.
+- [ ] Bread, charcoal and jars as townsfolk gifts and fuel (charcoal burns hotter); bread stall at the market.
 - [ ] Preserves-jar row, keg quality by crop freshness, oven bake-off festival with judged loaves.
+
+### Research backlog 2026-12-02 (run 55; 2 searches returned links only, ideas from result titles plus genre knowledge)
+Weakest part vs comparables (Stardew Valley artisan goods): the farm had a keg and an oven but no small "row of jars" with its own rhythm; Stardew's Preserves Jar turns veg into pickles in a short wait, and the fun is lining several up. Our machines also needed more "tend it" moments. Sources: https://stardewvalleywiki.com/Preserves_Jar | https://stardewvalleywiki.com/Artisan_Goods | https://stardewvalleywiki.com/Artisan_equipment | Godot particles https://godotengine.org/article/improvements-gpuparticles-godot-40 | https://docs.godotengine.org/en/4.3/classes/class_gpuparticles3d.html
+- [x] APPLIED run 55: Gran's Jar Shelf (three jars; lids swell with gas, burp them at the right moment with [E] for a Reserve about 1.6x value; neglect pops the lid), reusing the liquid_tube shader and hiss puff particles.
+- [ ] Fruit jam from orchard trees, cheese press (Moon Cheese), jars as townsfolk gifts, jar shelf quality by crop freshness, GPUParticles3D sub-emitters for the lid pops.
 
 ### Research backlog 2026-12-02 (run 54; 2 searches returned links only, ideas from result titles plus genre knowledge)
 Weakest part vs comparables (Stardew Valley cooking): the oven had bread and roast veg but no signature dish; Stardew's food is a recipe collection where each dish is a small goal. Heat feel was only fire and light, no air shimmer. Sources: https://stardewvalleywiki.com/Cooking | https://stardewvalleywiki.com/Food | Godot heat haze https://godotshaders.com/shader/yoshis-island-shimmer-heat-haze-distortion/ | hint_screen_texture guide https://gtstu.com/?p=4970

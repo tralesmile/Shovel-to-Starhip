@@ -122,6 +122,12 @@ const ITEMS := {
 	"tomato_juice": {"name": "Bottle of Tomato Fizz", "buy": 0, "sell": 340},
 	"pickled_carrot": {"name": "Jar of Pickled Carrots", "buy": 0, "sell": 190},
 	"pickled_turnip": {"name": "Jar of Pickled Turnips", "buy": 0, "sell": 100},
+	"tomato_jam": {"name": "Jar of Tomato Jam", "buy": 0, "sell": 260},
+	"tomato_jam_reserve": {"name": "Tomato Jam Reserve", "buy": 0, "sell": 420},
+	"carrot_chutney": {"name": "Jar of Carrot Chutney", "buy": 0, "sell": 150},
+	"carrot_chutney_reserve": {"name": "Carrot Chutney Reserve", "buy": 0, "sell": 250},
+	"turnip_relish": {"name": "Jar of Turnip Relish", "buy": 0, "sell": 85},
+	"turnip_relish_reserve": {"name": "Turnip Relish Reserve", "buy": 0, "sell": 140},
 	"boot_meter": {"name": "Boot-o-Meter", "buy": 0, "sell": 0},
 	"golden_shovel": {"name": "Golden Shovel", "buy": 0, "sell": 0},
 	"wood_table": {"name": "Wood Table", "buy": 0, "sell": 0},
@@ -267,7 +273,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "goat_cart": 0.0, "cart_rails": 0.0, "cart_net": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
 	"venison": 0.8, "roast_venison": 0.8, "raw_pie": 0.5, "golden_pie": 0.5, "roast_turnip": 0.4, "roast_carrot": 0.4, "roast_tomato": 0.4, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
-	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0, "flour": 0.5, "loaf": 0.4, "golden_loaf": 0.4, "charcoal_loaf": 0.3, "millstone_stone": 0.0, "tomato_juice": 0.6, "pickled_carrot": 0.6, "pickled_turnip": 0.6, "zip_tall": 3.0, "zip_short": 2.0}
+	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0, "flour": 0.5, "loaf": 0.4, "golden_loaf": 0.4, "charcoal_loaf": 0.3, "millstone_stone": 0.0, "tomato_juice": 0.6, "pickled_carrot": 0.6, "pickled_turnip": 0.6, "tomato_jam": 0.6, "tomato_jam_reserve": 0.6, "carrot_chutney": 0.6, "carrot_chutney_reserve": 0.6, "turnip_relish": 0.6, "turnip_relish_reserve": 0.6, "zip_tall": 3.0, "zip_short": 2.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
 const CARRY_SADDLE_BAGS := 20.0  ## your friend the goat hauls this much in the bags

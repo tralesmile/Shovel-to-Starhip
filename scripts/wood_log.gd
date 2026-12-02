@@ -87,7 +87,7 @@ func _ready() -> void:
 	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
 		_build_loaf()
 		return
-	if item_id in ["tomato_juice", "pickled_carrot", "pickled_turnip"]:
+	if item_id in ["tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
 		_build_bottle()
 		return
 	if item_id == "hay":
@@ -620,13 +620,19 @@ static func drop_color(id: String) -> Color:
 		"tomato_juice": return Color(0.88, 0.2, 0.15)
 		"pickled_carrot": return Color(0.95, 0.55, 0.15)
 		"pickled_turnip": return Color(0.85, 0.75, 0.9)
+		"tomato_jam": return Color(0.75, 0.12, 0.14)
+		"tomato_jam_reserve": return Color(0.95, 0.2, 0.2)
+		"carrot_chutney": return Color(0.8, 0.4, 0.1)
+		"carrot_chutney_reserve": return Color(1.0, 0.6, 0.15)
+		"turnip_relish": return Color(0.7, 0.6, 0.78)
+		"turnip_relish_reserve": return Color(0.9, 0.8, 1.0)
 		"tomato": return Color(0.9, 0.2, 0.15)
 	return Color(0.6, 0.6, 0.62)
 
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.

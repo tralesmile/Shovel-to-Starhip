@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7200,6 +7200,54 @@ func test_pickle_keg() -> bool:
 	check(PickleKeg.pocket_item(game) == "tomato" and keg.prompt(game).contains("Tip a Tomato"), "prompt offers to tip in")
 	check(GameState.ITEMS["tomato_juice"]["sell"] > GameState.ITEMS["tomato"]["sell"] * 2, "juice is worth much more than the raw crop")
 	check(PickleKeg.in_yard(PickleKeg.SPOT.x, PickleKeg.SPOT.z) and not Meadow.spot_ok(PickleKeg.SPOT.x, PickleKeg.SPOT.z), "no grass on the keg floor")
+	host.queue_free()
+	return true
+
+
+func test_jar_shelf() -> bool:
+	var game := GameState.new()
+	var host := Node3D.new()
+	var js := JarShelf.new()
+	js.game = game
+	host.add_child(js)
+	check(JarShelf.packable("tomato") and not JarShelf.packable("stone"), "only crops are packed")
+	check(JarShelf.jar_for("tomato", 2, 0) == "tomato_jam_reserve" and JarShelf.jar_for("tomato", 1, 0) == "tomato_jam", "reserve needs two burps")
+	check(JarShelf.jar_for("carrot", 3, 1) == "carrot_chutney" and JarShelf.jar_for("rock", 5, 0) == "", "a pop spoils the reserve")
+	check(JarShelf.gas_after(0.0, 8.0) == 0.5 and JarShelf.gas_after(0.9, 99.0) == 1.0, "gas builds and caps")
+	check(not JarShelf.burpable(0.3) and JarShelf.burpable(0.6), "burp window")
+	check(not js.pack("tomato"), "a wobbly shelf takes nothing")
+	for id in JarShelf.REPAIR:
+		game.add_item(id, int(JarShelf.REPAIR[id]))
+	check(js.repair(game) and js.repaired and game.count("plank") == 0, "mended and parts spent")
+	for i in JarShelf.SLOTS:
+		check(js.pack("turnip"), "jar %d" % i)
+	check(not js.pack("carrot"), "full shelf refuses")
+	js.advance(10.0)
+	check(js.swollen() >= 0 and js.prompt(game).contains("BURP"), "lids swell and the prompt says burp")
+	check(js.burp() and int(js.packing[0]["burps"]) + int(js.packing[1]["burps"]) + int(js.packing[2]["burps"]) == 1, "one burp is counted")
+	check(float(js.packing[0]["gas"]) == 0.0 or float(js.packing[1]["gas"]) == 0.0 or float(js.packing[2]["gas"]) == 0.0, "burping vents the gas")
+	# Careful keeper: burp jar 0 twice, never let it pop.
+	js.packing = [{"id": "tomato", "t": 0.0, "gas": 0.7, "burps": 1, "pops": 0}]
+	js.jarred = []
+	js.burp()
+	js.advance(JarShelf.JAR_SECONDS)
+	check(js.jarred.size() == 1 and js.jarred[0] == "tomato_jam_reserve" or js.jarred[0] == "tomato_jam", "a jar finishes")
+	# Neglected jar pops its lid and stays ordinary.
+	js.jarred = []
+	js.packing = [{"id": "carrot", "t": 0.0, "gas": 0.0, "burps": 5, "pops": 0}]
+	js.advance(JarShelf.JAR_SECONDS)
+	check(js.jarred == ["carrot_chutney"], "neglect pops the lid")
+	var d := js.to_dict()
+	var again := JarShelf.new()
+	again.from_dict({"repaired": true, "packing": [{"id": "stone", "t": 1}, {"id": "turnip", "t": 9999, "gas": 5.0}], "jarred": ["tomato_jam", "bogus"]})
+	check(again.packing.size() == 1 and float(again.packing[0]["t"]) == JarShelf.JAR_SECONDS and float(again.packing[0]["gas"]) == 1.0 and again.jarred == ["tomato_jam"], "bad saved data is cleaned")
+	check(d.has("made") and bool(d["repaired"]), "dict saved")
+	for crop in JarShelf.JARS:
+		for id in JarShelf.JARS[crop]:
+			check(GameState.ITEMS.has(id) and GameState.ITEMS[id]["sell"] > GameState.ITEMS[crop]["sell"], "%s is worth more than raw" % id)
+	check(GameState.ITEMS["tomato_jam_reserve"]["sell"] > GameState.ITEMS["tomato_jam"]["sell"], "reserve beats plain")
+	check(JarShelf.in_yard(JarShelf.SPOT.x, JarShelf.SPOT.z) and not Meadow.spot_ok(JarShelf.SPOT.x, JarShelf.SPOT.z), "no grass on the shelf floor")
+	check(not JarShelf.in_yard(PickleKeg.SPOT.x, PickleKeg.SPOT.z) and not JarShelf.in_yard(4.4, 6.2) and not JarShelf.in_yard(6.4, 6.2), "shelf keeps clear of keg, bench and bin")
 	host.queue_free()
 	return true
 

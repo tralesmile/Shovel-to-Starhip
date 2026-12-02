@@ -17,3 +17,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 53 note) Eat-for-buff untested by hand: get a loaf/roast/pie (or `-- --oven`), press [Y]. Check the HUD buff line above the stamina bar, sparkles around you, faster sprint stamina, speed, jump. Sleeping clears buffs.
 
 (Run 54 note) Baked pie untested by hand: craft Raw Pie at the workbench (flour, carrot, turnip, egg), put it on the oven tray, hold the fire in gold. Check the heat shimmer above the oven mouth looks subtle, not broken.
+
+(Run 55 note) Jar Shelf untested by hand: `-- --jars` (shelf just south of the sell bin, west of the keg). Mend, pack crops, wait ~10 s until a lid swells and glows, press [E] to burp it; burp twice per jar for a Reserve; ignore a jar and the lid pops.

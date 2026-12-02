@@ -60,6 +60,10 @@ func _run() -> void:
 		await _oven_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=j1")):
+		await _jar_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=k1")):
 		await _keg_shots(p)
 		get_tree().quit()
@@ -4033,6 +4037,40 @@ func _keg_shots(p: Player) -> void:
 	keg.uncork()
 	await _wait(55)
 	await look.call(Vector3(1.5, 0.3, 4.5), 0.3, "k5_bottles.png")
+
+
+## Gran's Jar Shelf: wobbly, packed, lids swelling, jars ready (use --only=j1,j2,j3,j4).
+func _jar_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var js := main.get_node("JarShelf") as JarShelf
+	p.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	main.add_child(cam)
+	var look := func(file: String):
+		if not _wanted(file):
+			return
+		Game.time_of_day = 0.4
+		cam.make_current()
+		cam.global_position = js.to_global(Vector3(0.6, 1.7, 2.3))
+		cam.look_at(js.to_global(Vector3(0.0, 1.2, 0.0)), Vector3.UP)
+		await _wait(40)
+		await _shot(file)
+	await _wait(30)
+	await look.call("j1_wobbly.png")
+	for id in JarShelf.REPAIR:
+		Game.add_item(id, int(JarShelf.REPAIR[id]))
+	js.repair(Game)
+	js.pack("tomato")
+	js.pack("carrot")
+	js.pack("turnip")
+	js.advance(5.0)
+	await look.call("j2_packed.png")
+	js.advance(11.0)
+	await look.call("j3_swollen.png")
+	js.advance(200.0)
+	await look.call("j4_ready.png")
 
 
 ## Gran's Bread Oven: cracked, mended, baking at three heats, and bread flying out.
