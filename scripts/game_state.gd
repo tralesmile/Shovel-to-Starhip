@@ -122,6 +122,10 @@ const ITEMS := {
 	"tomato_juice": {"name": "Bottle of Tomato Fizz", "buy": 0, "sell": 340},
 	"pickled_carrot": {"name": "Jar of Pickled Carrots", "buy": 0, "sell": 190},
 	"pickled_turnip": {"name": "Jar of Pickled Turnips", "buy": 0, "sell": 100},
+	"goat_milk": {"name": "Pail of Goat Milk", "buy": 0, "sell": 45},
+	"crumbly_cheese": {"name": "Crumbly Goat Cheese", "buy": 0, "sell": 130},
+	"goat_cheese": {"name": "Wheel of Goat Cheese", "buy": 0, "sell": 240},
+	"prize_wheel": {"name": "Prize Goat Wheel", "buy": 0, "sell": 480},
 	"tomato_jam": {"name": "Jar of Tomato Jam", "buy": 0, "sell": 260},
 	"tomato_jam_reserve": {"name": "Tomato Jam Reserve", "buy": 0, "sell": 420},
 	"carrot_chutney": {"name": "Jar of Carrot Chutney", "buy": 0, "sell": 150},
@@ -263,7 +267,7 @@ const RECIPES := [
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,

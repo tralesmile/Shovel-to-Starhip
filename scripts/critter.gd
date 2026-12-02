@@ -57,6 +57,7 @@ const CALL_TIME := 7.0         ## seconds a whistled pet sprints to you
 const CALL_WARP_DIST := 14.0
 var hearts := 0
 var petted_day := -1
+var milk_day := -1            ## last day this goat was milked (saved)
 var held := false
 var thrown := false
 var fly_vel := Vector3.ZERO
@@ -378,6 +379,13 @@ func pet(game: GameState) -> void:
 		tw.tween_property(_body, "scale", Vector3(1.18, 0.76, 1.18), 0.09)
 		tw.tween_property(_body, "scale", Vector3(0.9, 1.14, 0.9), 0.12)
 		tw.tween_property(_body, "scale", Vector3.ONE, 0.2)
+	if tamed and kind == Kind.GOAT and CheesePress.milkable(tamed, hearts, milk_day, game.day):
+		milk_day = game.day
+		var host := get_parent()
+		if host != null and is_inside_tree():
+			Boulder.spawn_ore(host, game, "goat_milk", global_position + Vector3(0, 0.9, 0), Vector3(randf_range(-1.0, 1.0), 3.4, randf_range(-1.0, 1.0)), 0.4)
+			Sfx.play_on(self, "splosh", 1.5)
+		game.say("You milk the goat. A pail of Goat Milk pops out!")
 	if tamed:
 		var r := pet_result(hearts, petted_day, game.day)
 		hearts = int(r["hearts"])
@@ -1026,7 +1034,7 @@ func _refresh_bags() -> void:
 
 
 func to_dict() -> Dictionary:
-	var d := {"affection": affection, "tamed": tamed, "hearts": hearts, "petted_day": petted_day}
+	var d := {"affection": affection, "tamed": tamed, "hearts": hearts, "petted_day": petted_day, "milk_day": milk_day}
 	if penned:
 		d["pen"] = [snappedf(position.x, 0.01), snappedf(position.z, 0.01), pen_cell.x, pen_cell.y]
 	return d
@@ -1037,6 +1045,7 @@ func from_dict(d: Dictionary) -> void:
 	tamed = bool(d.get("tamed", false))
 	hearts = int(d.get("hearts", 1 if tamed else 0))
 	petted_day = int(d.get("petted_day", -1))
+	milk_day = int(d.get("milk_day", -1))
 	move_out()
 	var pen: Array = d.get("pen", [])
 	if tamed and kind == Kind.CHICKEN and pen.size() == 4:

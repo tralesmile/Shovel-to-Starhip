@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7248,6 +7248,56 @@ func test_jar_shelf() -> bool:
 	check(GameState.ITEMS["tomato_jam_reserve"]["sell"] > GameState.ITEMS["tomato_jam"]["sell"], "reserve beats plain")
 	check(JarShelf.in_yard(JarShelf.SPOT.x, JarShelf.SPOT.z) and not Meadow.spot_ok(JarShelf.SPOT.x, JarShelf.SPOT.z), "no grass on the shelf floor")
 	check(not JarShelf.in_yard(PickleKeg.SPOT.x, PickleKeg.SPOT.z) and not JarShelf.in_yard(4.4, 6.2) and not JarShelf.in_yard(6.4, 6.2), "shelf keeps clear of keg, bench and bin")
+	host.queue_free()
+	return true
+
+
+func test_cheese_press() -> bool:
+	var game := GameState.new()
+	var host := Node3D.new()
+	var cp := CheesePress.new()
+	cp.game = game
+	host.add_child(cp)
+	check(CheesePress.milkable(true, 1, 3, 4) and not CheesePress.milkable(true, 1, 4, 4) and not CheesePress.milkable(false, 1, -1, 4), "milk once a day, tamed only")
+	check(CheesePress.in_band(0.5) and not CheesePress.in_band(0.2) and not CheesePress.in_band(0.9), "green band")
+	check(CheesePress.pressure_after(0.1, 5.0) == 0.0 and absf(CheesePress.pressure_after(0.8, 1.0) - 0.6) < 0.001, "pressure leaks")
+	check(CheesePress.tap(1.19) == 1.2, "tap caps")
+	check(CheesePress.wheel_for(0.8, 0) == "prize_wheel" and CheesePress.wheel_for(0.8, 1) == "goat_cheese", "a squirt spoils the prize")
+	check(CheesePress.wheel_for(0.4, 1) == "goat_cheese" and CheesePress.wheel_for(0.1, 0) == "crumbly_cheese" and CheesePress.wheel_for(0.9, 2) == "crumbly_cheese", "tiers")
+	check(CheesePress.quality(5.0, 10.0) == 0.5 and CheesePress.quality(1.0, 0.0) == 0.0, "quality ratio")
+	check(not cp.pour() and not cp.start(), "a seized press does nothing")
+	for id in CheesePress.REPAIR:
+		game.add_item(id, int(CheesePress.REPAIR[id]))
+	check(cp.repair(game) and cp.repaired and game.count("plank") == 0, "mended, parts spent")
+	check(cp.pour() and cp.pour() and cp.milk == 2, "pour two")
+	check(cp.start() and cp.pressing and cp.milk == 0, "start spends milk")
+	check(not cp.start(), "cannot start twice")
+	# Perfect keeper: tap when the pressure falls to the bottom of the band.
+	var t := 0.0
+	while cp.pressing and t < 40.0:
+		if cp.pressure < 0.5:
+			cp.crank()
+		cp.advance(0.05)
+		t += 0.05
+	check(not cp.pressing and cp.wheels.size() == 1 and cp.wheels[0] == "prize_wheel", "a careful cranker earns a prize wheel (got %s)" % str(cp.wheels))
+	# Over-cranker: spam taps.
+	cp.pour(); cp.pour(); cp.start()
+	t = 0.0
+	while cp.pressing and t < 40.0:
+		cp.crank()
+		cp.advance(0.13)
+		t += 0.13
+	check(cp.squirts >= 2 and cp.wheels.size() == 2 and cp.wheels[1] == "crumbly_cheese", "spamming squirts the curd (%s)" % str(cp.wheels))
+	check(cp.collect() == 2 and cp.wheels.is_empty() and cp.made == 2, "collect empties the rack")
+	var d := cp.to_dict()
+	var again := CheesePress.new()
+	again.from_dict({"repaired": true, "milk": 99, "wheels": ["goat_cheese", "stone", "prize_wheel", "prize_wheel", "prize_wheel"]})
+	check(again.milk == CheesePress.MILK_CAP and again.wheels.size() == CheesePress.WHEEL_CAP and bool(d["repaired"]), "saved data is cleaned")
+	for id in ["goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel"]:
+		check(GameState.ITEMS.has(id) and GameState.ITEM_WEIGHT.has(id) and WoodLog.is_organic(id), "%s is a real item" % id)
+	check(GameState.ITEMS["prize_wheel"]["sell"] > GameState.ITEMS["goat_cheese"]["sell"] and GameState.ITEMS["goat_cheese"]["sell"] > GameState.ITEMS["crumbly_cheese"]["sell"], "tiers pay more")
+	check(CheesePress.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z) and not Meadow.spot_ok(CheesePress.SPOT.x, CheesePress.SPOT.z), "no grass on the press floor")
+	check(not CheesePress.in_yard(JarShelf.SPOT.x, JarShelf.SPOT.z) and not JarShelf.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z), "press keeps clear of the jar shelf")
 	host.queue_free()
 	return true
 

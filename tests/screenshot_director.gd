@@ -60,6 +60,10 @@ func _run() -> void:
 		await _oven_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=c1")):
+		await _cheese_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=j1")):
 		await _jar_shots(p)
 		get_tree().quit()
@@ -4037,6 +4041,43 @@ func _keg_shots(p: Player) -> void:
 	keg.uncork()
 	await _wait(55)
 	await look.call(Vector3(1.5, 0.3, 4.5), 0.3, "k5_bottles.png")
+
+
+## Gran's Cheese Press: seized, loaded, mid-press, squirting (use --only=c1,c2,c3,c4).
+func _cheese_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var cp := main.get_node("CheesePress") as CheesePress
+	p.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	main.add_child(cam)
+	var look := func(file: String):
+		if not _wanted(file):
+			return
+		Game.time_of_day = 0.4
+		cam.make_current()
+		cam.global_position = cp.to_global(Vector3(1.0, 1.8, 3.0))
+		cam.look_at(cp.to_global(Vector3(0.0, 0.9, 0.0)), Vector3.UP)
+		await _wait(40)
+		await _shot(file)
+	await _wait(30)
+	await look.call("c1_seized.png")
+	for id in CheesePress.REPAIR:
+		Game.add_item(id, int(CheesePress.REPAIR[id]))
+	cp.repair(Game)
+	cp.pour()
+	cp.pour()
+	await look.call("c2_loaded.png")
+	cp.start()
+	for i in 4:
+		cp.crank()
+		cp.advance(0.2)
+	await look.call("c3_pressing.png")
+	for i in 3:
+		cp.pressure = 0.9
+		cp.crank()
+	await look.call("c4_squirt.png")
 
 
 ## Gran's Jar Shelf: wobbly, packed, lids swelling, jars ready (use --only=j1,j2,j3,j4).

@@ -19,3 +19,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 54 note) Baked pie untested by hand: craft Raw Pie at the workbench (flour, carrot, turnip, egg), put it on the oven tray, hold the fire in gold. Check the heat shimmer above the oven mouth looks subtle, not broken.
 
 (Run 55 note) Jar Shelf untested by hand: `-- --jars` (shelf just south of the sell bin, west of the keg). Mend, pack crops, wait ~10 s until a lid swells and glows, press [E] to burp it; burp twice per jar for a Reserve; ignore a jar and the lid pops.
+
+(Run 56 note) Cheese Press untested by hand: `-- --cheese` gives parts and 4 milks; the press is west of the Jar Shelf, by the farm fence. Mend, pour 2 milks, then tap [E] steadily; keep the needle in the green. Over-cranking squirts. Goat milk: pet a tamed goat (first pet each morning) and pick up the pail. Check tap rhythm feels fair (decay 0.2/s, +0.2 per tap).

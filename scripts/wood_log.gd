@@ -87,7 +87,10 @@ func _ready() -> void:
 	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
 		_build_loaf()
 		return
-	if item_id in ["tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
+	if item_id in ["crumbly_cheese", "goat_cheese", "prize_wheel"]:
+		_build_wheel()
+		return
+	if item_id in ["goat_milk", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
 		_build_bottle()
 		return
 	if item_id == "hay":
@@ -265,6 +268,33 @@ func _build_flour_sack() -> void:
 	ear.position = Vector3(0, 0.3, 0)
 	ear.scale = Vector3(1.4, 0.9, 1.0)
 	add_child(ear)
+
+
+## A round cheese wheel: rolls, with a rind band and (for the prize one) a gold rosette.
+func _build_wheel() -> void:
+	mass = 1.2
+	angular_damp = 0.6
+	var col := WoodLog.drop_color(item_id)
+	var cs := CollisionShape3D.new()
+	var cy := CylinderShape3D.new()
+	cy.radius = 0.22
+	cy.height = 0.16
+	cs.shape = cy
+	add_child(cs)
+	var rind := Art.cylinder(0.22, 0.22, 0.15, col.darkened(0.25), 16)
+	add_child(rind)
+	var top := Art.cylinder(0.2, 0.2, 0.162, col, 16)
+	add_child(top)
+	if item_id == "crumbly_cheese":
+		for k in 5:
+			var h := Art.sphere(0.035, col.darkened(0.45), 3, 6)
+			h.position = Vector3(0.12 * cos(k * 1.3), 0.08, 0.12 * sin(k * 1.3))
+			add_child(h)
+	if item_id == "prize_wheel":
+		var rose := Art.sphere(0.06, Color(0.9, 0.2, 0.25), 4, 8)
+		rose.position = Vector3(0, 0.1, 0)
+		rose.scale = Vector3(1, 0.5, 1)
+		add_child(rose)
 
 
 ## A corked glass bottle or jar of pickles: tinted glass, bright liquid, a cork that rattles.
@@ -617,6 +647,10 @@ static func drop_color(id: String) -> Color:
 		"roast_carrot": return Color(0.85, 0.42, 0.1)
 		"roast_tomato": return Color(0.7, 0.14, 0.1)
 		"charcoal_loaf": return Color(0.15, 0.13, 0.13)
+		"goat_milk": return Color(0.97, 0.97, 0.93)
+		"crumbly_cheese": return Color(0.9, 0.82, 0.55)
+		"goat_cheese": return Color(0.98, 0.9, 0.5)
+		"prize_wheel": return Color(1.0, 0.82, 0.25)
 		"tomato_juice": return Color(0.88, 0.2, 0.15)
 		"pickled_carrot": return Color(0.95, 0.55, 0.15)
 		"pickled_turnip": return Color(0.85, 0.75, 0.9)
@@ -632,7 +666,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.
