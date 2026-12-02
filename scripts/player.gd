@@ -110,6 +110,7 @@ var _trauma: float = 0.0
 var _coyote: float = 0.0
 var _jump_buf: float = 0.0
 var stamina: float = FX.STAMINA_MAX
+var _aura_t := 0.0   ## well-fed sparkle timer
 var winded: bool = false
 var _was_floor: bool = true
 var _last_vy: float = 0.0
@@ -798,6 +799,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		throw_bomb()
 	elif event.is_action_pressed("throw_decoy"):
 		throw_decoy()
+	elif event.is_action_pressed("eat_food"):
+		eat_food()
 	elif event.is_action_pressed("whistle"):
 		whistle()
 	elif event is InputEventJoypadButton and event.is_action_pressed("interact_click") and mount != null:
@@ -973,6 +976,31 @@ func throw_bomb() -> BoomTurnip:
 
 
 ## V: toss the Squeaky Chicken along the camera heading. One in flight per chicken owned.
+## Eat the best meal in the pack for its buff. Returns the item id eaten ("" if nothing).
+func eat_food() -> String:
+	if vehicle != null or soapbox != null or Game.talking or Game.building or _action_time > 0.0:
+		return ""
+	var id := FoodBuffs.pick_food(Game.inventory, Game.buffs)
+	if id == "":
+		if Game.count("charcoal_loaf") > 0:
+			id = "charcoal_loaf"   # desperate
+		else:
+			Game.say("Nothing to eat. Bake bread, roast veg or make a pie, then press [Y].")
+			return ""
+	Game.remove_item(id, 1)
+	var f: Dictionary = FoodBuffs.FOODS[id]
+	Game.buffs = FoodBuffs.add_buff(Game.buffs, f["kind"], f["secs"])
+	Game.say("%s: %s" % [f["name"], f["line"]])
+	_squash = 1.18   # big gulp
+	Sfx.play_on(self, "squeak" if f["kind"] == "" else "chime", 1.0 + randf() * 0.2)
+	var col := Color(0.9, 0.7, 0.35) if f["kind"] != "" else Color(0.2, 0.18, 0.18)
+	var head := global_position + Vector3(0, 1.5, 0)
+	FX.burst(self, head, col, 10, 0.07, 2.2, -6.0, "box", 50.0)
+	if f["kind"] != "":
+		FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(1.0, 0.95, 0.6), 18, 0.09, 3.0, 1.5, "sphere", 180.0, true)
+	return id
+
+
 func throw_decoy() -> Decoy:
 	if soapbox != null:
 		return null
@@ -1875,7 +1903,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * gravity_scale * delta
 	if jr["jump"]:
 		var boots := Game.count("spring_boots") > 0
-		velocity.y = GameState.jump_speed(boots, mount != null, Critter.MOUNT_JUMP)
+		velocity.y = GameState.jump_speed(boots, mount != null, Critter.MOUNT_JUMP) * FoodBuffs.jump_mult(Game.buffs)
 		if boots and mount == null:
 			Sfx.play_on(self, "boing", 0.9 + randf() * 0.3)
 			FX.burst(self, global_position + Vector3(0, 0.1, 0), Color(0.72, 0.64, 0.5), 6, 0.1, 2.2, -2.0, "sphere", 90.0)
@@ -1900,7 +1928,10 @@ func _physics_process(delta: float) -> void:
 	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null and not belly
 	_mud_tick(delta)
 	var sr := FX.stamina_step(stamina, Input.is_action_pressed("sprint") and not crouching, dir.length() > 0.01, winded, delta)
-	stamina = FX.rested_stamina(stamina, sr["stamina"], Game.rested)
+	var st0 := stamina
+	stamina = FX.rested_stamina(st0, sr["stamina"], Game.rested)
+	if stamina < st0:
+		stamina = st0 - (st0 - stamina) * FoodBuffs.stamina_drain_mult(Game.buffs)
 	if sr["winded"] and not winded:
 		Game.say("Huff... puff... turnips are heavy.")
 	winded = sr["winded"]
@@ -1915,6 +1946,13 @@ func _physics_process(delta: float) -> void:
 		speed *= FelledTrunk.haul_speed_mult(hauling.sections)
 	if bow_drawing():
 		speed *= BOW_WALK
+	speed *= FoodBuffs.speed_mult(Game.buffs)
+	if not Game.buffs.is_empty():
+		_aura_t -= delta
+		if _aura_t <= 0.0:   # well-fed sparkles drift up off the shoulders
+			_aura_t = 0.35
+			var c := Color(1.0, 0.85, 0.4) if Game.buffs.has("stamina") else (Color(1.0, 0.45, 0.3) if Game.buffs.has("speed") else Color(0.6, 0.9, 1.0))
+			FX.burst(self, global_position + Vector3(randf_range(-0.3, 0.3), 0.6 + randf() * 0.8, randf_range(-0.3, 0.3)), c, 1, 0.06, 0.4, 2.0, "sphere", 30.0, true)
 	_squash = lerpf(_squash, 1.0, 10.0 * delta)
 	_model.scale.y = lerpf(_model.scale.y, (0.7 if crouching else 1.0) * _squash, 12.0 * delta)
 	speed *= Critter.CARRY_DRIFT if floating else FX.glide_speed_mult(gliding)

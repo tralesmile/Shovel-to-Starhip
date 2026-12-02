@@ -4,7 +4,7 @@ extends Node
 
 const KEY_LABELS := {
 	"interact": "E", "jump": "Space", "sprint": "Shift", "crouch": "C", "help": "H", "save": "F5", "pause": "Esc",
-	"tool_1": "1", "tool_2": "2", "tool_3": "3", "tool_4": "4", "tool_5": "5", "tool_6": "6", "tool_7": "7", "build_cycle": "F", "build_level": "T", "interact_click": "Click", "craft_next": "Q", "drop_item": "G", "throw_bomb": "B", "throw_decoy": "V", "whistle": "R", "world_map": "N", "move_forward": "W", "move_back": "S",
+	"tool_1": "1", "tool_2": "2", "tool_3": "3", "tool_4": "4", "tool_5": "5", "tool_6": "6", "tool_7": "7", "build_cycle": "F", "build_level": "T", "interact_click": "Click", "craft_next": "Q", "drop_item": "G", "eat_food": "Y", "throw_bomb": "B", "throw_decoy": "V", "whistle": "R", "world_map": "N", "move_forward": "W", "move_back": "S",
 	"move": "WASD", "look": "Mouse", "tools": "1-6", "use": "E / Left click",
 }
 const PAD_LABELS := {
@@ -42,7 +42,8 @@ Neighbours: {interact} chats; a daily gift and favour (see the roadside board) w
 
 {save} save (also saves every morning and on quit)
 G  graphics: %s  (switching restarts the game)
-{help}  hide / show this help"""
+{help}  hide / show this help
+{eat_food}  eat a meal for a buff (bread, roasts, pie)"""
 
 static var use_pad := false
 

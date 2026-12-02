@@ -13,3 +13,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 51 note) Bread Oven untested by hand: `-- --oven` gives parts, 6 flour, 3 eggs, hay and wood; the oven is just west of the General Store, east of the sell bin. Mend, slide in dough ([E]), keep the gauge needle in the yellow band by stoking, take the bread out. Check the fire looks good at dusk.
 
 (Run 52 note) Oven roast tray untested by hand: `-- --oven`, then carry a turnip/carrot/tomato/meat to the oven and press [E] with no flour; roast the same way as bread.
+
+(Run 53 note) Eat-for-buff untested by hand: get a loaf/roast/pie (or `-- --oven`), press [Y]. Check the HUD buff line above the stamina bar, sparkles around you, faster sprint stamina, speed, jump. Sleeping clears buffs.

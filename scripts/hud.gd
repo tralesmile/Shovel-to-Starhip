@@ -9,6 +9,7 @@ var _clock: Label
 var _inv: Label
 var _prompt: Label
 var _heat: Label
+var _buff: Label
 var _story: Label
 var _job: Label
 var _stam: ProgressBar
@@ -63,6 +64,10 @@ func _ready() -> void:
 	_story = _label(root, 18)
 	_story.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_place(_story, 1, 0, 1, 0, -524, 94, -24, 200)
+	_buff = _label(root, 18)
+	_buff.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_buff.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
+	_place(_buff, 0.5, 1, 0.5, 1, -240, -146, 240, -118)
 	_stam = ProgressBar.new()
 	_stam.show_percentage = false
 	_stam.max_value = FX.STAMINA_MAX
@@ -417,6 +422,7 @@ func _process(delta: float) -> void:
 		_heat.text = "Heat: %s  [%s]%s" % [Game.heat_name(), Game.reputation_title(), "  (lying low...)" if Game.lying_low else ""]
 	else:
 		_heat.text = ""
+	_buff.text = FoodBuffs.label(Game.buffs)
 	if player:
 		_stam.value = player.stamina
 		_stam.visible = player.stamina < FX.STAMINA_MAX - 0.5

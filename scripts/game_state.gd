@@ -304,6 +304,7 @@ const NEW_DAY_JOKES := [
 var money: int = 50
 var inventory: Dictionary = {"turnip_seed": 5}
 var built: Array = []   ## placed building pieces: {id, x, z, r, l (storey, optional)}
+var buffs: Dictionary = {}   ## FoodBuffs: kind -> seconds left (saved)
 var rested := 0   ## comfort of the bed you woke in (0..4): easier sprinting
 var day: int = 1
 var time_of_day: float = START_TIME
@@ -390,6 +391,8 @@ func _process(delta: float) -> void:
 	if not clock_running:
 		return
 	tick_wet(delta)
+	if not buffs.is_empty():
+		buffs = FoodBuffs.tick(buffs, delta)
 	time_of_day += delta / DAY_LENGTH
 	if time_of_day >= 1.0:
 		time_of_day -= 1.0
@@ -981,6 +984,7 @@ func give_gift(who: String, item_id: String) -> Dictionary:
 
 ## Skip to the next morning (used by the bed).
 func sleep() -> void:
+	buffs = {}
 	rested = 0   # only a cosy bed of your own sets this again
 	time_of_day = START_TIME
 	advance_day()
@@ -1019,6 +1023,7 @@ func to_dict() -> Dictionary:
 		"inventory": inventory,
 		"built": built.duplicate(true),
 		"rested": rested,
+		"buffs": buffs.duplicate(),
 		"day": day,
 		"time_of_day": time_of_day,
 		"current_tool": current_tool,
@@ -1080,6 +1085,9 @@ func from_dict(data: Dictionary) -> void:
 	for k in inv.keys():
 		inventory[k] = int(inv[k])
 	rested = clampi(int(data.get("rested", 0)), 0, BuildGrid.COZY_MAX)
+	buffs = {}
+	for bk in data.get("buffs", {}):
+		buffs[str(bk)] = float(data["buffs"][bk])
 	built = []
 	for d in data.get("built", []):
 		if typeof(d) == TYPE_DICTIONARY:
@@ -1239,6 +1247,7 @@ func setup_input() -> void:
 	_key_action("craft_next", [KEY_Q])
 	_key_action("help", [KEY_H, KEY_F1])
 	_key_action("drop_item", [KEY_G])
+	_key_action("eat_food", [KEY_Y])
 	_key_action("throw_bomb", [KEY_B])
 	_key_action("throw_decoy", [KEY_V])
 	_key_action("whistle", [KEY_R])

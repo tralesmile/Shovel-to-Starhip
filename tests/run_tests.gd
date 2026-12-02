@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_bread_oven", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_food_buffs", "test_bread_oven", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7201,6 +7201,31 @@ func test_pickle_keg() -> bool:
 	check(GameState.ITEMS["tomato_juice"]["sell"] > GameState.ITEMS["tomato"]["sell"] * 2, "juice is worth much more than the raw crop")
 	check(PickleKeg.in_yard(PickleKeg.SPOT.x, PickleKeg.SPOT.z) and not Meadow.spot_ok(PickleKeg.SPOT.x, PickleKeg.SPOT.z), "no grass on the keg floor")
 	host.queue_free()
+	return true
+
+
+func test_food_buffs() -> bool:
+	check(FoodBuffs.is_food("loaf") and not FoodBuffs.is_food("stone"), "food table")
+	var b := FoodBuffs.add_buff({}, "speed", 100.0)
+	check(FoodBuffs.speed_mult(b) > 1.0 and FoodBuffs.speed_mult({}) == 1.0, "speed buff")
+	check(FoodBuffs.stamina_drain_mult({"stamina": 5.0}) < 1.0 and FoodBuffs.jump_mult({"spring": 1.0}) > 1.0, "stamina and jump buffs")
+	check(FoodBuffs.add_buff(b, "speed", 9999.0)["speed"] == FoodBuffs.MAX_SECS, "capped")
+	check(FoodBuffs.add_buff(b, "", 50.0) == b, "charcoal gives nothing")
+	check(FoodBuffs.tick({"speed": 1.0, "spring": 5.0}, 2.0) == {"spring": 3.0}, "buffs expire")
+	check(FoodBuffs.pick_food({"loaf": 1, "golden_loaf": 1}, {}) == "golden_loaf", "prefers the longest meal")
+	check(FoodBuffs.pick_food({"loaf": 1, "golden_loaf": 1}, {"stamina": 400.0}) == "", "not when well fed")
+	check(FoodBuffs.pick_food({"charcoal_loaf": 3}, {}) == "", "never auto-picks charcoal")
+	check(FoodBuffs.label({"speed": 12.2}).contains("13"), "label rounds up")
+	game.buffs = {"speed": 30.0}
+	var d := game.to_dict()
+	var g2 := GameState.new()
+	root.add_child(g2)
+	g2.from_dict(d)
+	check(is_equal_approx(float(g2.buffs.get("speed", 0.0)), 30.0), "buffs save and load")
+	g2.queue_free()
+	game.buffs = {}
+	for id in FoodBuffs.FOODS:
+		check(GameState.ITEMS.has(id), "food is a real item: %s" % id)
 	return true
 
 

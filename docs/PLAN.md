@@ -79,6 +79,13 @@ Weakest part vs comparables (Stardew Valley, Core Keeper cooking): the Keg and M
 - [ ] Bread and charcoal as townsfolk gifts and fuel (charcoal burns hotter); bread stall at the market.
 - [ ] Preserves-jar row, keg quality by crop freshness, oven bake-off festival with judged loaves.
 
+### Research backlog 2026-12-02 (run 53; 2 searches returned links only, ideas from result titles plus genre knowledge)
+Weakest part vs comparables (Core Keeper, Stardew Valley): food was only ever SOLD. Core Keeper cooking makes every meal a timed buff, so cooking has a reason beyond money. Sources: https://segmentnext.com/core-keeper-cooking-recipes/ | https://gameplay.tips/guides/core-keeper-comprehensive-guide-to-cooking.html | https://stardewvalleywiki.com/Artisan_Goods
+- [x] APPLIED run 53: EAT-FOR-BUFF food. [Y] eats the best meal in the pack: loaves/meat = Second Wind (sprint drains 55% less), roast veg = Hot Legs (+18% speed), veggie pie = Pastry Knees (+30% jump). Timed buffs saved, HUD label, sparkle aura, gulp squash and crumbs; charcoal bricks are a funny penalty.
+- [ ] Buffs by food quality, stacking limits per kind, a cooking pot that mixes two ingredients (Core Keeper).
+- [ ] Pad binding for eat (all buttons are taken; maybe a radial menu).
+- [ ] Pie recipe baked in the oven, preserves jar, cheese press (still open from earlier).
+
 ### Research backlog 2026-12-02 (run 50; searches returned links only)
 Weakest part vs comparables (Stardew Valley): only one artisan machine; the farm economy had a single value-add step. Sources: https://stardewvalleywiki.com/Preserves_jar | https://wiki.stardewvalley.net/Keg | Godot liquid shaders https://godotshaders.com/shader/liquid-in-mesh/
 - [x] APPLIED run 50: Gran's Pickle Keg (rock to speed, fizz-over, sight-glass liquid shader, physical bottles).

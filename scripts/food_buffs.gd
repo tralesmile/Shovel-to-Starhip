@@ -1,0 +1,84 @@
+class_name FoodBuffs
+extends RefCounted
+## Eat-for-buff food (Core Keeper style): a cooked meal is worth money AND makes you better at something for a while.
+## Pure logic, tested. Active buffs live in GameState.buffs as {kind: seconds_left}; real seconds, saved.
+
+const FOODS := {
+	"loaf": {"name": "Crusty Loaf", "kind": "stamina", "secs": 150.0, "line": "Carbs! Sprinting gets a lot less tiring."},
+	"golden_loaf": {"name": "Golden Fire Loaf", "kind": "stamina", "secs": 300.0, "line": "Golden! You feel like a very fast, very warm loaf."},
+	"veggie_pie": {"name": "Veggie Pie", "kind": "spring", "secs": 240.0, "line": "Your knees have turned into pastry. Bouncy pastry."},
+	"roast_turnip": {"name": "Roast Turnip", "kind": "speed", "secs": 150.0, "line": "Hot turnip! Legs go brrr."},
+	"roast_carrot": {"name": "Roast Carrot", "kind": "speed", "secs": 180.0, "line": "You can see in the dark. Also, faster."},
+	"roast_tomato": {"name": "Blistered Tomato", "kind": "speed", "secs": 180.0, "line": "Tomato juice runs down your chin. Speedy."},
+	"cooked_meat": {"name": "Roast Rabbit", "kind": "stamina", "secs": 200.0, "line": "Protein. The rabbit would be honoured."},
+	"roast_venison": {"name": "Roast Venison", "kind": "stamina", "secs": 260.0, "line": "Fancy meat. Your stomach salutes."},
+	"charcoal_loaf": {"name": "Charcoal Brick", "kind": "", "secs": 0.0, "line": "Crunch. That was a mistake. Your teeth hurt."},
+}
+const MAX_SECS := 600.0
+const KINDS := {"stamina": "Second Wind", "speed": "Hot Legs", "spring": "Pastry Knees"}
+
+
+static func is_food(id: String) -> bool:
+	return FOODS.has(id)
+
+
+static func secs_for(id: String) -> float:
+	return float(FOODS[id]["secs"]) if FOODS.has(id) else 0.0
+
+
+## Sprint drain multiplier while the Second Wind buff is active.
+static func stamina_drain_mult(buffs: Dictionary) -> float:
+	return 0.45 if buffs.get("stamina", 0.0) > 0.0 else 1.0
+
+
+static func speed_mult(buffs: Dictionary) -> float:
+	return 1.18 if buffs.get("speed", 0.0) > 0.0 else 1.0
+
+
+static func jump_mult(buffs: Dictionary) -> float:
+	return 1.3 if buffs.get("spring", 0.0) > 0.0 else 1.0
+
+
+## Add (or extend) a buff, capped. Returns the new buffs dictionary.
+static func add_buff(buffs: Dictionary, kind: String, secs: float) -> Dictionary:
+	var out := buffs.duplicate()
+	if kind != "":
+		out[kind] = minf(MAX_SECS, float(out.get(kind, 0.0)) + secs)
+	return out
+
+
+## Count every buff down; expired ones are removed.
+static func tick(buffs: Dictionary, delta: float) -> Dictionary:
+	var out := {}
+	for k in buffs:
+		var left: float = float(buffs[k]) - delta
+		if left > 0.0:
+			out[k] = left
+	return out
+
+
+## The best food to eat: one that is not already buffed above half, preferring the longest meal.
+static func pick_food(inventory: Dictionary, buffs: Dictionary) -> String:
+	var best := ""
+	var best_score := 0.0
+	for id in FOODS:
+		if int(inventory.get(id, 0)) <= 0 or FOODS[id]["kind"] == "":
+			continue
+		var kind: String = FOODS[id]["kind"]
+		var score: float = float(FOODS[id]["secs"])
+		if float(buffs.get(kind, 0.0)) > MAX_SECS * 0.5:
+			continue
+		if float(buffs.get(kind, 0.0)) > 0.0:
+			score *= 0.5
+		if score > best_score:
+			best_score = score
+			best = id
+	return best
+
+
+static func label(buffs: Dictionary) -> String:
+	var parts: Array = []
+	for k in KINDS:
+		if buffs.get(k, 0.0) > 0.0:
+			parts.append("%s %ds" % [KINDS[k], int(ceil(buffs[k]))])
+	return "  ".join(parts)
