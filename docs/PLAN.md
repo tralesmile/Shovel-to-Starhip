@@ -75,16 +75,21 @@ Weakest part vs comparables (Stardew Valley, Core Keeper cooking): the Keg and M
 - Sources: Stardew artisan equipment https://stardewvalleywiki.com/Artisan_equipment | Preserves Jar https://stardewvalleywiki.com/Preserves_jar | Godot torch/fire shader reference https://godotshaders.com/shader/procedural-torch-candle-shader-fire-smoke-sparks/ | Godot particles docs https://docs.godotengine.org/en/stable/tutorials/3d/particles/index.html
 - [x] APPLIED run 51: Gran's Bread Oven (tend the fire in a golden heat band; hay vs wood; Golden Fire Loaf vs Charcoal Brick), written-from-scratch flame quad shader whose height and colour follow the heat, flickering fire light, heat gauge.
 - [x] DONE run 52: Oven roast tray (turnip, carrot, tomato, rabbit, venison; golden = roast item worth ~2.7x, cool = warmed raw back, scorched = charcoal), sizzle steam puffs and pops while roasting in the band.
-- [ ] Pie recipe (veggie pie baked, not crafted).
+- [x] Pie recipe (veggie pie baked, not crafted). DONE run 54.
 - [ ] Bread and charcoal as townsfolk gifts and fuel (charcoal burns hotter); bread stall at the market.
 - [ ] Preserves-jar row, keg quality by crop freshness, oven bake-off festival with judged loaves.
+
+### Research backlog 2026-12-02 (run 54; 2 searches returned links only, ideas from result titles plus genre knowledge)
+Weakest part vs comparables (Stardew Valley cooking): the oven had bread and roast veg but no signature dish; Stardew's food is a recipe collection where each dish is a small goal. Heat feel was only fire and light, no air shimmer. Sources: https://stardewvalleywiki.com/Cooking | https://stardewvalleywiki.com/Food | Godot heat haze https://godotshaders.com/shader/yoshis-island-shimmer-heat-haze-distortion/ | hint_screen_texture guide https://gtstu.com/?p=4970
+- [x] APPLIED run 54: Raw Pie (workbench: flour, carrot, turnip, egg) baked on the oven tray: golden = Golden Fire Pie ($420, 7 min Pastry Knees), plain = Veggie Pie, scorched = brick; pie model; screen-space heat-haze shader over the oven mouth that grows with the fire.
+- [ ] Preserves-jar row, cheese press, pie as townsfolk gift (new taste data), haze on the campfire and furnace.
 
 ### Research backlog 2026-12-02 (run 53; 2 searches returned links only, ideas from result titles plus genre knowledge)
 Weakest part vs comparables (Core Keeper, Stardew Valley): food was only ever SOLD. Core Keeper cooking makes every meal a timed buff, so cooking has a reason beyond money. Sources: https://segmentnext.com/core-keeper-cooking-recipes/ | https://gameplay.tips/guides/core-keeper-comprehensive-guide-to-cooking.html | https://stardewvalleywiki.com/Artisan_Goods
 - [x] APPLIED run 53: EAT-FOR-BUFF food. [Y] eats the best meal in the pack: loaves/meat = Second Wind (sprint drains 55% less), roast veg = Hot Legs (+18% speed), veggie pie = Pastry Knees (+30% jump). Timed buffs saved, HUD label, sparkle aura, gulp squash and crumbs; charcoal bricks are a funny penalty.
 - [ ] Buffs by food quality, stacking limits per kind, a cooking pot that mixes two ingredients (Core Keeper).
 - [ ] Pad binding for eat (all buttons are taken; maybe a radial menu).
-- [ ] Pie recipe baked in the oven, preserves jar, cheese press (still open from earlier).
+- [x] Pie baked in the oven DONE run 54; [ ] preserves jar, cheese press still open.
 
 ### Research backlog 2026-12-02 (run 50; searches returned links only)
 Weakest part vs comparables (Stardew Valley): only one artisan machine; the farm economy had a single value-add step. Sources: https://stardewvalleywiki.com/Preserves_jar | https://wiki.stardewvalley.net/Keg | Godot liquid shaders https://godotshaders.com/shader/liquid-in-mesh/

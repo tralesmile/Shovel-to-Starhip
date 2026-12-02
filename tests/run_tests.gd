@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_food_buffs", "test_bread_oven", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7226,6 +7226,47 @@ func test_food_buffs() -> bool:
 	game.buffs = {}
 	for id in FoodBuffs.FOODS:
 		check(GameState.ITEMS.has(id), "food is a real item: %s" % id)
+	return true
+
+
+func test_baked_pie() -> bool:
+	check(GameState.ITEMS.has("raw_pie") and GameState.ITEMS.has("golden_pie"), "pie items exist")
+	check(BreadOven.roast_result("raw_pie", "golden_loaf") == "golden_pie", "golden bake = Golden Fire Pie")
+	check(BreadOven.roast_result("raw_pie", "loaf") == "veggie_pie", "plain bake still a pie")
+	check(BreadOven.roast_result("raw_pie", "charcoal_loaf") == "charcoal_loaf", "scorched pie = brick")
+	check(FoodBuffs.is_food("golden_pie") and FoodBuffs.secs_for("golden_pie") > FoodBuffs.secs_for("veggie_pie"), "golden pie buff is longer")
+	check(GameState.ITEMS["golden_pie"]["sell"] > GameState.ITEMS["veggie_pie"]["sell"] * 3, "golden pie pays well")
+	var found := false
+	for r in GameState.RECIPES:
+		if r["id"] == "raw_pie":
+			found = true
+	check(found, "raw pie is a workbench recipe")
+	var g := GameState.new()
+	root.add_child(g)
+	g.add_item("raw_pie", 1)
+	g.add_item("turnip", 1)
+	check(BreadOven.roastable(g) == "raw_pie", "the pie goes on the tray before loose veg")
+	var host := Node3D.new()
+	root.add_child(host)
+	var oven := BreadOven.new()
+	oven.game = g
+	host.add_child(oven)
+	oven.repaired = true
+	check(oven.add_roast("raw_pie"), "pie slides in")
+	oven.heat = 0.6
+	for i in 400:
+		oven.heat = maxf(oven.heat, 0.6)
+		oven.advance(0.25)
+	check(oven.ready_loaves == ["golden_pie"], "baked golden: %s" % str(oven.ready_loaves))
+	var o2 := BreadOven.new()
+	o2.from_dict(oven.to_dict())
+	check(o2.ready_loaves == ["golden_pie"], "golden pie survives save/load")
+	var w := WoodLog.new()
+	w.item_id = "golden_pie"
+	host.add_child(w)
+	check(w.get_child_count() > 3, "golden pie has a model")
+	host.queue_free()
+	g.queue_free()
 	return true
 
 

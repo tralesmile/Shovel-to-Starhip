@@ -7,6 +7,7 @@ const FOODS := {
 	"loaf": {"name": "Crusty Loaf", "kind": "stamina", "secs": 150.0, "line": "Carbs! Sprinting gets a lot less tiring."},
 	"golden_loaf": {"name": "Golden Fire Loaf", "kind": "stamina", "secs": 300.0, "line": "Golden! You feel like a very fast, very warm loaf."},
 	"veggie_pie": {"name": "Veggie Pie", "kind": "spring", "secs": 240.0, "line": "Your knees have turned into pastry. Bouncy pastry."},
+	"golden_pie": {"name": "Golden Fire Pie", "kind": "spring", "secs": 420.0, "line": "Golden pastry! Your knees are now a bouncy castle."},
 	"roast_turnip": {"name": "Roast Turnip", "kind": "speed", "secs": 150.0, "line": "Hot turnip! Legs go brrr."},
 	"roast_carrot": {"name": "Roast Carrot", "kind": "speed", "secs": 180.0, "line": "You can see in the dark. Also, faster."},
 	"roast_tomato": {"name": "Blistered Tomato", "kind": "speed", "secs": 180.0, "line": "Tomato juice runs down your chin. Speedy."},

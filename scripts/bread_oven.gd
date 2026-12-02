@@ -18,7 +18,8 @@ const DOUGH := {"flour": 2, "egg": 1}
 const REPAIR := {"stone": 6, "plank": 2}
 const FIRE_SHADER := preload("res://scripts/shaders/oven_fire.gdshader")
 ## What the roast tray takes -> what a golden bake makes. A plain bake only warms it (you get it back).
-const ROAST := {"turnip": "roast_turnip", "carrot": "roast_carrot", "tomato": "roast_tomato", "rabbit_meat": "cooked_meat", "venison": "roast_venison"}
+const ROAST := {"raw_pie": "golden_pie", "turnip": "roast_turnip", "carrot": "roast_carrot", "tomato": "roast_tomato", "rabbit_meat": "cooked_meat", "venison": "roast_venison"}
+const HAZE_SHADER := preload("res://scripts/shaders/heat_haze.gdshader")
 const BRICK := Color(0.68, 0.3, 0.2)
 
 var game: GameState
@@ -50,6 +51,7 @@ var _sparks: CPUParticles3D
 var _needle_mesh: MeshInstance3D
 var _loaf_meshes: Array = []
 var _tag: Label3D
+var _haze_mat: ShaderMaterial
 
 
 class Spot extends Interactable:
@@ -110,6 +112,8 @@ static func roast_result(raw: String, outcome_id: String) -> String:
 		return "charcoal_loaf"
 	if outcome_id == "golden_loaf":
 		return str(ROAST.get(raw, raw))
+	if raw == "raw_pie":
+		return "veggie_pie"    ## a plain bake still makes a proper pie
 	return raw
 
 
@@ -409,6 +413,8 @@ func _process(delta: float) -> void:
 		_fire_mat.set_shader_parameter("heat", heat)
 		_fire_mat.set_shader_parameter("flare", flare)
 		_fire_mat.set_shader_parameter("fuel", fuelish)
+	if _haze_mat != null:
+		_haze_mat.set_shader_parameter("strength", clampf((heat - 0.1) * 1.3 + flare * 0.4, 0.0, 1.0) * 0.022)
 	var wob := 0.85 + 0.15 * sin(_flick * 23.0) * sin(_flick * 7.3)
 	_light.light_energy = (0.15 + 3.2 * heat + 2.0 * flare) * wob if repaired else 0.0
 	_light.light_color = Color(1.0, 0.45, 0.15).lerp(Color(1.0, 0.8, 0.45), heat)
@@ -448,7 +454,7 @@ func from_dict(d: Dictionary) -> void:
 		roast_src = []
 	ready_loaves = []
 	for id in d.get("ready", []):
-		if (str(id) in ["loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato"] or ROAST.has(str(id)) or str(id) in ROAST.values()) and ready_loaves.size() + dough <= SLOTS:
+		if (str(id) in ["loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "veggie_pie", "golden_pie"] or ROAST.has(str(id)) or str(id) in ROAST.values()) and ready_loaves.size() + dough <= SLOTS:
 			ready_loaves.append(str(id))
 	_refresh()
 
@@ -527,6 +533,17 @@ func _build() -> void:
 	_put(gauge, Art.box(Vector3(0.14, 0.9 * (BAND_HI - BAND_LO), 0.07), Color(1.0, 0.82, 0.2)), Vector3(0, 0.1 + 0.9 * (BAND_LO + BAND_HI) * 0.5, 0.0))
 	_put(gauge, Art.box(Vector3(0.14, 0.9 * (1.0 - SCORCH), 0.07), Color(0.9, 0.15, 0.1)), Vector3(0, 0.1 + 0.9 * (SCORCH + 1.0) * 0.5, 0.0))
 	_needle_mesh = _put(gauge, Art.box(Vector3(0.26, 0.05, 0.1), Color(0.95, 0.95, 0.95)), Vector3(0, 0.1, 0.02))
+	# Heat haze: a screen-space shimmer above the mouth and chimney that grows with the fire.
+	var haze := MeshInstance3D.new()
+	var hq := QuadMesh.new()
+	hq.size = Vector2(1.4, 1.6)
+	haze.mesh = hq
+	_haze_mat = ShaderMaterial.new()
+	_haze_mat.shader = HAZE_SHADER
+	haze.material_override = _haze_mat
+	haze.position = Vector3(0, 1.35, 1.15)
+	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_working.add_child(haze)
 	_light = OmniLight3D.new()
 	_light.omni_range = 7.0
 	_light.light_energy = 0.0

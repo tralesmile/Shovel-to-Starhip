@@ -81,6 +81,9 @@ func _ready() -> void:
 	if item_id in ["roast_turnip", "roast_carrot", "roast_tomato"]:
 		_build_roast_veg()
 		return
+	if item_id in ["raw_pie", "veggie_pie", "golden_pie"]:
+		_build_pie()
+		return
 	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
 		_build_loaf()
 		return
@@ -583,6 +586,9 @@ static func drop_color(id: String) -> Color:
 		"goose_feather": return Color(0.97, 0.96, 0.92)
 		"venison": return Color(0.78, 0.26, 0.28)
 		"roast_venison": return Color(0.55, 0.28, 0.14)
+		"raw_pie": return Color(0.9, 0.82, 0.62)
+		"veggie_pie": return Color(0.82, 0.58, 0.28)
+		"golden_pie": return Color(0.96, 0.74, 0.22)
 		"deer_hide": return Color(0.7, 0.47, 0.25)
 		"antler": return Color(0.93, 0.86, 0.68)
 		"sporecap": return Color(0.88, 0.24, 0.26)
@@ -620,10 +626,35 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "tomato_juice", "pickled_carrot", "pickled_turnip", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.
+## Pie: a round tin, a puffed crust ring, a lattice of strips; golden ones glaze and gleam.
+func _build_pie() -> void:
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.2
+	sh.height = 0.14
+	cs.shape = sh
+	add_child(cs)
+	var col := drop_color(item_id)
+	add_child(Art.cylinder(0.2, 0.17, 0.08, Color(0.62, 0.62, 0.66), 12))
+	var crust := Art.cylinder(0.18, 0.2, 0.09, col, 12)
+	crust.position.y = 0.03
+	add_child(crust)
+	if item_id != "raw_pie":
+		for k in 3:
+			var strip := Art.box(Vector3(0.36, 0.015, 0.035), col.darkened(0.18))
+			strip.position.y = 0.085
+			strip.rotation.y = k * PI / 3.0
+			add_child(strip)
+	if item_id == "golden_pie":
+		var gl := Art.sphere(0.035, Color(1.0, 0.95, 0.65), 4, 6)
+		gl.position = Vector3(-0.07, 0.1, 0.05)
+		add_child(gl)
+
+
 func _build_roast_veg() -> void:
 	var cs := CollisionShape3D.new()
 	var sh := SphereShape3D.new()

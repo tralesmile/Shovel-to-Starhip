@@ -144,6 +144,8 @@ const ITEMS := {
 	"roast_carrot": {"name": "Roast Carrot", "buy": 0, "sell": 195},
 	"roast_tomato": {"name": "Blistered Tomato", "buy": 0, "sell": 330},
 	"roast_venison": {"name": "Roast Venison", "buy": 0, "sell": 68},
+	"raw_pie": {"name": "Raw Pie (unbaked)", "buy": 0, "sell": 25},
+	"golden_pie": {"name": "Golden Fire Pie", "buy": 0, "sell": 420},
 	"deer_hide": {"name": "Deer Hide", "buy": 0, "sell": 36},
 	"antler": {"name": "Shed Antler", "buy": 0, "sell": 55},
 	"bait_pile": {"name": "Turnip Bait Pile", "buy": 0, "sell": 0},
@@ -244,6 +246,7 @@ const RECIPES := [
 	{"id": "boot_meter", "name": "Boot-o-Meter", "in": {"copper_ingot": 1, "plank": 2, "stone": 2}, "out": {"boot_meter": 1}, "once": true},
 	{"id": "meadow_bouquet", "name": "Meadow Bouquet (gift)", "in": {"sunmint": 1, "hay": 2}, "out": {"meadow_bouquet": 1}},
 	{"id": "whittled_duck", "name": "Whittled Duck (gift)", "in": {"wood": 3, "plank": 1}, "out": {"whittled_duck": 1}},
+	{"id": "raw_pie", "name": "Raw Pie (bake it in Gran's oven)", "in": {"flour": 1, "carrot": 1, "turnip": 1, "egg": 1}, "out": {"raw_pie": 1}},
 	{"id": "veggie_pie", "name": "Veggie Pie (gift)", "in": {"carrot": 1, "turnip": 1, "egg": 1}, "out": {"veggie_pie": 1}},
 	{"id": "bonk_bow", "name": "Gran's Bonk Bow", "in": {"plank": 3, "hay": 2, "stone": 1}, "out": {"bonk_bow": 1}, "once": true},
 	{"id": "plunger_arrow", "name": "Plunger Arrows x6", "in": {"wood": 1, "stone": 1}, "out": {"plunger_arrow": 6}},
@@ -263,7 +266,7 @@ const ITEM_WEIGHT := {"moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone"
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "goat_cart": 0.0, "cart_rails": 0.0, "cart_net": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
-	"venison": 0.8, "roast_venison": 0.8, "roast_turnip": 0.4, "roast_carrot": 0.4, "roast_tomato": 0.4, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
+	"venison": 0.8, "roast_venison": 0.8, "raw_pie": 0.5, "golden_pie": 0.5, "roast_turnip": 0.4, "roast_carrot": 0.4, "roast_tomato": 0.4, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
 	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0, "flour": 0.5, "loaf": 0.4, "golden_loaf": 0.4, "charcoal_loaf": 0.3, "millstone_stone": 0.0, "tomato_juice": 0.6, "pickled_carrot": 0.6, "pickled_turnip": 0.6, "zip_tall": 3.0, "zip_short": 2.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
 const CARRY_WHEELBARROW := 40.0  ## extra free capacity with a wheelbarrow
