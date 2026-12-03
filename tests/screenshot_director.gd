@@ -4256,3 +4256,19 @@ func _pig_shots(p: Player) -> void:
 	pig.t = TrufflePig.DIG_TIME
 	await _wait(3)
 	await look.call("g3_proud.png")
+	await _pig_mud_shots(p, pig, look)
+
+
+## Mud shots for Pigsley (use --only=g1,g4,g5,g6): clean, caked, mid-wallow.
+func _pig_mud_shots(p: Player, pig: TrufflePig, look: Callable) -> void:
+	pig.set_process(false)
+	pig.global_position = Vector3(TrufflePig.HOME.x, Terrain.height_at(TrufflePig.HOME.x, TrufflePig.HOME.z), TrufflePig.HOME.z)
+	Game.pig_mud = 0.0
+	pig.rig.set_mud(0.0)
+	await look.call("g4_clean.png")
+	Game.pig_mud = 1.0
+	pig.rig.set_mud(1.0)
+	await look.call("g5_mud.png")
+	pig.rig.rotation.z = 1.2
+	pig.rig.position.y = -0.18
+	await look.call("g6_wallow.png")

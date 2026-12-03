@@ -84,6 +84,9 @@ func _ready() -> void:
 	if item_id in ["raw_pie", "veggie_pie", "golden_pie"]:
 		_build_pie()
 		return
+	if item_id in ["truffle_omelette", "truffle_souffle"]:
+		_build_omelette()
+		return
 	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
 		_build_loaf()
 		return
@@ -619,6 +622,8 @@ static func drop_color(id: String) -> Color:
 		"raw_pie": return Color(0.9, 0.82, 0.62)
 		"veggie_pie": return Color(0.82, 0.58, 0.28)
 		"golden_pie": return Color(0.96, 0.74, 0.22)
+		"truffle_omelette": return Color(1.0, 0.86, 0.35)
+		"truffle_souffle": return Color(1.0, 0.78, 0.25)
 		"deer_hide": return Color(0.7, 0.47, 0.25)
 		"antler": return Color(0.93, 0.86, 0.68)
 		"sporecap": return Color(0.88, 0.24, 0.26)
@@ -666,7 +671,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "truffle_omelette", "truffle_souffle", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.
@@ -692,6 +697,35 @@ func _build_pie() -> void:
 	if item_id == "golden_pie":
 		var gl := Art.sphere(0.035, Color(1.0, 0.95, 0.65), 4, 6)
 		gl.position = Vector3(-0.07, 0.1, 0.05)
+		add_child(gl)
+
+
+## A plate with a folded omelette dotted with black truffle shavings; the souffle is a tall golden puff.
+func _build_omelette() -> void:
+	mass = 0.45
+	angular_damp = 3.0
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.2
+	sh.height = 0.14
+	cs.shape = sh
+	add_child(cs)
+	var col := drop_color(item_id)
+	add_child(Art.cylinder(0.21, 0.18, 0.04, Color(0.95, 0.95, 0.98), 14))
+	var puff := item_id == "truffle_souffle"
+	var body := Art.sphere(0.17, col, 6, 12)
+	body.scale = Vector3(1.0, 0.95 if puff else 0.42, 0.7 if not puff else 1.0)
+	body.position.y = 0.1 if puff else 0.05
+	add_child(body)
+	for k in 5:
+		var a := k * 2.4
+		var shave := Art.box(Vector3(0.05, 0.012, 0.03), Color(0.14, 0.1, 0.09))
+		shave.position = Vector3(cos(a) * 0.07, 0.17 if puff else 0.095, sin(a) * 0.05)
+		shave.rotation.y = a
+		add_child(shave)
+	if puff:
+		var gl := Art.sphere(0.035, Color(1.0, 0.97, 0.7), 4, 6)
+		gl.position = Vector3(-0.07, 0.2, 0.05)
 		add_child(gl)
 
 
@@ -857,7 +891,7 @@ func _physics_process(delta: float) -> void:
 	if pl == null:
 		return
 	var to := pl.global_position + Vector3(0, 0.8, 0) - global_position
-	var st := state_for(to.length(), age, GameState.magnet_range(game.count("magnet_gloves") > 0 if game != null else false, game.count("loot_vacuum") > 0 if game != null else false))
+	var st := state_for(to.length(), age, GameState.magnet_range(game.count("magnet_gloves") > 0 if game != null else false, game.count("loot_vacuum") > 0 if game != null else false) * (FoodBuffs.magnet_mult(game.buffs) if game != null else 1.0))
 	# Axe in hand: loose logs stay put so you can chop them into planks (walk over one to take it whole).
 	if st == "magnet" and wants_chop(item_id, game.current_tool if game != null else -1):
 		st = "idle"

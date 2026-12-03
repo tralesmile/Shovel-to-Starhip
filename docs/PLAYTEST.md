@@ -25,3 +25,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 57 note) Hay Silo untested by hand: `-- --silo` (silo is west of the Cheese Press, by the farm fence and road). Mend, tip in hay ([E] at the tower), fork hay into the trough ([E] at the trough), then walk near your tamed goat/hens: they should trot over and munch for 4 s. Pet a fed goat for two pails. Check the silo does not clip the fence/field.
 
 (Run 58 note) Truffle Pig untested by hand: `-- --pig` gives 3 carrots; Pigsley is west of the farm near the pond path. Offer veg with [E] x3, then follow her snuffling; the truffle pops out of the dig. Check she does not wander onto the road and the campfire embers look good at dusk.
+
+(Run 59 note) Truffle dishes and muddy Pigsley untested by hand: `-- --pig` for veg, then on a rainy day (or after rain, ground still wet) watch Pigsley flop into a mud wallow, roll, shake, and look caked; she digs a bit faster. Cook her truffle at the workbench (truffle + 2 eggs), press [Y] to eat: loose pick-ups should drift to you from further away (Truffle Nose). Check the mud looks like mud, not a rash.

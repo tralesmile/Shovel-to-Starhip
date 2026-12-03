@@ -1951,7 +1951,7 @@ func _physics_process(delta: float) -> void:
 		_aura_t -= delta
 		if _aura_t <= 0.0:   # well-fed sparkles drift up off the shoulders
 			_aura_t = 0.35
-			var c := Color(1.0, 0.85, 0.4) if Game.buffs.has("stamina") else (Color(1.0, 0.45, 0.3) if Game.buffs.has("speed") else Color(0.6, 0.9, 1.0))
+			var c := Color(1.0, 0.85, 0.4) if Game.buffs.has("stamina") else (Color(1.0, 0.45, 0.3) if Game.buffs.has("speed") else (Color(0.75, 0.55, 0.3) if Game.buffs.has("nose") else Color(0.6, 0.9, 1.0)))
 			FX.burst(self, global_position + Vector3(randf_range(-0.3, 0.3), 0.6 + randf() * 0.8, randf_range(-0.3, 0.3)), c, 1, 0.06, 0.4, 2.0, "sphere", 30.0, true)
 	_squash = lerpf(_squash, 1.0, 10.0 * delta)
 	_model.scale.y = lerpf(_model.scale.y, (0.7 if crouching else 1.0) * _squash, 12.0 * delta)

@@ -12,6 +12,10 @@ const MIN_R := 5.0
 const MAX_R := 11.0
 const DIG_TIME := 3.2
 const PROUD_TIME := 2.2
+const WALLOW_WET := 0.35     ## ground wetness at which she flops down in a puddle
+const MUD_RATE := 0.2        ## mud gained per second while rolling
+const WALLOW_MAX_S := 9.0
+const SHAKE_TIME := 0.8
 const TRUFFLE_VEG := ["carrot", "turnip", "tomato"]
 
 var game: GameState
@@ -32,6 +36,33 @@ var _speed_now := 0.0
 
 
 ## Pure (tested): she is a friend once she has been offered enough veg.
+## Pure (tested): does she want a roll in the muck? Wet ground and not yet caked.
+static func wants_wallow(ground_wet: float, mud: float) -> bool:
+	return ground_wet >= WALLOW_WET and mud < 0.9
+
+
+## Pure (tested): rolling adds mud, dry weather slowly flakes it off (gone in a day and a half).
+static func mud_step(mud: float, rolling: bool, ground_wet: float, delta: float) -> float:
+	if rolling:
+		return minf(1.0, mud + MUD_RATE * delta)
+	if ground_wet < WALLOW_WET:
+		return maxf(0.0, mud - delta / (GameState.DAY_LENGTH * 1.5))
+	return mud
+
+
+## Pure (tested): a mud-caked pig digs up to 30% quicker (cool skin, happy pig).
+static func dig_time_for(mud: float) -> float:
+	return DIG_TIME * (1.0 - 0.3 * clampf(mud, 0.0, 1.0))
+
+
+static func mud_line(mud: float) -> String:
+	if mud >= 0.9:
+		return "Pigsley is caked in glorious mud."
+	if mud > 0.4:
+		return "Pigsley is decently muddy."
+	return "Pigsley is clean and slightly offended by it."
+
+
 static func is_tamed(fed: int) -> bool:
 	return fed >= TAME_AT
 
@@ -134,7 +165,9 @@ func get_prompt(g: GameState) -> String:
 		return "Dig, Pigsley, dig!"
 	if g.pig_dug_day == g.day:
 		return "[E] Scratch Pigsley (she has dug today's truffle)"
-	return "[E] Scratch Pigsley (she is hunting a truffle)"
+	if state == "wallow":
+		return "Pigsley is wallowing. Do not disturb."
+	return "[E] Scratch Pigsley (" + mud_line(g.pig_mud).to_lower() + ")"
 
 
 func interact(g: GameState) -> void:
@@ -181,6 +214,9 @@ func _process(delta: float) -> void:
 			moved = _idle(delta)
 			if tamed() and game.pig_dug_day != game.day:
 				_set_state("sniff")
+			elif tamed() and wants_wallow(game.ground_wet, game.pig_mud) and t > 3.0:
+				_set_state("wallow")
+				Sfx.play_on(self, "happy", 0.6)
 		"sniff":
 			var dist := Vector2(global_position.x - _spot.x, global_position.z - _spot.y).length()
 			if game.pig_dug_day == game.day:
@@ -204,13 +240,41 @@ func _process(delta: float) -> void:
 			graze = true
 			_dig_fx -= delta
 			if _dig_fx <= 0.0:
-				_dig_fx = dig_gap(t / DIG_TIME)
+				_dig_fx = dig_gap(t / dig_time_for(game.pig_mud))
 				Sfx.play_on(self, "dig", 1.5 + t * 0.1)
 				var dirt := Color(0.38, 0.26, 0.16)
 				FX.burst(self, global_position + Vector3(sin(rotation.y) * 0.45, 0.1, cos(rotation.y) * 0.45), dirt, 6, 0.09, 3.2, -9.0, "box", 40.0)
 			rig.position.x = sin(t * 38.0) * 0.015
-			if t >= DIG_TIME:
+			if t >= dig_time_for(game.pig_mud):
 				_unearth()
+		"wallow":
+			game.pig_mud = mud_step(game.pig_mud, true, game.ground_wet, delta)
+			var settle := minf(1.0, t / 0.5)
+			rig.rotation.z = lerpf(rig.rotation.z, 1.35 * settle * (1.0 if int(t / 2.2) % 2 == 0 else -1.0), minf(1.0, 4.0 * delta))
+			rig.position.y = -0.18 * settle
+			rig.position.x = sin(t * 11.0) * 0.03
+			_dig_fx -= delta
+			if _dig_fx <= 0.0:
+				_dig_fx = randf_range(0.18, 0.34)
+				var mud_c := Color(0.36, 0.25, 0.16)
+				FX.burst(self, global_position + Vector3(randf_range(-0.3, 0.3), 0.15, randf_range(-0.3, 0.3)), mud_c, 4, 0.1, 2.4, -8.0, "sphere", 40.0)
+				Sfx.play_on(self, "rustle", randf_range(0.55, 0.8))
+			if int(t * 1.7) != int((t - delta) * 1.7):
+				Sfx.play_on(self, "happy", randf_range(0.5, 0.75))
+			_mark.text = "~ mud ~" if game.pig_mud < 1.0 else "SPA DAY"
+			if game.pig_mud >= 1.0 or not wants_wallow(game.ground_wet, 0.0) or t > WALLOW_MAX_S:
+				_set_state("shake")
+		"shake":
+			rig.rotation.z = lerpf(rig.rotation.z, 0.0, minf(1.0, 12.0 * delta))
+			rig.position.y = lerpf(rig.position.y, 0.0, minf(1.0, 12.0 * delta))
+			rig.rotation.y = sin(t * 46.0) * 0.45 * maxf(0.0, 1.0 - t / SHAKE_TIME)
+			if int(t * 18.0) != int((t - delta) * 18.0):
+				var dir := Vector3(cos(t * 40.0), 0.4, sin(t * 40.0))
+				FX.burst(self, global_position + Vector3(0, 0.6, 0) + dir * 0.3, Color(0.36, 0.25, 0.16), 3, 0.08, 3.6, -9.0, "box", 50.0)
+			if t >= SHAKE_TIME:
+				rig.rotation.y = 0.0
+				game.say(mud_line(game.pig_mud) + " Squee!")
+				_set_state("idle")
 		"proud":
 			rig.position.y = absf(sin(t * 8.0)) * 0.22 * maxf(0.0, 1.0 - t / PROUD_TIME)
 			rotation.y += delta * 5.0 * maxf(0.0, 1.0 - t / PROUD_TIME)
@@ -218,9 +282,14 @@ func _process(delta: float) -> void:
 				rig.position.y = 0.0
 				_set_state("idle")
 	if state != "sniff":
-		_mark.text = {"dig": "...", "proud": "TA-DA!"}.get(state, "")
-	if state != "dig":
+		_mark.text = {"dig": "...", "proud": "TA-DA!", "wallow": _mark.text, "shake": "BRRRR"}.get(state, "")
+	if state != "dig" and state != "wallow":
 		rig.position.x = 0.0
+	if state != "wallow" and state != "shake":
+		rig.rotation.z = lerpf(rig.rotation.z, 0.0, minf(1.0, 10.0 * delta))
+		if state != "proud":
+			game.pig_mud = mud_step(game.pig_mud, false, game.ground_wet, delta)
+	rig.set_mud(game.pig_mud)
 	_speed_now = lerpf(_speed_now, moved, minf(1.0, 8.0 * delta))
 	rig.animate(delta, _speed_now, {"graze": graze or state == "dig", "happy": state == "proud"})
 

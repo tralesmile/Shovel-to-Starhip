@@ -27,6 +27,9 @@ var eyes: Array[Node3D] = []
 var bags: Node3D                 ## goat saddle bags (hidden until crafted)
 
 var _t := 0.0
+var _mud_shown := 0.0
+var _mud_foot := 0.0
+var _mud_own := false          ## fur materials duplicated so mud never spreads to other animals
 var _stride := 0.0
 var _blink := 2.0
 var _tail_s := Vector2.ZERO      ## spring: x = angle, y = velocity
@@ -73,6 +76,28 @@ static func leg_phase(index: int, count: int, gallop: bool) -> float:
 
 
 # ---------------------------------------------------------------- building blocks
+
+## Cakes the animal in mud (0 clean .. 1 caked): sets the fur shader's mud amount on every part.
+func set_mud(amount: float) -> void:
+	if absf(amount - _mud_shown) < 0.01 and absf(global_position.y - _mud_foot) < 0.2:
+		return
+	_mud_shown = amount
+	_mud_foot = global_position.y
+	var own := {}
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var node := mi as MeshInstance3D
+		var m := node.material_override as ShaderMaterial
+		if m == null or m.shader != FUR:
+			continue
+		if not _mud_own:
+			if not own.has(m):
+				own[m] = m.duplicate()
+			m = own[m]
+			node.material_override = m
+		m.set_shader_parameter("mud", amount)
+		m.set_shader_parameter("foot_y", _mud_foot)
+	_mud_own = true
+
 
 static func coat(base: Color, patch: Color = Color.WHITE, amount: float = 0.0, scale_: float = 4.0,
 		seed_: float = 0.0, outline: bool = true) -> ShaderMaterial:

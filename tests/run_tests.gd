@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7387,6 +7387,75 @@ func test_truffle_pig() -> bool:
 	pig.interact(game)
 	check(game.pig_fed == 4 and game.count("carrot") == 0 or game.pig_fed == 3, "veg spent")
 	check(pig.tamed(), "pig befriended")
+	host.queue_free()
+	return true
+
+
+func test_truffle_dishes_and_mud() -> bool:
+	# --- pure mud logic
+	check(TrufflePig.wants_wallow(0.6, 0.2) and not TrufflePig.wants_wallow(0.1, 0.2) and not TrufflePig.wants_wallow(0.9, 0.95), "wallows on wet ground until caked")
+	check(TrufflePig.mud_step(0.5, true, 1.0, 1.0) > 0.5 and TrufflePig.mud_step(0.95, true, 1.0, 5.0) == 1.0, "rolling adds mud, capped")
+	check(TrufflePig.mud_step(0.5, false, 0.0, 10.0) < 0.5 and TrufflePig.mud_step(0.5, false, 0.9, 10.0) == 0.5, "dry weather flakes mud, wet keeps it")
+	var days := 0.0
+	var m := 1.0
+	while m > 0.0 and days < 5000.0:
+		m = TrufflePig.mud_step(m, false, 0.0, 1.0)
+		days += 1.0
+	check(absf(days - GameState.DAY_LENGTH * 1.5) < 2.0, "mud gone in about a day and a half")
+	check(TrufflePig.dig_time_for(1.0) < TrufflePig.dig_time_for(0.0) and absf(TrufflePig.dig_time_for(0.0) - TrufflePig.DIG_TIME) < 0.001, "muddy pig digs faster")
+	check(TrufflePig.mud_line(0.0) != TrufflePig.mud_line(1.0), "mud lines differ")
+	game.pig_mud = 0.6
+	var back := GameState.new()
+	root.add_child(back)
+	back.from_dict(game.to_dict())
+	check(absf(back.pig_mud - 0.6) < 0.001, "pig mud saved")
+	back.free()
+	# --- rig mud shader param is per-rig
+	var a := AnimalRig.make("pig")
+	var b := AnimalRig.make("pig")
+	root.add_child(a)
+	root.add_child(b)
+	a.set_mud(0.8)
+	var ma: ShaderMaterial
+	var mb: ShaderMaterial
+	for mi in a.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).material_override is ShaderMaterial and ((mi as MeshInstance3D).material_override as ShaderMaterial).shader == AnimalRig.FUR:
+			ma = (mi as MeshInstance3D).material_override
+			break
+	for mi in b.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).material_override is ShaderMaterial and ((mi as MeshInstance3D).material_override as ShaderMaterial).shader == AnimalRig.FUR:
+			mb = (mi as MeshInstance3D).material_override
+			break
+	check(ma != null and mb != null and absf(float(ma.get_shader_parameter("mud")) - 0.8) < 0.001 and (mb.get_shader_parameter("mud") == null or float(mb.get_shader_parameter("mud")) == 0.0), "mud stays on the muddy pig only")
+	a.queue_free()
+	b.queue_free()
+	# --- dishes
+	for id in ["truffle_omelette", "truffle_souffle"]:
+		check(GameState.ITEMS.has(id) and FoodBuffs.is_food(id) and FoodBuffs.FOODS[id]["kind"] == "nose", "%s is a real nose-buff food" % id)
+		check(GameState.ITEM_WEIGHT.has(id) and id in GameState.DROPPABLE, "%s weighs something and can be dropped" % id)
+	var have_recipe := 0
+	for r in GameState.RECIPES:
+		if r["id"] in ["truffle_omelette", "truffle_souffle"]:
+			have_recipe += 1
+	check(have_recipe == 2, "both truffle recipes exist")
+	check(GameState.ITEMS["truffle_omelette"]["sell"] > GameState.ITEMS["truffle"]["sell"] + 2 * 0 and GameState.ITEMS["truffle_souffle"]["sell"] > GameState.ITEMS["golden_truffle"]["sell"], "cooking beats selling raw")
+	check(FoodBuffs.magnet_mult({"nose": 5.0}) > 1.5 and FoodBuffs.magnet_mult({}) == 1.0, "Truffle Nose widens the pick-up magnet")
+	check(FoodBuffs.label({"nose": 30.0}).contains("Truffle Nose"), "HUD label names the buff")
+	check(FoodBuffs.pick_food({"truffle_omelette": 1}, {}) == "truffle_omelette", "omelette gets eaten")
+	game.add_item("truffle", 1)
+	game.add_item("egg", 2)
+	var idx := -1
+	for i in GameState.RECIPES.size():
+		if GameState.RECIPES[i]["id"] == "truffle_omelette":
+			idx = i
+	check(idx >= 0 and game.can_craft(idx), "can craft an omelette")
+	var host := Node3D.new()
+	root.add_child(host)
+	for id in ["truffle_omelette", "truffle_souffle"]:
+		var wl := WoodLog.new()
+		wl.item_id = id
+		host.add_child(wl)
+		check(wl.get_child_count() > 3, "%s has a model" % id)
 	host.queue_free()
 	return true
 

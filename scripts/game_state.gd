@@ -148,6 +148,8 @@ const ITEMS := {
 	"longshot_string": {"name": "Longshot Bowstring", "buy": 0, "sell": 0},
 	"truffle": {"name": "Wallow Truffle", "buy": 0, "sell": 40},
 	"golden_truffle": {"name": "Golden Truffle", "buy": 0, "sell": 160},
+	"truffle_omelette": {"name": "Truffle Omelette", "buy": 0, "sell": 130},
+	"truffle_souffle": {"name": "Golden Truffle Souffle", "buy": 0, "sell": 420},
 	"boar_bristle": {"name": "Boar Bristle", "buy": 0, "sell": 22},
 	"venison": {"name": "Venison", "buy": 0, "sell": 30},
 	"roast_turnip": {"name": "Roast Turnip", "buy": 0, "sell": 95},
@@ -256,6 +258,8 @@ const RECIPES := [
 	{"id": "boot_meter", "name": "Boot-o-Meter", "in": {"copper_ingot": 1, "plank": 2, "stone": 2}, "out": {"boot_meter": 1}, "once": true},
 	{"id": "meadow_bouquet", "name": "Meadow Bouquet (gift)", "in": {"sunmint": 1, "hay": 2}, "out": {"meadow_bouquet": 1}},
 	{"id": "whittled_duck", "name": "Whittled Duck (gift)", "in": {"wood": 3, "plank": 1}, "out": {"whittled_duck": 1}},
+	{"id": "truffle_omelette", "name": "Truffle Omelette (eat for Truffle Nose)", "in": {"truffle": 1, "egg": 2}, "out": {"truffle_omelette": 1}},
+	{"id": "truffle_souffle", "name": "Golden Truffle Souffle (eat for Truffle Nose)", "in": {"golden_truffle": 1, "egg": 2, "flour": 1}, "out": {"truffle_souffle": 1}},
 	{"id": "raw_pie", "name": "Raw Pie (bake it in Gran's oven)", "in": {"flour": 1, "carrot": 1, "turnip": 1, "egg": 1}, "out": {"raw_pie": 1}},
 	{"id": "veggie_pie", "name": "Veggie Pie (gift)", "in": {"carrot": 1, "turnip": 1, "egg": 1}, "out": {"veggie_pie": 1}},
 	{"id": "bonk_bow", "name": "Gran's Bonk Bow", "in": {"plank": 3, "hay": 2, "stone": 1}, "out": {"bonk_bow": 1}, "once": true},
@@ -275,7 +279,7 @@ const ITEM_WEIGHT := {"goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.
 	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "firefly_jar": 2.0,
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "goat_cart": 0.0, "cart_rails": 0.0, "cart_net": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
-	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "boar_bristle": 0.05,
+	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "truffle_omelette": 0.4, "truffle_souffle": 0.4, "boar_bristle": 0.05,
 	"venison": 0.8, "roast_venison": 0.8, "raw_pie": 0.5, "golden_pie": 0.5, "roast_turnip": 0.4, "roast_carrot": 0.4, "roast_tomato": 0.4, "deer_hide": 0.6, "antler": 0.7, "bait_pile": 2.0,
 	"sporecap": 0.5, "toasted_cap": 0.5, "glowspore": 0.1, "golden_spore": 0.2, "spring_cap": 3.0, "glow_lamp": 2.0, "rain_barrel": 5.0, "flour": 0.5, "loaf": 0.4, "golden_loaf": 0.4, "charcoal_loaf": 0.3, "millstone_stone": 0.0, "tomato_juice": 0.6, "pickled_carrot": 0.6, "pickled_turnip": 0.6, "tomato_jam": 0.6, "tomato_jam_reserve": 0.6, "carrot_chutney": 0.6, "carrot_chutney_reserve": 0.6, "turnip_relish": 0.6, "turnip_relish_reserve": 0.6, "zip_tall": 3.0, "zip_short": 2.0}
 const CARRY_FREE := 30.0       ## below this you move at full speed
@@ -366,6 +370,7 @@ var moon_landings: int = 0       ## saved
 var boar_beaten_day := -1   ## Sir Snortsalot sulks for the rest of the day he loses
 var boar_wins := 0
 var pig_fed := 0              ## veg offered to the Truffle Pig (tamed at 3)
+var pig_mud := 0.0            ## how caked in mud Pigsley is, 0..1 (saved)
 var pig_dug_day := -1         ## last day she dug up her truffle (saved)
 var deer_day := -1            ## the day `deer_taken` belongs to
 var deer_taken: Array = []     ## herd members already bonked today
@@ -575,7 +580,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).
@@ -1075,6 +1080,7 @@ func to_dict() -> Dictionary:
 		"deer_day": deer_day,
 		"pig_fed": pig_fed,
 		"pig_dug_day": pig_dug_day,
+		"pig_mud": pig_mud,
 		"deer_taken": deer_taken.duplicate(),
 		"ending": ending,
 		"stash": stash,
@@ -1095,6 +1101,7 @@ func from_dict(data: Dictionary) -> void:
 	deer_day = int(data.get("deer_day", -1))
 	pig_fed = int(data.get("pig_fed", 0))
 	pig_dug_day = int(data.get("pig_dug_day", -1))
+	pig_mud = clampf(float(data.get("pig_mud", 0.0)), 0.0, 1.0)
 	deer_taken = []
 	for k in data.get("deer_taken", []):
 		deer_taken.append(int(k))

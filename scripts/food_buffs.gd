@@ -13,10 +13,12 @@ const FOODS := {
 	"roast_tomato": {"name": "Blistered Tomato", "kind": "speed", "secs": 180.0, "line": "Tomato juice runs down your chin. Speedy."},
 	"cooked_meat": {"name": "Roast Rabbit", "kind": "stamina", "secs": 200.0, "line": "Protein. The rabbit would be honoured."},
 	"roast_venison": {"name": "Roast Venison", "kind": "stamina", "secs": 260.0, "line": "Fancy meat. Your stomach salutes."},
+	"truffle_omelette": {"name": "Truffle Omelette", "kind": "nose", "secs": 240.0, "line": "Your nose is now a very small, very keen pig. Things drift towards you."},
+	"truffle_souffle": {"name": "Golden Truffle Souffle", "kind": "nose", "secs": 420.0, "line": "Gold on your tongue! Your nose could find a coin in a haystack in a hurricane."},
 	"charcoal_loaf": {"name": "Charcoal Brick", "kind": "", "secs": 0.0, "line": "Crunch. That was a mistake. Your teeth hurt."},
 }
 const MAX_SECS := 600.0
-const KINDS := {"stamina": "Second Wind", "speed": "Hot Legs", "spring": "Pastry Knees"}
+const KINDS := {"stamina": "Second Wind", "speed": "Hot Legs", "spring": "Pastry Knees", "nose": "Truffle Nose"}
 
 
 static func is_food(id: String) -> bool:
@@ -38,6 +40,11 @@ static func speed_mult(buffs: Dictionary) -> float:
 
 static func jump_mult(buffs: Dictionary) -> float:
 	return 1.3 if buffs.get("spring", 0.0) > 0.0 else 1.0
+
+
+## Pick-up magnet reach while Truffle Nose is active: loose goods drift to you from 1.7x as far.
+static func magnet_mult(buffs: Dictionary) -> float:
+	return 1.7 if buffs.get("nose", 0.0) > 0.0 else 1.0
 
 
 ## Add (or extend) a buff, capped. Returns the new buffs dictionary.
