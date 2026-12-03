@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7339,6 +7339,62 @@ func test_hay_silo() -> bool:
 	check(not HaySilo.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z) and not CheesePress.in_yard(HaySilo.SPOT.x + 2.8, HaySilo.SPOT.z), "silo keeps clear of the cheese press")
 	c.free()
 	host.queue_free()
+	return true
+
+
+func test_truffle_pig() -> bool:
+	check(not TrufflePig.is_tamed(2) and TrufflePig.is_tamed(3), "tamed after three veg")
+	check(TrufflePig.veg_in({"carrot": 1}) == "carrot" and TrufflePig.veg_in({"stone": 4}) == "", "pig takes veg only")
+	var home := Vector2(TrufflePig.HOME.x, TrufflePig.HOME.z)
+	var ok := true
+	var last := Vector2.ZERO
+	var varied := false
+	for d in range(1, 60):
+		var p := TrufflePig.truffle_spot(d, home)
+		var r := p.distance_to(home)
+		ok = ok and r >= TrufflePig.MIN_R - 0.01 and r <= TrufflePig.MAX_R + 0.01
+		varied = varied or p.distance_to(last) > 1.0
+		last = p
+		check(TrufflePig.truffle_spot(d, home) == p, "same spot all day %d" % d)
+	check(ok and varied, "spot within range and changes daily")
+	var gold := 0
+	for d in range(0, 100):
+		if TrufflePig.is_golden(d):
+			gold += 1
+	check(gold == 10 and TrufflePig.truffle_id(1) == "golden_truffle" and TrufflePig.truffle_id(4) == "truffle", "one day in ten is golden")
+	check(TrufflePig.sniff_mark(20.0) == "?" and TrufflePig.sniff_mark(6.0) == "sniff?" and TrufflePig.sniff_mark(2.0) == "sniff sniff!" and TrufflePig.sniff_mark(0.5) == "!!", "sniff marks")
+	check(absf(TrufflePig.zig(1.0, 0.5)) < absf(TrufflePig.zig(1.0, 12.0)) + 0.001 and TrufflePig.zig(0.3, 0.0) == 0.0, "zig dies out near the scent")
+	var dry := true
+	for d in range(1, 60):
+		dry = dry and not TrufflePig.blocked(TrufflePig.dry_spot(d))
+	check(dry and TrufflePig.blocked(Vector2(-13.0, 0.0)) and TrufflePig.blocked(Vector2(0.0, CarPhysics.ROAD_Z)), "never digs in water, road or house")
+	check(TrufflePig.dig_gap(0.0) > TrufflePig.dig_gap(1.0), "digging speeds up")
+	game.pig_fed = 2
+	game.pig_dug_day = 5
+	var back := GameState.new()
+	root.add_child(back)
+	back.from_dict(game.to_dict())
+	check(back.pig_fed == 2 and back.pig_dug_day == 5, "pig progress saved")
+	back.free()
+	var host := Node3D.new()
+	var pig := TrufflePig.new()
+	pig.game = game
+	host.add_child(pig)
+	root.add_child(host)
+	check(pig.get_prompt(game).contains("trust"), "untamed prompt")
+	game.add_item("carrot", 2)
+	pig.interact(game)
+	pig.interact(game)
+	check(game.pig_fed == 4 and game.count("carrot") == 0 or game.pig_fed == 3, "veg spent")
+	check(pig.tamed(), "pig befriended")
+	host.queue_free()
+	return true
+
+
+func test_campfire_embers() -> bool:
+	check(CampfireSpot.pop_gap(0.0, false) < CampfireSpot.pop_gap(1.0, false), "pop gap scales with roll")
+	check(CampfireSpot.pop_gap(0.5, true) < CampfireSpot.pop_gap(0.5, false), "roasting crackles more")
+	check(CampfireSpot.ember_drift(1.0) > CampfireSpot.ember_drift(0.0) and CampfireSpot.ember_drift(9.0) == CampfireSpot.ember_drift(1.0), "wind leans the embers")
 	return true
 
 

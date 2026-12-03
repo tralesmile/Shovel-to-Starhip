@@ -23,3 +23,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 56 note) Cheese Press untested by hand: `-- --cheese` gives parts and 4 milks; the press is west of the Jar Shelf, by the farm fence. Mend, pour 2 milks, then tap [E] steadily; keep the needle in the green. Over-cranking squirts. Goat milk: pet a tamed goat (first pet each morning) and pick up the pail. Check tap rhythm feels fair (decay 0.2/s, +0.2 per tap).
 
 (Run 57 note) Hay Silo untested by hand: `-- --silo` (silo is west of the Cheese Press, by the farm fence and road). Mend, tip in hay ([E] at the tower), fork hay into the trough ([E] at the trough), then walk near your tamed goat/hens: they should trot over and munch for 4 s. Pet a fed goat for two pails. Check the silo does not clip the fence/field.
+
+(Run 58 note) Truffle Pig untested by hand: `-- --pig` gives 3 carrots; Pigsley is west of the farm near the pond path. Offer veg with [E] x3, then follow her snuffling; the truffle pops out of the dig. Check she does not wander onto the road and the campfire embers look good at dusk.

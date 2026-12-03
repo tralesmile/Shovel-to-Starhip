@@ -365,6 +365,8 @@ var ship_unlocked: Array = []    ## "slot:id" parts already paid for (saved)
 var moon_landings: int = 0       ## saved
 var boar_beaten_day := -1   ## Sir Snortsalot sulks for the rest of the day he loses
 var boar_wins := 0
+var pig_fed := 0              ## veg offered to the Truffle Pig (tamed at 3)
+var pig_dug_day := -1         ## last day she dug up her truffle (saved)
 var deer_day := -1            ## the day `deer_taken` belongs to
 var deer_taken: Array = []     ## herd members already bonked today
 var moon_flag := false           ## flag planted (saved)
@@ -1071,6 +1073,8 @@ func to_dict() -> Dictionary:
 		"boar_beaten_day": boar_beaten_day,
 		"boar_wins": boar_wins,
 		"deer_day": deer_day,
+		"pig_fed": pig_fed,
+		"pig_dug_day": pig_dug_day,
 		"deer_taken": deer_taken.duplicate(),
 		"ending": ending,
 		"stash": stash,
@@ -1089,6 +1093,8 @@ func from_dict(data: Dictionary) -> void:
 	boar_beaten_day = int(data.get("boar_beaten_day", -1))
 	boar_wins = int(data.get("boar_wins", 0))
 	deer_day = int(data.get("deer_day", -1))
+	pig_fed = int(data.get("pig_fed", 0))
+	pig_dug_day = int(data.get("pig_dug_day", -1))
 	deer_taken = []
 	for k in data.get("deer_taken", []):
 		deer_taken.append(int(k))

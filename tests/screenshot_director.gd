@@ -56,6 +56,10 @@ func _run() -> void:
 		await _windmill_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=g1")):
+		await _pig_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=o1")):
 		await _oven_shots(p)
 		get_tree().quit()
@@ -4219,3 +4223,36 @@ func _oven_shots(p: Player) -> void:
 	oven.heat = 0.6
 	await _wait(30)
 	await look.call(Vector3(3.0, 0.3, 2.6), 0.86, "o8_roast_done.png")
+
+
+func _pig_shots(p: Player) -> void:
+	# (use --only=g1)
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var pig := main.get_node("TrufflePig") as TrufflePig
+	p.visible = false
+	Game.pig_fed = 3
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	main.add_child(cam)
+	var look := func(file: String):
+		if not _wanted(file):
+			return
+		Game.time_of_day = 0.4
+		cam.make_current()
+		cam.global_position = pig.global_position + Vector3(1.6, 1.0, 2.2)
+		cam.look_at(pig.global_position + Vector3(0, 0.4, 0), Vector3.UP)
+		await _wait(8)
+		await _shot(file)
+	await _wait(4)
+	pig.set_process(false)
+	await look.call("g1_sniff.png")
+	var sp := TrufflePig.dry_spot(Game.day)
+	pig.global_position = Vector3(sp.x, Terrain.height_at(sp.x, sp.y), sp.y)
+	pig.set_process(true)
+	pig._set_state("dig")
+	pig.t = 0.2
+	await look.call("g2_dig.png")
+	pig.t = TrufflePig.DIG_TIME
+	await _wait(3)
+	await look.call("g3_proud.png")

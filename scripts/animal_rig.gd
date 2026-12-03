@@ -177,6 +177,8 @@ static func make(kind_name: String, variant: int = 0) -> AnimalRig:
 			r._build_chick()
 		"boar":
 			r._build_boar()
+		"pig":
+			r._build_boar(true)
 		"deer":
 			r._build_deer(false, variant)
 		"stag":
@@ -421,9 +423,9 @@ func _build_chick() -> void:
 
 
 ## Sir Snortsalot: a barrel with a bristle mohawk, a dinner-plate snout and two stubby tusks.
-func _build_boar() -> void:
-	var brown := Color(0.42, 0.25, 0.17)
-	var dark := Color(0.22, 0.13, 0.1)
+func _build_boar(pig: bool = false) -> void:
+	var brown := Color(0.42, 0.25, 0.17) if not pig else Color(0.96, 0.62, 0.62)
+	var dark := Color(0.22, 0.13, 0.1) if not pig else Color(0.82, 0.42, 0.46)
 	var hide := coat(brown, dark, 0.38, 5.5, 8.0)
 	var soft := coat(brown, dark, 0.38, 5.5, 8.0, false)
 	var mane := coat(dark, Color(0.12, 0.07, 0.06), 0.4, 20.0, 1.0)
@@ -433,7 +435,7 @@ func _build_boar() -> void:
 	_ball(body, Vector3(0, 0.56, -0.08), Vector3(0.36, 0.34, 0.5), hide)
 	_ball(body, Vector3(0, 0.66, 0.16), Vector3(0.37, 0.37, 0.34), hide)   # humped shoulders
 	_ball(body, Vector3(0, 0.52, -0.36), Vector3(0.3, 0.29, 0.27), soft)
-	for i in 11:   # mohawk, tallest over the shoulders
+	for i in (11 if not pig else 0):   # mohawk, tallest over the shoulders
 		var z := 0.4 - i * 0.082
 		var top := 0.99 - absf(i - 2.5) * 0.028 - maxf(0.0, i - 6.0) * 0.012
 		var h := 0.23 - absf(i - 2.5) * 0.017
@@ -446,11 +448,12 @@ func _build_boar() -> void:
 	for sx in [-1.0, 1.0]:
 		_ball(head, Vector3(sx * 0.048, -0.072, 0.381), Vector3(0.028, 0.038, 0.012), hoof)   # nostrils
 		_eye(head, Vector3(sx * 0.15, 0.07, 0.17), 0.045, Color(1.0, 0.92, 0.7), false)
-		_ball(head, Vector3(sx * 0.14, 0.145, 0.19), Vector3(0.085, 0.022, 0.05), mane, Vector3(0.2, 0, sx * 0.45))   # grumpy brow
-		var a := Vector3(sx * 0.11, -0.14, 0.24)
-		var b := Vector3(sx * 0.2, -0.13, 0.32)
-		_rod(head, a, b, 0.036, 0.026, ivory)
-		_rod(head, b, Vector3(sx * 0.215, -0.02, 0.35), 0.026, 0.004, ivory)
+		if not pig:
+			_ball(head, Vector3(sx * 0.14, 0.145, 0.19), Vector3(0.085, 0.022, 0.05), mane, Vector3(0.2, 0, sx * 0.45))   # grumpy brow
+			var a := Vector3(sx * 0.11, -0.14, 0.24)
+			var b := Vector3(sx * 0.2, -0.13, 0.32)
+			_rod(head, a, b, 0.036, 0.026, ivory)
+			_rod(head, b, Vector3(sx * 0.215, -0.02, 0.35), 0.026, 0.004, ivory)
 		var ear := _pivot(head, Vector3(sx * 0.15, 0.17, -0.03))
 		ear.set_meta("side", sx)
 		_rod(ear, Vector3.ZERO, Vector3(sx * 0.09, 0.17, -0.02), 0.075, 0.006, hide)

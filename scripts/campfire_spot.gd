@@ -6,6 +6,8 @@ extends Interactable
 var _flame: CPUParticles3D
 var _smoke: CPUParticles3D
 var _light: OmniLight3D
+var _embers: CPUParticles3D
+var _pop_t := 1.5
 var _t := 0.0
 var _cooking: Array = []   ## seconds left per item being roasted (output ids in _out)
 var _out: Array = []
@@ -14,6 +16,17 @@ var _out: Array = []
 ## Pure (tested): flame light energy for time t. Layered sines read as flicker; never goes dark.
 static func flicker(t: float, base: float = 2.6) -> float:
 	return base * (0.82 + 0.1 * sin(t * 13.0) + 0.06 * sin(t * 29.0 + 1.3) + 0.04 * sin(t * 7.1))
+
+
+## Pure (tested): seconds until the next crackle-pop; shorter when the fire is roasting.
+static func pop_gap(roll: float, busy: bool) -> float:
+	var g := lerpf(0.9, 3.2, clampf(roll, 0.0, 1.0))
+	return g * (0.5 if busy else 1.0)
+
+
+## Pure (tested): how far the wind leans the ember plume (metres of sideways drift per second).
+static func ember_drift(wind: float) -> float:
+	return clampf(wind, 0.0, 1.0) * 1.1 + 0.15
 
 
 ## Pure (tested): what a raw item turns into, or "" when it cannot be cooked.
@@ -40,6 +53,12 @@ func _ready() -> void:
 	_smoke.position.y = 0.7
 	_smoke.spread = 25
 	_smoke.emitting = true
+	_embers = FX.emitter(self, Color(1.0, 0.55, 0.12), 14, 2.6, 0.045, Vector3(0.15, 0.02, 0.15), Vector3(0.25, 1.1, 0.0), true, "sphere")
+	_embers.position.y = 0.4
+	_embers.spread = 35
+	_embers.initial_velocity_min = 0.4
+	_embers.initial_velocity_max = 1.2
+	_embers.emitting = true
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.65, 0.3)
 	_light.omni_range = 6.5
@@ -73,6 +92,16 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _light != null:
 		_light.light_energy = flicker(_t)
+	if _embers != null:
+		var w := 0.5 + 0.5 * sin(_t * 0.37) * sin(_t * 0.91)   # gusty breeze
+		_embers.gravity = Vector3(ember_drift(w), 1.1, ember_drift(w) * 0.4)
+	_pop_t -= delta
+	if _pop_t <= 0.0:
+		_pop_t = pop_gap(randf(), _cooking.size() > 0)
+		FX.burst(self, global_position + Vector3(0, 0.55, 0), Color(1.0, 0.8, 0.3), 6, 0.04, 3.2, -4.0, "sphere", 70.0, true)
+		Sfx.play_on(self, "tick", randf_range(0.8, 1.4))
+		if _light != null:
+			_light.light_energy *= 1.5
 	for i in range(_cooking.size() - 1, -1, -1):
 		_cooking[i] -= delta
 		if _cooking[i] <= 0.0:

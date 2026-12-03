@@ -62,6 +62,7 @@ func _ready() -> void:
 	_build_jar_shelf()
 	_build_cheese_press()
 	_build_hay_silo()
+	_build_truffle_pig()
 	_build_bread_oven()
 	var garage := SoapGarage.new()
 	garage.game = Game
@@ -195,6 +196,8 @@ func _ready() -> void:
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--flour"):
 		_playtest_flour()
+	if OS.get_cmdline_user_args().has("--pig"):
+		_playtest_pig()
 	if OS.get_cmdline_user_args().has("--silo"):
 		_playtest_silo()
 	if OS.get_cmdline_user_args().has("--cheese"):
@@ -392,6 +395,13 @@ func _playtest_henhouse() -> void:
 	Game.tool_changed.emit(Game.current_tool)
 	player.position = Vector3(-13, 0.5, 9.0)
 	Game.say("Playtest: fence a 2x2 pen (with the gate), put the nest inside, then carry hens in.")
+
+
+## Playtest shortcut (run with  -- --pig): veg in your pockets, you by Pigsley.
+func _playtest_pig() -> void:
+	Game.add_item("carrot", 3)
+	player.position = TrufflePig.HOME + Vector3(2.0, 1.0, 3.0)
+	Game.say("Playtest: offer Pigsley three veg with [E], then follow her snuffling to the truffle.")
 
 
 ## Playtest shortcut (run with  -- --silo): mending parts and hay, you at the Hay Silo.
@@ -1168,6 +1178,12 @@ func _build_jar_shelf() -> void:
 
 
 ## Gran's Cheese Press west of the Jar Shelf.
+func _build_truffle_pig() -> void:
+	var pig := TrufflePig.new()
+	pig.game = Game
+	add_child(pig)
+
+
 func _build_hay_silo() -> void:
 	var hs := HaySilo.new()
 	hs.game = Game
