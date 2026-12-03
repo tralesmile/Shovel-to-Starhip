@@ -22,6 +22,8 @@ var game: GameState
 var rig: AnimalRig
 var state := "idle"
 var t := 0.0
+var _hoof_acc := 0.0
+var _hoof_n := 0
 var _target := HOME
 var _wait := 1.0
 var _mark: Label3D
@@ -291,6 +293,11 @@ func _process(delta: float) -> void:
 			game.pig_mud = mud_step(game.pig_mud, false, game.ground_wet, delta)
 	rig.set_mud(game.pig_mud)
 	_speed_now = lerpf(_speed_now, moved, minf(1.0, 8.0 * delta))
+	if state != "wallow" and state != "dig":
+		var r := MudTracks.trot(self, _hoof_acc, moved, delta, rotation.y, 0.9, _hoof_n)
+		_hoof_acc = r["acc"]
+		if r["stepped"]:
+			_hoof_n += 1
 	rig.animate(delta, _speed_now, {"graze": graze or state == "dig", "happy": state == "proud"})
 
 

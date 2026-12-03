@@ -9,10 +9,12 @@ uniform float life = 70.0;
 uniform float dryness = 0.0;   // 0 soaked .. 1 dry: prints fade as the ground dries
 
 varying float soft;
+varying float kind;   // 0 boot, 1 cloven hoof
 varying float age;
 
 void vertex() {
 	soft = INSTANCE_CUSTOM.r;
+	kind = INSTANCE_CUSTOM.b;
 	age = now - INSTANCE_CUSTOM.g;
 }
 
@@ -26,8 +28,16 @@ void fragment() {
 	float toe = sdf_oval(p - vec2(0.0, -0.36), vec2(0.5, 0.52));
 	float heel = sdf_oval(p - vec2(0.0, 0.58), vec2(0.4, 0.32));
 	float d = min(toe, heel);
+	if (kind > 0.5) {
+		// Cloven hoof: two pointed lobes side by side (toe toward +Z), plus dew-claw dots when deep.
+		vec2 q = vec2(abs(p.x) - 0.3, p.y);
+		q.x += q.y * -0.18;   // lobes splay apart toward the toe
+		float lobe = sdf_oval(q - vec2(0.0, 0.05), vec2(0.24, 0.68 - max(-q.y, 0.0) * 0.25));
+		float claw = sdf_oval(vec2(abs(p.x) - 0.38, p.y - 0.78), vec2(0.1, 0.1)) + (1.0 - soft) * 0.8;
+		d = min(lobe, claw);
+	}
 	float sole = smoothstep(0.1, -0.1, d);
-	float bars = step(0.5, fract(p.y * 5.0)) * sole;
+	float bars = step(0.5, fract(p.y * 5.0)) * sole * (1.0 - step(0.5, kind));
 	float lip = smoothstep(0.55, 0.05, d) * (1.0 - sole);
 	float fade = (1.0 - smoothstep(life * 0.45, life, age)) * (1.0 - smoothstep(0.55, 1.0, dryness));
 	vec3 wet_dark = vec3(0.13, 0.085, 0.045);

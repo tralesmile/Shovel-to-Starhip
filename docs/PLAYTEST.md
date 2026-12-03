@@ -33,3 +33,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 61 note) Stew gifts untested by hand: give a stew to Pip (loves spring/nose), Gertrude (stamina), Bork (nose/stamina); sludge is hated. Check the stew pot lid sits propped open when idle, chatters while simmering and hops with steam on each surge, without hiding the stew.
 
 (Run 62 note) Mud prints untested by eye: wait for rain (or sleep into a rainy morning), walk and sprint on grass off the road. Check prints look like boots, squelch is not annoying, they fade as it dries, and driving the car on wet grass leaves ruts.
+
+(Run 63 note) Hoof prints untested by eye: in rain, walk/ride the goat and follow Pigsley over grass. Check prints read as two-lobed hooves facing the direction of travel, deeper under a rider.

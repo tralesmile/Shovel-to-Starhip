@@ -264,6 +264,8 @@ func set_ridden(on: bool) -> void:
 ## Called every physics frame by the rider: gallop animation from the real speed.
 func ride_tick(delta: float, speed: float, on_floor: bool, ramming: bool = false, lean: float = 0.0) -> void:
 	_t += delta
+	if on_floor:
+		_hoof_step(delta, speed)
 	_refresh_bags()
 	rig.animate(delta, speed / MOUNT_SCALE, {"gallop": speed > MOUNT_WALK + 1.0, "air": not on_floor,
 		"ram": ramming, "happy": speed < 0.5, "chew": speed < 0.2 and fmod(_t, 7.0) < 2.0})
@@ -1053,12 +1055,26 @@ func _process(delta: float) -> void:
 		_pose(delta)
 
 
+## Goat hooves press cloven prints into wet ground, bigger and deeper when she carries a rider.
+var _hoof_acc := 0.0
+var _hoof_n := 0
+
+
+func _hoof_step(delta: float, speed: float) -> void:
+	var r := MudTracks.trot(self, _hoof_acc, speed, delta, rotation.y, 1.0 if ridden else 0.6, _hoof_n)
+	_hoof_acc = r["acc"]
+	if r["stepped"]:
+		_hoof_n += 1
+
+
 ## Turn what the animal is doing into rig poses, using how fast it really moved.
 func _pose(delta: float) -> void:
 	_happy_t = maxf(0.0, _happy_t - delta)
 	_startle_t = maxf(0.0, _startle_t - delta)
 	var moved := Vector2(position.x - _prev_pos.x, position.z - _prev_pos.z).length() / maxf(delta, 0.001)
 	_prev_pos = position
+	if kind == Kind.GOAT:
+		_hoof_step(delta, moved)
 	_speed_now = lerpf(_speed_now, minf(moved, 14.0), minf(1.0, 12.0 * delta))
 	var idle := _speed_now < 0.15 and _happy_t <= 0.0 and not thrown
 	var cycle := fmod(_t + _phase * 2.0, 9.0)
