@@ -60,6 +60,10 @@ func _run() -> void:
 		await _pig_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=k1")):
+		await _chop_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=o1")):
 		await _oven_shots(p)
 		get_tree().quit()
@@ -4308,3 +4312,22 @@ func _stew_shots(p: Player) -> void:
 	pot.advance(2.0, 0.5)
 	pot._boil_over()
 	await look.call("s4_boilover.png")
+
+
+## Gran's Chopping Block: idle, a log standing with the timing strip, and the split (use --only=k1).
+func _chop_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var cb := main.get_node("ChoppingBlock") as ChoppingBlock
+	p.visible = false
+	Game.time_of_day = 0.4
+	var cam := _free_cam(cb.to_global(Vector3(1.0, 1.6, 3.2)), cb.to_global(Vector3(0, 0.9, 0)), 55.0)
+	await _wait(40)
+	await _shot("k1_idle.png")
+	cb.stand_log()
+	cb._t = 0.0
+	await _wait(25)
+	await _shot("k1_standing.png")
+	cb._land("clean")
+	await _wait(14)
+	await _shot("k1_split.png")
+	cam.queue_free()

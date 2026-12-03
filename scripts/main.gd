@@ -63,6 +63,7 @@ func _ready() -> void:
 	_build_cheese_press()
 	_build_stew_pot()
 	_build_hay_silo()
+	_build_chopping_block()
 	_build_truffle_pig()
 	_build_bread_oven()
 	var garage := SoapGarage.new()
@@ -199,6 +200,8 @@ func _ready() -> void:
 		_playtest_flour()
 	if OS.get_cmdline_user_args().has("--pig"):
 		_playtest_pig()
+	if OS.get_cmdline_user_args().has("--chop"):
+		_playtest_chop()
 	if OS.get_cmdline_user_args().has("--silo"):
 		_playtest_silo()
 	if OS.get_cmdline_user_args().has("--stew"):
@@ -405,6 +408,13 @@ func _playtest_pig() -> void:
 	Game.add_item("carrot", 3)
 	player.position = TrufflePig.HOME + Vector3(2.0, 1.0, 3.0)
 	Game.say("Playtest: offer Pigsley three veg with [E], then follow her snuffling to the truffle.")
+
+
+## Playtest shortcut (run with  -- --chop): logs in your pockets, you at the Chopping Block.
+func _playtest_chop() -> void:
+	Game.add_item("wood", 8)
+	player.position = ChoppingBlock.SPOT + Vector3(1.5, 1.0, 2.5)
+	Game.say("Playtest: [E] stands a log on the block, then [E] again when the marker is in the green. Firewood stokes the oven.")
 
 
 ## Playtest shortcut (run with  -- --silo): mending parts and hay, you at the Hay Silo.
@@ -1199,6 +1209,12 @@ func _build_hay_silo() -> void:
 	var hs := HaySilo.new()
 	hs.game = Game
 	add_child(hs)
+
+
+func _build_chopping_block() -> void:
+	var cb := ChoppingBlock.new()
+	cb.game = Game
+	add_child(cb)
 
 
 func _build_stew_pot() -> void:

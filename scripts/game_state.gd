@@ -37,6 +37,7 @@ const ITEMS := {
 	"tomato_seed": {"name": "Tomato Seeds", "buy": 30, "sell": 0},
 	"tomato": {"name": "Tomato", "buy": 0, "sell": 125},
 	"wood": {"name": "Wood", "buy": 0, "sell": 5},
+	"firewood": {"name": "Firewood", "buy": 0, "sell": 4},
 	"compost": {"name": "Compost", "buy": 0, "sell": 2},
 	"squeaky_chicken": {"name": "Squeaky Chicken", "buy": 0, "sell": 0},
 	"velvet_picks": {"name": "Velvet Picks", "buy": 0, "sell": 0},

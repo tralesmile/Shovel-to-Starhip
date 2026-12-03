@@ -12,7 +12,7 @@ const BAND_LO := 0.45
 const BAND_HI := 0.8
 const SCORCH := 0.85
 const HEAT_DECAY := 0.014
-const STOKE := {"hay": 0.2, "wood": 0.4}
+const STOKE := {"hay": 0.2, "firewood": 0.3, "wood": 0.4}
 const STOKE_GAP := 0.4
 const DOUGH := {"flour": 2, "egg": 1}
 const REPAIR := {"stone": 6, "plank": 2}
@@ -133,7 +133,7 @@ static func can_make_dough(g: GameState) -> bool:
 
 static func fuel_item(g: GameState, h: float) -> String:
 	## Wood for a cold fire, hay to trim a warm one; whichever you hold if only one.
-	var order := ["wood", "hay"] if h < BAND_LO else ["hay", "wood"]
+	var order := ["wood", "firewood", "hay"] if h < BAND_LO else ["hay", "firewood", "wood"]
 	for id in order:
 		if g.count(id) > 0:
 			return id

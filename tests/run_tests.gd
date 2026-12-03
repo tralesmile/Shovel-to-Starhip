@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7338,6 +7338,46 @@ func test_hay_silo() -> bool:
 	check(HaySilo.in_yard(HaySilo.SPOT.x, HaySilo.SPOT.z) and not Meadow.spot_ok(HaySilo.SPOT.x, HaySilo.SPOT.z), "no grass on the silo floor")
 	check(not HaySilo.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z) and not CheesePress.in_yard(HaySilo.SPOT.x + 2.8, HaySilo.SPOT.z), "silo keeps clear of the cheese press")
 	c.free()
+	host.queue_free()
+	return true
+
+
+func test_chopping_block() -> bool:
+	var game := GameState.new()
+	var host := Node3D.new()
+	var cb := ChoppingBlock.new()
+	cb.game = game
+	host.add_child(cb)
+	check(absf(ChoppingBlock.marker_at(0.0, 1.0)) < 0.001 and absf(ChoppingBlock.marker_at(1.0, 1.0) - 1.0) < 0.001 and absf(ChoppingBlock.marker_at(1.5, 1.0) - 0.5) < 0.001 and ChoppingBlock.marker_at(2.0, 1.0) < 0.001, "marker sweeps there and back")
+	check(ChoppingBlock.speed_for(0) < ChoppingBlock.speed_for(3) and ChoppingBlock.speed_for(99) <= 1.9, "streak speeds the marker, capped")
+	check(ChoppingBlock.grade(0.5) == "clean" and ChoppingBlock.grade(0.62) == "glancing" and ChoppingBlock.grade(0.05) == "miss", "grades by distance from the grain")
+	check(ChoppingBlock.firewood_for("clean", 0) == 4 and ChoppingBlock.firewood_for("clean", 2) == 5 and ChoppingBlock.firewood_for("glancing", 5) == 2 and ChoppingBlock.firewood_for("miss", 0) == 0, "yields")
+	check(ChoppingBlock.streak_after("clean", 1) == 2 and ChoppingBlock.streak_after("glancing", 4) == 0 and ChoppingBlock.streak_after("miss", 4) == 0, "streak rules")
+	check(GameState.ITEMS.has("firewood") and BreadOven.stoke_amount("firewood") > BreadOven.stoke_amount("hay") and BreadOven.stoke_amount("firewood") < BreadOven.stoke_amount("wood"), "firewood stokes between hay and wood")
+	game.add_item("firewood", 2)
+	check(BreadOven.fuel_item(game, 0.1) == "firewood" and BreadOven.fuel_item(game, 0.6) == "firewood", "firewood is used when it is all you hold")
+	game.add_item("wood", 1)
+	game.add_item("hay", 1)
+	check(BreadOven.fuel_item(game, 0.1) == "wood" and BreadOven.fuel_item(game, 0.6) == "hay", "cold fire wants wood, warm fire wants hay first")
+	game.remove_item("firewood", 2)
+	game.remove_item("hay", 1)
+	cb.use(game)
+	check(cb.standing and game.count("wood") == 0, "a log is stood up and spent")
+	cb._t = 0.5
+	cb.streak = 2
+	cb._land("clean")
+	check(not cb.standing and cb.chopped == 5 and cb.streak == 3, "clean split with a streak pays 5")
+	cb.standing = true
+	for i in ChoppingBlock.MAX_MISSES:
+		cb._land("miss")
+	check(not cb.standing and cb.streak == 0, "three misses and the log hops off")
+	var again := ChoppingBlock.new()
+	again.from_dict({"chopped": -9, "streak": 500})
+	check(again.chopped == 0 and again.streak == 99, "saved data is cleaned")
+	check(ChoppingBlock.in_yard(ChoppingBlock.SPOT.x, ChoppingBlock.SPOT.z) and not Meadow.spot_ok(ChoppingBlock.SPOT.x, ChoppingBlock.SPOT.z), "no grass on the block")
+	for other in [HaySilo.SPOT, CheesePress.SPOT, BreadOven.SPOT, StewPot.SPOT, JarShelf.SPOT, PickleKeg.SPOT]:
+		check(Vector2(other.x - ChoppingBlock.SPOT.x, other.z - ChoppingBlock.SPOT.z).length() > 4.0, "block keeps clear of other machines")
+	again.free()
 	host.queue_free()
 	return true
 

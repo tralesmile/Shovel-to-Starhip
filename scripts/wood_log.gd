@@ -102,6 +102,9 @@ func _ready() -> void:
 	if item_id == "hay":
 		_build_hay()
 		return
+	if item_id == "firewood":
+		_build_firewood()
+		return
 	if item_id == "sunmint":
 		_build_herb()
 		return
@@ -382,6 +385,33 @@ func _build_hay() -> void:
 		straw.rotation = Vector3(0, 0.1 * sin(k * 2.1), 0.07 * cos(k * 1.7))
 		add_child(straw)
 	add_child(Art.box(Vector3(0.07, 0.23, 0.25), Color(0.78, 0.3, 0.22)))
+
+
+## A split log: a three-sided wedge, bark on the curve, pale grain on the cut face.
+func _build_firewood() -> void:
+	mass = 0.6
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.11
+	cyl.height = 0.5
+	cs.shape = cyl
+	add_child(cs)
+	var wedge := CylinderMesh.new()
+	wedge.top_radius = 0.12
+	wedge.bottom_radius = 0.13
+	wedge.height = 0.5
+	wedge.radial_segments = 3
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Art.WOOD.darkened(0.15)
+	bm.roughness = 1.0
+	wedge.material = bm
+	var mi := MeshInstance3D.new()
+	mi.mesh = wedge
+	add_child(mi)
+	for s in [-1.0, 1.0]:
+		var cap := Art.cylinder(0.09, 0.09, 0.02, Art.WOOD.lightened(0.45), 3)
+		cap.position.y = 0.25 * s
+		add_child(cap)
 
 
 ## A sprig of Sunmint: a fan of leaves with a sunny bud.
