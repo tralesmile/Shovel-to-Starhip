@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_fuel", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7860,4 +7860,25 @@ func test_hoof_prints() -> bool:
 	var r := MudTracks.trot(null, 0.0, 3.0, 0.1, 0.0, 1.0, 0)
 	check(not r["stepped"], "no node, no print")
 	t.queue_free()
+	return true
+
+
+func test_campfire_fuel() -> bool:
+	check(CampfireSpot.burn_scale(0.0) == 0.0 and CampfireSpot.burn_scale(100.0) == 1.0, "burn scale spans 0..1")
+	check(CampfireSpot.burn_scale(22.5) > 0.4 and CampfireSpot.burn_scale(22.5) < 0.6, "burn scale ramps over 45 s")
+	check(not CampfireSpot.can_cook(0.0) and CampfireSpot.can_cook(1.0), "no fuel, no cooking")
+	check(CampfireSpot.fuel_in({"hay": 2, "firewood": 1}) == "firewood", "firewood is preferred")
+	check(CampfireSpot.fuel_in({"wood": 1, "hay": 1}) == "hay", "hay before building wood")
+	check(CampfireSpot.fuel_in({"stone": 3}) == "", "stone is not fuel")
+	check(CampfireSpot.add_fuel(10.0, "firewood") == 85.0, "firewood adds 75 s")
+	check(CampfireSpot.add_fuel(295.0, "firewood") == CampfireSpot.FUEL_MAX, "fuel is capped")
+	check(CampfireSpot.add_fuel(5.0, "stone") == 5.0, "unknown item adds nothing")
+	check(CampfireSpot.light_scale(0.0) > 0.1 and CampfireSpot.light_scale(0.0) < CampfireSpot.light_scale(50.0), "coals glow dimly")
+	var c := CampfireSpot.new()
+	root.add_child(c)
+	check(c.fuel == CampfireSpot.FUEL_START, "new fires start with fuel")
+	c.fuel = 0.0
+	c._process(0.1)
+	check(c.fuel == 0.0, "fuel never goes negative")
+	c.queue_free()
 	return true

@@ -548,3 +548,5 @@ Weakest vs comparables: station tiers felt flat and chop/hit debris was thin. Ap
 Weakest part vs Stardew/Valheim/Core Keeper: the world barely remembers you; Valheim and Terraria-likes leave trails and Godot's Decal node suits ground marks. Sources: https://docs.godotengine.org/en/4.7/tutorials/3d/using_decals.html | https://itch.io/blog/1059831/making-a-game-feel-juicy-with-simple-effects
 - [x] APPLIED run 62: MudTracks ring-buffer MultiMesh boot prints (one draw call) that dry and fade with the weather, squelch SFX and mud flicks, wet-ground car ruts.
 - [ ] Hoof and wheel prints for goat, cart and barrow in mud; mud sticking to boots (muddier prints for a while); snow variant; stew pot over the campfire; zipline cargo.
+
+- [ ] Rain douses the campfire (steam hiss, coals), a lean-to roof keeps it lit; firewood fuels the furnace too. Sources: https://terraria.wiki.gg/wiki/Campfires , https://godotengine.org/article/improvements-gpuparticles-godot-40 (CAMPFIRE FUEL DONE v1 2026-12-03 run 65)

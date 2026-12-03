@@ -7,6 +7,10 @@ var _flame: CPUParticles3D
 var _smoke: CPUParticles3D
 var _light: OmniLight3D
 var _embers: CPUParticles3D
+const FUEL_MAX := 300.0
+const FUEL_START := 150.0
+const FUEL_ITEMS := {"firewood": 75.0, "hay": 20.0, "wood": 45.0}   ## seconds of burn per item
+var fuel := FUEL_START
 var _pop_t := 1.5
 var _t := 0.0
 var _cooking: Array = []   ## seconds left per item being roasted (output ids in _out)
@@ -42,6 +46,34 @@ static func raw_in(inv: Dictionary) -> String:
 	return ""
 
 
+## Pure (tested): 0 = cold coals, 1 = roaring. Flames shrink over the last 45 s of fuel.
+static func burn_scale(f: float) -> float:
+	return clampf(f / 45.0, 0.0, 1.0)
+
+
+## Pure (tested): the fire only cooks while it has fuel.
+static func can_cook(f: float) -> bool:
+	return f > 0.0
+
+
+## Pure (tested): best fuel item the player holds (firewood, then hay, then wood), or "".
+static func fuel_in(inv: Dictionary) -> String:
+	for id in ["firewood", "hay", "wood"]:
+		if int(inv.get(id, 0)) > 0:
+			return id
+	return ""
+
+
+## Pure (tested): fuel after adding one item, capped at FUEL_MAX.
+static func add_fuel(f: float, id: String) -> float:
+	return minf(FUEL_MAX, f + float(FUEL_ITEMS.get(id, 0.0)))
+
+
+## Pure (tested): light energy multiplier; coals still glow a little.
+static func light_scale(f: float) -> float:
+	return lerpf(0.18, 1.0, burn_scale(f))
+
+
 func _ready() -> void:
 	_flame = FX.emitter(self, Color(1.0, 0.62, 0.15), 28, 0.7, 0.14, Vector3(0.12, 0.02, 0.12), Vector3(0, 2.2, 0), true, "sphere")
 	_flame.position.y = 0.2
@@ -68,6 +100,14 @@ func _ready() -> void:
 
 func get_prompt(game: GameState) -> String:
 	var raw := raw_in(game.inventory)
+	var fi := fuel_in(game.inventory)
+	if fi != "" and (fuel < 60.0 or raw == ""):
+		if fuel < FUEL_MAX - 10.0:
+			return "[E] Feed the fire (%s)" % GameState.ITEMS[fi]["name"]
+	if not can_cook(fuel):
+		return "Cold coals. Bring firewood to relight."
+	if raw != "" and fuel < 60.0:
+		return "[E] Roast %s (fire is low!)" % GameState.ITEMS[raw]["name"]
 	if raw != "":
 		return "[E] Roast %s over the fire" % GameState.ITEMS[raw]["name"]
 	if _cooking.size() > 0:
@@ -77,6 +117,20 @@ func get_prompt(game: GameState) -> String:
 
 func interact(game: GameState) -> void:
 	var raw := raw_in(game.inventory)
+	var fi := fuel_in(game.inventory)
+	if fi != "" and (fuel < 60.0 or raw == "") and fuel < FUEL_MAX - 10.0:
+		var was_out := not can_cook(fuel)
+		game.remove_item(fi, 1)
+		fuel = add_fuel(fuel, fi)
+		Sfx.play_on(self, "thud", 0.8)
+		FX.burst(self, global_position + Vector3(0, 0.5, 0), Color(1.0, 0.7, 0.2), 16, 0.05, 3.4, -3.0, "sphere", 60.0, true)
+		if _light != null:
+			_light.light_energy *= 2.0
+		game.say("Whoomph! The fire roars back." if was_out else "Crackle! Fed the fire.")
+		return
+	if not can_cook(fuel):
+		game.say("Cold coals. Firewood would fix that.")
+		return
 	if raw == "":
 		game.say("You warm your hands. Toasty.")
 		return
@@ -90,8 +144,17 @@ func interact(game: GameState) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	fuel = maxf(0.0, fuel - delta)
+	var bs := burn_scale(fuel)
+	if _flame != null:
+		_flame.emitting = bs > 0.02
+		_flame.scale = Vector3.ONE * (0.4 + 0.6 * bs)
+	if _smoke != null:
+		_smoke.emitting = fuel > 0.0
+	if _embers != null:
+		_embers.emitting = bs > 0.15
 	if _light != null:
-		_light.light_energy = flicker(_t)
+		_light.light_energy = flicker(_t) * light_scale(fuel)
 	if _embers != null:
 		var w := 0.5 + 0.5 * sin(_t * 0.37) * sin(_t * 0.91)   # gusty breeze
 		_embers.gravity = Vector3(ember_drift(w), 1.1, ember_drift(w) * 0.4)
@@ -102,6 +165,8 @@ func _process(delta: float) -> void:
 		Sfx.play_on(self, "tick", randf_range(0.8, 1.4))
 		if _light != null:
 			_light.light_energy *= 1.5
+	if not can_cook(fuel):
+		return
 	for i in range(_cooking.size() - 1, -1, -1):
 		_cooking[i] -= delta
 		if _cooking[i] <= 0.0:
