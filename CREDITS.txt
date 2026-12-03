@@ -22,3 +22,5 @@ Run 44 (2026-12-01): Soapbox Garage part models, pad, ramp, hologram, blueprint 
 Run 46 (2026-12-01): puddle, road-film, splash-ring and rainbow shaders, the Rain Barrel model, and the rain loop and splosh sounds are original code-built work. No third-party assets added; no code copied from the research links.
 
 Run 48 (2026-12-01): Goat Cart model, folk-art cart_paint shader, harness and bell, and the bell jingle sound are original code-built work; sounds reuse the procedural synth. No third-party assets added; no code copied from the research links.
+
+Run 60: Stew Pot uses only code-built meshes and an original shader (no external assets).

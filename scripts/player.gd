@@ -990,6 +990,8 @@ func eat_food() -> String:
 	Game.remove_item(id, 1)
 	var f: Dictionary = FoodBuffs.FOODS[id]
 	Game.buffs = FoodBuffs.add_buff(Game.buffs, f["kind"], f["secs"])
+	if str(f.get("kind2", "")) != "":
+		Game.buffs = FoodBuffs.add_buff(Game.buffs, str(f["kind2"]), f["secs"])
 	Game.say("%s: %s" % [f["name"], f["line"]])
 	_squash = 1.18   # big gulp
 	Sfx.play_on(self, "squeak" if f["kind"] == "" else "chime", 1.0 + randf() * 0.2)

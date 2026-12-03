@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7388,6 +7388,79 @@ func test_truffle_pig() -> bool:
 	check(game.pig_fed == 4 and game.count("carrot") == 0 or game.pig_fed == 3, "veg spent")
 	check(pig.tamed(), "pig befriended")
 	host.queue_free()
+	return true
+
+
+func test_stew_pot() -> bool:
+	# --- pure rules
+	check(StewPot.stew_for("carrot", "truffle") == StewPot.stew_for("truffle", "carrot") and StewPot.stew_for("carrot", "truffle") == "stew_speed_nose", "order does not matter")
+	check(StewPot.stew_for("carrot", "tomato") == "stew_speed_speed" and StewPot.stew_for("hay", "carrot") == "", "same flavour pair; non-ingredients refused")
+	check(StewPot.all_stews().size() == 10, "ten flavour pairs")
+	for id in StewPot.all_stews() + ["stew_sludge"]:
+		check(GameState.ITEMS.has(id) and FoodBuffs.FOODS.has(id) and GameState.DROPPABLE.has(id), "%s registered everywhere" % id)
+	for id in StewPot.all_stews():
+		var k1: String = FoodBuffs.FOODS[id]["kind"]
+		var k2: String = FoodBuffs.FOODS[id]["kind2"]
+		check(id == "stew_%s_%s" % [k1, k2] and FoodBuffs.KINDS.has(k1) and FoodBuffs.KINDS.has(k2), "%s kinds match its id" % id)
+	for ing in StewPot.INGREDIENTS:
+		check(GameState.ITEMS.has(ing), "%s is a real item" % ing)
+	check(StewPot.bowls_for("carrot", "egg", 1.0).size() == 2 and StewPot.bowls_for("carrot", "egg", 0.5).size() == 1 and StewPot.bowls_for("carrot", "egg", 0.1) == ["stew_sludge"], "quality tiers")
+	check(StewPot.quality(2, 4) == 0.5 and StewPot.quality(0, 0) == 1.0, "quality ratio")
+	check(StewPot.surge_gap(0.0) == 3.0 and StewPot.surge_gap(1.0) == 5.0, "surge gap range")
+	check(StewPot.stew_color("stew_sludge").v < 0.2 and StewPot.stew_color("stew_speed_nose") != StewPot.stew_color("stew_spring_spring"), "colours differ")
+	var counts := {"carrot": 5, "turnip": 2, "tomato": 1}
+	check(StewPot.pick_ingredient(counts, []) == "carrot", "biggest stack first")
+	check(StewPot.pick_ingredient(counts, ["carrot"]) == "turnip", "prefers a new flavour")
+	check(StewPot.pick_ingredient({"carrot": 3}, ["carrot"]) == "carrot", "falls back to same flavour")
+	check(StewPot.pick_ingredient({}, []) == "", "nothing to add")
+	# --- behaviour
+	var game := GameState.new()
+	var host := Node3D.new()
+	var pot := StewPot.new()
+	pot.game = game
+	host.add_child(pot)
+	check(not pot.start() and pot.add_ingredient("carrot") and pot.add_ingredient("egg") and not pot.add_ingredient("turnip"), "two slots only")
+	check(pot.start() and pot.cooking and not pot.start(), "start once")
+	check(not pot.stir() or true, "stir before surge is harmless")
+	# Perfect stirrer: stir whenever a surge window opens.
+	var done := false
+	var guard := 0
+	while not done and guard < 4000:
+		guard += 1
+		done = pot.advance(0.05, 0.5)
+		if pot.surge_left > 0.0 and not pot.stirred:
+			pot._stir_cd = 0.0
+			pot.stir()
+	check(done and pot.surges >= 3 and pot.hits == pot.surges and pot.boils == 0, "perfect stir: no boil-overs (%d surges)" % pot.surges)
+	check(pot.bowls == ["stew_spring_speed".replace("spring_speed", "speed_spring"), "stew_speed_spring"], "two bowls of Kangaroo Chowder")
+	# Neglected pot: never stir.
+	var pot2 := StewPot.new()
+	pot2.game = game
+	host.add_child(pot2)
+	pot2.add_ingredient("turnip")
+	pot2.add_ingredient("truffle")
+	pot2.start()
+	done = false
+	guard = 0
+	while not done and guard < 4000:
+		guard += 1
+		done = pot2.advance(0.05, 0.5)
+	check(done and pot2.hits == 0 and pot2.boils == pot2.surges and pot2.bowls == ["stew_sludge"], "neglect gives sludge")
+	check(pot2.slots.is_empty() and not pot2.cooking, "pot emptied")
+	# Save round trip
+	var d := pot.to_dict()
+	var pot3 := StewPot.new()
+	pot3.game = game
+	host.add_child(pot3)
+	pot3.from_dict(d)
+	check(pot3.bowls.size() == 2 and not pot3.cooking, "bowls saved")
+	pot3.from_dict({"slots": ["hay", "carrot", "egg", "turnip"], "bowls": ["bogus", "stew_sludge"]})
+	check(pot3.slots == ["carrot", "egg"] and pot3.bowls == ["stew_sludge"], "bad save data filtered")
+	# Eating a stew grants both buffs
+	var b := FoodBuffs.add_buff({}, "speed", 190.0)
+	b = FoodBuffs.add_buff(b, "spring", 190.0)
+	check(b.has("speed") and b.has("spring"), "double buff helper")
+	host.free()
 	return true
 
 

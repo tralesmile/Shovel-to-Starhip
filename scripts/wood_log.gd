@@ -87,6 +87,9 @@ func _ready() -> void:
 	if item_id in ["truffle_omelette", "truffle_souffle"]:
 		_build_omelette()
 		return
+	if item_id.begins_with("stew_"):
+		_build_stew_bowl()
+		return
 	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
 		_build_loaf()
 		return
@@ -611,6 +614,8 @@ func chop_into_planks() -> int:
 
 ## Pure (tested): chunk colour for a drop item (alpha 0 = plain log).
 static func drop_color(id: String) -> Color:
+	if id.begins_with("stew_"):
+		return StewPot.stew_color(id)
 	match id:
 		"rabbit_meat": return Color(0.9, 0.42, 0.45)
 		"rabbit_pelt": return Color(0.78, 0.7, 0.6)
@@ -671,7 +676,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "truffle_omelette", "truffle_souffle", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+	return id in ["goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "truffle_omelette", "truffle_souffle", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge"]
 
 
 ## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.
@@ -727,6 +732,33 @@ func _build_omelette() -> void:
 		var gl := Art.sphere(0.035, Color(1.0, 0.97, 0.7), 4, 6)
 		gl.position = Vector3(-0.07, 0.2, 0.05)
 		add_child(gl)
+
+
+## A clay bowl of stew: a coloured surface, a few floating veg bits and a steam wisp. Sludge is black and lumpy.
+func _build_stew_bowl() -> void:
+	mass = 0.5
+	angular_damp = 3.0
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = 0.2
+	sh.height = 0.16
+	cs.shape = sh
+	add_child(cs)
+	var col := drop_color(item_id)
+	var bowl := Art.cylinder(0.2, 0.12, 0.14, Color(0.72, 0.5, 0.34), 14)
+	bowl.position.y = 0.07
+	add_child(bowl)
+	var soup := Art.cylinder(0.17, 0.17, 0.02, col, 14)
+	soup.position.y = 0.145
+	add_child(soup)
+	for k in 4:
+		var a := k * 1.7 + 0.4
+		var bit := Art.sphere(0.03, col.lightened(0.3) if item_id != "stew_sludge" else Color(0.05, 0.05, 0.05), 4, 6)
+		bit.position = Vector3(cos(a) * 0.09, 0.16, sin(a) * 0.09)
+		add_child(bit)
+	if item_id != "stew_sludge":
+		var steam := FX.emitter(self, Color(1, 1, 1, 0.35), 5, 1.0, 0.05, Vector3(0.06, 0.01, 0.06), Vector3(0, 0.6, 0), true, "sphere")
+		steam.position = Vector3(0, 0.2, 0)
 
 
 func _build_roast_veg() -> void:

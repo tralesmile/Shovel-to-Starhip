@@ -15,6 +15,17 @@ const FOODS := {
 	"roast_venison": {"name": "Roast Venison", "kind": "stamina", "secs": 260.0, "line": "Fancy meat. Your stomach salutes."},
 	"truffle_omelette": {"name": "Truffle Omelette", "kind": "nose", "secs": 240.0, "line": "Your nose is now a very small, very keen pig. Things drift towards you."},
 	"truffle_souffle": {"name": "Golden Truffle Souffle", "kind": "nose", "secs": 420.0, "line": "Gold on your tongue! Your nose could find a coin in a haystack in a hurricane."},
+	"stew_speed_speed": {"name": "Sprinter's Broth", "kind": "speed", "kind2": "speed", "secs": 330.0, "line": "Two flavours, one bowl: speed and speed at once."},
+	"stew_speed_stamina": {"name": "Marathon Stew", "kind": "speed", "kind2": "stamina", "secs": 190.0, "line": "Two flavours, one bowl: speed and stamina at once."},
+	"stew_speed_spring": {"name": "Kangaroo Chowder", "kind": "speed", "kind2": "spring", "secs": 190.0, "line": "Two flavours, one bowl: speed and spring at once."},
+	"stew_speed_nose": {"name": "Bloodhound Broth", "kind": "speed", "kind2": "nose", "secs": 190.0, "line": "Two flavours, one bowl: speed and nose at once."},
+	"stew_stamina_stamina": {"name": "Ox Stew", "kind": "stamina", "kind2": "stamina", "secs": 330.0, "line": "Two flavours, one bowl: stamina and stamina at once."},
+	"stew_stamina_spring": {"name": "Trampoline Hotpot", "kind": "stamina", "kind2": "spring", "secs": 190.0, "line": "Two flavours, one bowl: stamina and spring at once."},
+	"stew_stamina_nose": {"name": "Truffle Hunter's Stew", "kind": "stamina", "kind2": "nose", "secs": 190.0, "line": "Two flavours, one bowl: stamina and nose at once."},
+	"stew_spring_spring": {"name": "Boing Bisque", "kind": "spring", "kind2": "spring", "secs": 330.0, "line": "Two flavours, one bowl: spring and spring at once."},
+	"stew_spring_nose": {"name": "Hopping Hound Soup", "kind": "spring", "kind2": "nose", "secs": 190.0, "line": "Two flavours, one bowl: spring and nose at once."},
+	"stew_nose_nose": {"name": "Pig's Dream Bisque", "kind": "nose", "kind2": "nose", "secs": 330.0, "line": "Two flavours, one bowl: nose and nose at once."},
+	"stew_sludge": {"name": "Scorched Sludge", "kind": "", "secs": 0.0, "line": "It tastes like regret and smoke. Gran would have eaten it anyway."},
 	"charcoal_loaf": {"name": "Charcoal Brick", "kind": "", "secs": 0.0, "line": "Crunch. That was a mistake. Your teeth hurt."},
 }
 const MAX_SECS := 600.0

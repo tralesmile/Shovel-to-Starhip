@@ -27,3 +27,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 58 note) Truffle Pig untested by hand: `-- --pig` gives 3 carrots; Pigsley is west of the farm near the pond path. Offer veg with [E] x3, then follow her snuffling; the truffle pops out of the dig. Check she does not wander onto the road and the campfire embers look good at dusk.
 
 (Run 59 note) Truffle dishes and muddy Pigsley untested by hand: `-- --pig` for veg, then on a rainy day (or after rain, ground still wet) watch Pigsley flop into a mud wallow, roll, shake, and look caked; she digs a bit faster. Cook her truffle at the workbench (truffle + 2 eggs), press [Y] to eat: loose pick-ups should drift to you from further away (Truffle Nose). Check the mud looks like mud, not a rash.
+
+(Run 60 note) Stew Pot untested by hand: `-- --stew` gives ingredients; the pot is just west of the Cheese Press by the farm fence. [E] adds two ingredients, [E] starts simmering, tap [E] only when the rim flashes gold (prompt says STIR NOW). Check the surge window (1.4 s) feels fair, the ladled bowls pick up, [Y] eats and shows two buffs, and the pot does not clip the silo/fence.

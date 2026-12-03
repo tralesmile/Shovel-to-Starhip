@@ -64,6 +64,10 @@ func _run() -> void:
 		await _oven_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=s1")):
+		await _stew_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=c1")):
 		await _cheese_shots(p)
 		get_tree().quit()
@@ -4272,3 +4276,35 @@ func _pig_mud_shots(p: Player, pig: TrufflePig, look: Callable) -> void:
 	pig.rig.rotation.z = 1.2
 	pig.rig.position.y = -0.18
 	await look.call("g6_wallow.png")
+
+
+## Stew Pot shots (use --only=s1,s2,s3,s4): empty, two ingredients, surge, boil-over splat.
+func _stew_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var pot := main.get_node("StewPot") as StewPot
+	p.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	main.add_child(cam)
+	var look := func(file: String):
+		if not _wanted(file):
+			return
+		Game.time_of_day = 0.78
+		cam.make_current()
+		cam.global_position = pot.global_position + Vector3(1.2, 3.3, 2.4)
+		cam.look_at(pot.global_position + Vector3(0, 1.3, 0), Vector3.UP)
+		await _wait(10)
+		await _shot(file)
+	await _wait(4)
+	await look.call("s1_empty.png")
+	pot.add_ingredient("carrot")
+	pot.add_ingredient("truffle")
+	await look.call("s2_loaded.png")
+	pot.start()
+	pot.set_physics_process(false)
+	pot.advance(3.0, 0.5)
+	await look.call("s3_surge.png")
+	pot.advance(2.0, 0.5)
+	pot._boil_over()
+	await look.call("s4_boilover.png")

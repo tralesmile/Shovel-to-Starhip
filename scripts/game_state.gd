@@ -149,6 +149,17 @@ const ITEMS := {
 	"truffle": {"name": "Wallow Truffle", "buy": 0, "sell": 40},
 	"golden_truffle": {"name": "Golden Truffle", "buy": 0, "sell": 160},
 	"truffle_omelette": {"name": "Truffle Omelette", "buy": 0, "sell": 130},
+	"stew_speed_speed": {"name": "Sprinter's Broth", "buy": 0, "sell": 70},
+	"stew_speed_stamina": {"name": "Marathon Stew", "buy": 0, "sell": 95},
+	"stew_speed_spring": {"name": "Kangaroo Chowder", "buy": 0, "sell": 95},
+	"stew_speed_nose": {"name": "Bloodhound Broth", "buy": 0, "sell": 95},
+	"stew_stamina_stamina": {"name": "Ox Stew", "buy": 0, "sell": 70},
+	"stew_stamina_spring": {"name": "Trampoline Hotpot", "buy": 0, "sell": 95},
+	"stew_stamina_nose": {"name": "Truffle Hunter's Stew", "buy": 0, "sell": 95},
+	"stew_spring_spring": {"name": "Boing Bisque", "buy": 0, "sell": 70},
+	"stew_spring_nose": {"name": "Hopping Hound Soup", "buy": 0, "sell": 95},
+	"stew_nose_nose": {"name": "Pig's Dream Bisque", "buy": 0, "sell": 70},
+	"stew_sludge": {"name": "Scorched Sludge", "buy": 0, "sell": 1},
 	"truffle_souffle": {"name": "Golden Truffle Souffle", "buy": 0, "sell": 420},
 	"boar_bristle": {"name": "Boar Bristle", "buy": 0, "sell": 22},
 	"venison": {"name": "Venison", "buy": 0, "sell": 30},
@@ -580,7 +591,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore"]
+const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).
