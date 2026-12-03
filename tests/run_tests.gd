@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7755,6 +7755,29 @@ func test_flour_mill() -> bool:
 	check(idx >= 0 and game.can_craft(idx) and game.craft(idx) and game.count("loaf") == 1 and game.count("flour") == 0, "bake a loaf")
 	check(FlourMill.STONE_SHADER != null, "shader loads")
 	host.queue_free()
+	return true
+
+
+func test_mud_tracks() -> bool:
+	check(MudTracks.softness(0.0, false, 0.0) == 0.0, "dry ground is firm")
+	check(MudTracks.softness(1.0, false, 0.0) == 1.0, "soaked ground is deep mud")
+	check(MudTracks.softness(1.0, true, 0.0) == 0.0, "roads never take prints")
+	check(MudTracks.softness(1.0, false, 0.4) == 0.0, "standing water never takes prints")
+	check(MudTracks.softness(0.6, false, 0.0) > MudTracks.softness(0.4, false, 0.0), "wetter is softer")
+	check(MudTracks.stride(10.0) > MudTracks.stride(1.0), "sprint strides are longer")
+	check(not MudTracks.leaves_print(0.05, 5.0, false) and not MudTracks.leaves_print(0.8, 0.1, false) and not MudTracks.leaves_print(0.8, 5.0, true), "no print when firm, still or airborne")
+	check(MudTracks.leaves_print(0.8, 5.0, false), "boots print in mud")
+	check(MudTracks.print_scale(1.0, 20.0) > MudTracks.print_scale(0.2, 1.0), "sprints dig bigger prints")
+	check(MudTracks.fade_for(0.0, 0.0) == 1.0 and MudTracks.fade_for(MudTracks.LIFE, 0.0) == 0.0, "prints fade with age")
+	check(MudTracks.fade_for(1.0, 1.0) == 0.0, "prints vanish on dry ground")
+	check(MudTracks.car_rutting(0.8, 0.0, 6.0) and not MudTracks.car_rutting(0.8, 0.12, 6.0) and not MudTracks.car_rutting(0.2, 0.0, 6.0) and not MudTracks.car_rutting(0.8, 0.0, 0.5), "car ruts only off-road, wet and rolling")
+	check(MudTracks.squelch(1.0)["loud"] and not MudTracks.squelch(0.2)["loud"] and MudTracks.squelch(1.0)["pitch"] < MudTracks.squelch(0.2)["pitch"], "deep mud squelches lower")
+	var t := MudTracks.new()
+	root.add_child(t)
+	for i in MudTracks.CAPACITY + 20:
+		t.stamp(Vector3(i, 0, 0), 0.0, 0.8, 4.0)
+	check(t.used == MudTracks.CAPACITY and t.multimesh.visible_instance_count == MudTracks.CAPACITY, "ring buffer caps at capacity")
+	check(MudTracks.for_tree(root.get_tree(), root) == t, "one shared MudTracks per scene")
 	return true
 
 

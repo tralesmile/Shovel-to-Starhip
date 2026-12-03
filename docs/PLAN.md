@@ -159,7 +159,7 @@ Weakest part vs comparables: rain was only falling streaks, grey light and water
 - [x] APPLIED run 46: weather leaves a physical trace (puddles that fill and dry, wet ground, rainbow) and changes movement (belly slides, splashes, less tyre grip). Shaders were written from scratch; no code copied from the links.
 - [x] APPLIED run 47: World map with fog of war, auto-pinned landmarks and player pins (second weakest part: finding things).
 - [ ] Weather that changes other systems: rain-only fish, animals sheltering, townsfolk with umbrellas, snow or windy days.
-- [ ] Footprints and wheel ruts in wet mud; mud that sticks to cart wheels; a mud section on the Derby track.
+- [ ] (FOOTPRINTS + CAR RUTS DONE v1 2026-12-03 run 62: boots press lipped, fading prints into rain-soft ground with squelch and mud flicks; cars cut dirt ruts off-road when wet) Footprints and wheel ruts in wet mud; mud that sticks to cart wheels; a mud section on the Derby track.
 - [ ] Wellington Boots (bigger splashes, no skid) and a bucket to carry puddle water to the plots.
 - [ ] Belly-slide time trial or bowling lane with scores; the goat joining in.
 
@@ -532,3 +532,9 @@ Weakest part vs comparables: gathered materials had nowhere to GO. Valheim/Core 
 Weakest vs comparables: station tiers felt flat and chop/hit debris was thin. Applied: Anvil tier + directional wood chips.
 - Terraria/Core Keeper station tiers: https://terraria.wiki.gg/wiki/Pre-Hardmode_Anvil , https://supercraft.host/wiki/core-keeper/gear-progression-crafting
 - Godot particle debris/collision: https://docs.godotengine.org/en/4.7/tutorials/3d/particles/index.html , https://docs.godotengine.org/en/4.5/tutorials/3d/particles/collision.html (idea: GPUParticles3D collision for chips that bounce on terrain)
+
+
+### Research backlog 2026-12-03 (run 62; 2 searches returned links only)
+Weakest part vs Stardew/Valheim/Core Keeper: the world barely remembers you; Valheim and Terraria-likes leave trails and Godot's Decal node suits ground marks. Sources: https://docs.godotengine.org/en/4.7/tutorials/3d/using_decals.html | https://itch.io/blog/1059831/making-a-game-feel-juicy-with-simple-effects
+- [x] APPLIED run 62: MudTracks ring-buffer MultiMesh boot prints (one draw call) that dry and fade with the weather, squelch SFX and mud flicks, wet-ground car ruts.
+- [ ] Hoof and wheel prints for goat, cart and barrow in mud; mud sticking to boots (muddier prints for a while); snow variant; stew pot over the campfire; zipline cargo.

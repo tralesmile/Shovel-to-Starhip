@@ -690,7 +690,7 @@ func _update_trails(delta: float, handbrake: bool, steer_input: float) -> void:
 	var here := global_position
 	var road := CarPhysics.road_height(here.x, here.z)
 	var hard_stop := handbrake and absf(speed) > 7.0
-	var marking := is_on_floor() and (sliding or hard_stop)
+	var marking := is_on_floor() and (sliding or hard_stop or MudTracks.car_rutting(_wetness(), road, speed))
 	if skids != null:
 		var left := Vector3(cos(heading), 0, -sin(heading))
 		var fwd := Vector3(sin(heading), 0, cos(heading))
@@ -760,3 +760,9 @@ class CarSeat extends Interactable:
 		var p = get_tree().get_first_node_in_group("player")
 		if p:
 			p.enter_car(car)
+
+
+## How rain-soaked the ground is (0 when there is no game node, as in tests).
+func _wetness() -> float:
+	var g := get_node_or_null("/root/Game") as GameState
+	return g.ground_wet if g != null else 0.0

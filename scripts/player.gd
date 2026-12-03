@@ -2047,6 +2047,7 @@ func _physics_process(delta: float) -> void:
 
 	_belly_tick(delta)
 	_puddle_steps(delta)
+	_mud_steps(delta)
 	_belly_pose(delta)
 	_update_animation(delta)
 	var flat_speed := Vector2(velocity.x, velocity.z).length()
@@ -2211,6 +2212,37 @@ func _puddle_steps(delta: float) -> void:
 			if speed > 6.0:
 				SplashFx.soak(get_tree(), Game, global_position, 1.2)
 	_was_in_water = inside
+
+
+## Boots press prints into soft, rain-wet ground (and squelch when it is really boggy).
+var _mud_dist := 0.0
+var _mud_foot := 1.0
+
+
+func _mud_steps(delta: float) -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var outdoors := absf(global_position.x) < Wet.MAP_EXTENT * 0.5 and absf(global_position.z) < Wet.MAP_EXTENT * 0.5
+	if not outdoors or mount != null or belly or Police.is_hidden(global_position):
+		return
+	var soft := MudTracks.softness(Game.ground_wet, CarPhysics.road_height(global_position.x, global_position.z) > 0.0, Game.water_depth(global_position))
+	if not MudTracks.leaves_print(soft, speed, not is_on_floor()):
+		_mud_dist = 0.0
+		return
+	_mud_dist += speed * delta
+	if _mud_dist < MudTracks.stride(speed):
+		return
+	_mud_dist = 0.0
+	_mud_foot = -_mud_foot
+	var yaw := _model.rotation.y
+	var side := Vector3(cos(yaw), 0, -sin(yaw)) * 0.14 * _mud_foot
+	var at := global_position + side
+	at.y = Terrain.height_at(at.x, at.z)
+	MudTracks.for_tree(get_tree(), get_parent()).stamp(at, yaw, soft, speed)
+	var sq := MudTracks.squelch(soft)
+	if sq["loud"]:
+		Sfx.play_on(self, "splosh", sq["pitch"])
+		if speed > 5.0:
+			FX.burst(get_parent(), at + Vector3(0, 0.05, 0), Color(0.3, 0.2, 0.1), 5, 0.07, 2.2, -9.0, "sphere", 70.0)
 
 
 ## Landing in a puddle. Returns true if there was water to stomp.
