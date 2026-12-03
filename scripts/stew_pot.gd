@@ -51,6 +51,10 @@ var _fire: CPUParticles3D
 var _steam: CPUParticles3D
 var _splat: CPUParticles3D
 var _light: OmniLight3D
+var _lid: Node3D
+var _lid_hop := 0.0
+var _puff: CPUParticles3D
+var _puff_cd := 0.0
 var _boil_vis := 0.0
 
 
@@ -354,6 +358,7 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("boil", _boil_vis)
 		_mat.set_shader_parameter("surge", 1.0 if surge_left > 0.0 else 0.0)
 	_shake = maxf(0.0, _shake - delta * 2.5)
+	_update_lid(delta)
 	var rattle := (0.03 if surge_left > 0.0 else 0.0) + 0.05 * _shake
 	_pot.position = Vector3(sin(Time.get_ticks_msec() * 0.05) * rattle, 0.0, cos(Time.get_ticks_msec() * 0.043) * rattle)
 	_pot.scale = Vector3.ONE * (1.0 + 0.03 * _boil_vis * sin(Time.get_ticks_msec() * 0.012))
@@ -364,6 +369,30 @@ func _process(delta: float) -> void:
 	_fire.amount = 14 if surge_left <= 0.0 else 26
 	_steam.emitting = lit
 	_light.light_energy = (0.6 + 1.6 * _boil_vis) * (0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.03)) if lit else 0.15
+
+
+## The lid sits on the pot and CLATTERS on a spring: a steady tick while it boils, a big hop and a
+## steam puff on every surge. Lid height = lid_lift(); pure so tests can run it.
+static func lid_lift(boil: float, surging: bool, t: float) -> float:
+	var base := 0.015 * boil * absf(sin(t * 17.0))
+	return base + (0.11 * absf(sin(t * 23.0)) if surging else 0.0)
+
+
+func _update_lid(delta: float) -> void:
+	if _lid == null:
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	var lit := cooking or not slots.is_empty()
+	var open := 0.3 if cooking else (1.1 if lit else 0.9)   # radians the lid is propped up
+	var lift := lid_lift(_boil_vis, surge_left > 0.0, t)
+	_lid_hop = maxf(0.0, _lid_hop - delta * 4.0)
+	_lid.rotation = Vector3(0, 0, open + lift * 2.5 + 0.25 * _lid_hop)
+	_puff_cd -= delta
+	if surge_left > 0.0 and _puff_cd <= 0.0:
+		_puff_cd = 0.22
+		_lid_hop = 1.0
+		_puff.restart()
+		_puff.emitting = true
 
 
 # ---------------------------------------------------------------- state
@@ -463,6 +492,20 @@ func _build() -> void:
 	shaft.rotation.z = -0.3
 	_spoon.add_child(shaft)
 	_put(_spoon, Art.box(Vector3(0.12, 0.2, 0.03), WOOD.lightened(0.1)), Vector3(0.18, -0.08, 0))
+	# Rattling lid with a knob; steam puffs squeeze out beneath it on each surge.
+	_lid = Node3D.new()
+	_lid.position = Vector3(-0.5, 1.56, 0)   # hinged on the rim, swings open for stirring
+	_pot.add_child(_lid)
+	var dome := Art.sphere(0.5, IRON.lightened(0.25), 6, 12)
+	dome.scale = Vector3(1.0, 0.22, 1.0)
+	dome.position = Vector3(0.5, 0, 0)
+	_lid.add_child(dome)
+	_put(_lid, Art.sphere(0.07, Color(0.7, 0.55, 0.3), 4, 6), Vector3(0.5, 0.12, 0))
+	_puff = FX.emitter(self, Color(1, 1, 1, 0.5), 10, 0.7, 0.09, Vector3(0.45, 0.02, 0.45), Vector3(0, 0.5, 0), true, "sphere")
+	_puff.position = Vector3(0, 1.62, 0)
+	_puff.one_shot = true
+	_puff.explosiveness = 0.9
+	_puff.emitting = false
 	# Fire, steam, splat, light.
 	_fire = FX.emitter(self, Color(1.0, 0.6, 0.15, 0.9), 14, 0.5, 0.08, Vector3(0.28, 0.02, 0.28), Vector3(0, 1.8, 0), true, "sphere")
 	_fire.position = Vector3(0, 0.2, 0)

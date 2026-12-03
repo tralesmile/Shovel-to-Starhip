@@ -23,21 +23,21 @@ const DATA := {
 		"love": ["meadow_bouquet", "frog", "gem"],
 		"like": ["butterfly", "sunmint", "firefly", "turnip", "grasshopper", "firefly_jar"],
 		"hate": ["boot", "stone"],
-		"hint": "adores bouquets, frogs and shiny things",
+		"hint": "adores bouquets, frogs, shiny things and bouncy stews",
 	},
 	"Dame Gertrude": {
 		"voice": 1.02,
 		"love": ["veggie_pie", "tomato", "polished_gem"],
 		"like": ["egg", "carrot", "turnip", "meadow_bouquet", "trout", "rabbit_stew"],
 		"hate": ["frog", "grasshopper", "boot"],
-		"hint": "adores veggie pie and a ripe tomato",
+		"hint": "adores veggie pie, a ripe tomato and hearty stamina stews",
 	},
 	"Bork": {
 		"voice": 0.68,
 		"love": ["whittled_duck", "rabbit_stew", "boot"],
 		"like": ["cooked_meat", "wood", "plank", "stone", "carp", "trout", "egg"],
 		"hate": ["butterfly", "sunmint", "meadow_bouquet"],
-		"hint": "adores wooden ducks, stew and, somehow, old boots",
+		"hint": "adores wooden ducks, truffly stews and, somehow, old boots",
 	},
 }
 
@@ -171,10 +171,35 @@ static func chat(friends: Dictionary, who: String, day: int, bark: String = "") 
 	return {"pages": pages, "gained": gained, "scene": 0}
 
 
+## Stews are judged by flavour (see StewPot): each person has a weight per flavour kind, a stew
+## scores the sum of its two kinds. 3+ loves it, 1-2 likes it, -2 or less hates it.
+const STEW_FLAVOUR := {
+	"Pip": {"spring": 2, "nose": 1, "stamina": -1},
+	"Dame Gertrude": {"stamina": 2, "speed": 1, "spring": -1},
+	"Bork": {"nose": 2, "stamina": 1, "speed": -1},
+}
+
+
+## Score of a stew for one person, or -99 for Scorched Sludge. Not a stew: 0.
+static func stew_score(who: String, item_id: String) -> int:
+	if item_id == "stew_sludge":
+		return -99
+	if not item_id.begins_with("stew_"):
+		return 0
+	var w: Dictionary = STEW_FLAVOUR.get(who, {})
+	var total := 0
+	for k in item_id.substr(5).split("_"):
+		total += int(w.get(k, 0))
+	return total
+
+
 ## "love", "like", "okay", "hate", or "" for things that cannot be given away.
 static func taste(who: String, item_id: String) -> String:
 	if not giftable(item_id):
 		return ""
+	if item_id.begins_with("stew_"):
+		var sc := stew_score(who, item_id)
+		return "love" if sc >= 3 else ("like" if sc >= 1 else ("hate" if sc <= -2 else "okay"))
 	var d: Dictionary = DATA[who]
 	for t in ["love", "like", "hate"]:
 		if (d[t] as Array).has(item_id):

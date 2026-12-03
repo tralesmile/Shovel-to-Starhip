@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7755,4 +7755,27 @@ func test_flour_mill() -> bool:
 	check(idx >= 0 and game.can_craft(idx) and game.craft(idx) and game.count("loaf") == 1 and game.count("flour") == 0, "bake a loaf")
 	check(FlourMill.STONE_SHADER != null, "shader loads")
 	host.queue_free()
+	return true
+
+
+func test_stew_gifts_and_lid() -> bool:
+	check(Friendship.taste("Pip", "stew_spring_spring") == "love", "Pip loves a boing bisque")
+	check(Friendship.taste("Pip", "stew_spring_nose") == "love", "Pip loves spring+nose (3)")
+	check(Friendship.taste("Pip", "stew_speed_nose") == "like", "Pip likes speed+nose")
+	check(Friendship.taste("Pip", "stew_stamina_stamina") == "hate", "Pip hates a double ox stew")
+	check(Friendship.taste("Dame Gertrude", "stew_stamina_stamina") == "love", "Gertrude loves ox stew")
+	check(Friendship.taste("Dame Gertrude", "stew_spring_spring") == "hate", "Gertrude hates boing bisque")
+	check(Friendship.taste("Bork", "stew_stamina_nose") == "love", "Bork loves truffle hunter's stew")
+	check(Friendship.taste("Bork", "stew_speed_speed") == "hate", "Bork hates sprinter's broth")
+	check(Friendship.taste("Bork", "stew_speed_spring") == "okay", "neutral stew is okay")
+	check(Friendship.stew_score("Bork", "stew_sludge") < -10 and Friendship.stew_score("Bork", "carrot") == 0, "sludge awful, non-stew zero")
+	for who in Friendship.FOLK:
+		var loves := 0
+		for id in StewPot.all_stews():
+			var t := Friendship.taste(who, id)
+			check(t != "", "%s can take %s" % [who, id])
+			if t == "love":
+				loves += 1
+		check(loves >= 2, "%s loves at least two stews" % who)
+	check(StewPot.lid_lift(0.0, false, 0.3) == 0.0 and StewPot.lid_lift(1.0, true, 0.1) > StewPot.lid_lift(1.0, false, 0.1), "lid hops on a surge, still when cold")
 	return true

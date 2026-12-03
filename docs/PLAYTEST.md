@@ -29,3 +29,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 59 note) Truffle dishes and muddy Pigsley untested by hand: `-- --pig` for veg, then on a rainy day (or after rain, ground still wet) watch Pigsley flop into a mud wallow, roll, shake, and look caked; she digs a bit faster. Cook her truffle at the workbench (truffle + 2 eggs), press [Y] to eat: loose pick-ups should drift to you from further away (Truffle Nose). Check the mud looks like mud, not a rash.
 
 (Run 60 note) Stew Pot untested by hand: `-- --stew` gives ingredients; the pot is just west of the Cheese Press by the farm fence. [E] adds two ingredients, [E] starts simmering, tap [E] only when the rim flashes gold (prompt says STIR NOW). Check the surge window (1.4 s) feels fair, the ladled bowls pick up, [Y] eats and shows two buffs, and the pot does not clip the silo/fence.
+
+(Run 61 note) Stew gifts untested by hand: give a stew to Pip (loves spring/nose), Gertrude (stamina), Bork (nose/stamina); sludge is hated. Check the stew pot lid sits propped open when idle, chatters while simmering and hops with steam on each surge, without hiding the stew.
