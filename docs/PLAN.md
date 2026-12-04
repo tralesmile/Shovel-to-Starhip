@@ -550,3 +550,8 @@ Weakest part vs Stardew/Valheim/Core Keeper: the world barely remembers you; Val
 - [ ] Hoof and wheel prints for goat, cart and barrow in mud; mud sticking to boots (muddier prints for a while); snow variant; stew pot over the campfire; zipline cargo.
 
 - [ ] Rain douses the campfire (steam hiss, coals), a lean-to roof keeps it lit; firewood fuels the furnace too. Sources: https://terraria.wiki.gg/wiki/Campfires , https://godotengine.org/article/improvements-gpuparticles-godot-40 (CAMPFIRE FUEL DONE v1 2026-12-03 run 65)
+
+### Research backlog 2026-12-04 (run 66; 2 searches returned links only)
+Weakest part vs Valheim/Terraria: fires ignored the weather, so shelter never mattered; Valheim fires die in rain unless roofed, which makes building a roof meaningful. Sources: https://valheim.fandom.com/wiki/Wet | https://www.pcgamer.com/valheim-how-to-build-a-campfire-indoors | https://godotshaders.com/?p=13210 | https://godotengine.org/article/improvements-gpuparticles-godot-40
+- [x] APPLIED run 66: rain drains an open campfire 2.5x faster with hiss and steam; a roof (ray-up check) keeps it dry. Furnace burns Firewood first (25% faster smelts, white-gold glow, chimney sparks).
+- [ ] Procedural torch/fire shader (godotshaders), rain dousing for furnace and oven, a roof/awning build piece, cows, screenshot check of steam.

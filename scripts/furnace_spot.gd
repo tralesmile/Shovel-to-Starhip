@@ -6,15 +6,30 @@ var mouth: MeshInstance3D
 var _smoke: CPUParticles3D
 var _light: OmniLight3D
 var _t := 0.0
+var _hot := false   ## last batch burned Firewood: brighter, white-gold glow + chimney sparks
+var _sparks: CPUParticles3D
 var _queue: Array = []   ## seconds left per batch
 var _out: Array = []
+
+
+## Pure (tested): which fuel to burn: Firewood first (it burns hotter), then wood; "" when short.
+static func fuel_pick(inv: Dictionary, need: int) -> String:
+	for id in ["firewood", "wood"]:
+		if int(inv.get(id, 0)) >= need:
+			return id
+	return ""
+
+
+## Pure (tested): smelt time; firewood runs a hotter fire (25% faster).
+static func smelt_time(fuel_id: String) -> float:
+	return GameState.SMELT_TIME * (0.75 if fuel_id == "firewood" else 1.0)
 
 
 ## Pure (tested): first smeltable ore the player can afford (ore + fuel), or "".
 static func smelt_ready(inv: Dictionary) -> String:
 	for ore in GameState.SMELTABLE.keys():
 		var d: Dictionary = GameState.SMELTABLE[ore]
-		if int(inv.get(ore, 0)) >= int(d["ore"]) and int(inv.get("wood", 0)) >= int(d["fuel"]):
+		if int(inv.get(ore, 0)) >= int(d["ore"]) and fuel_pick(inv, int(d["fuel"])) != "":
 			return ore
 	return ""
 
@@ -28,6 +43,10 @@ func _ready() -> void:
 	_smoke = FX.emitter(self, Color(0.5, 0.5, 0.54, 0.5), 10, 2.2, 0.24, Vector3(0.08, 0.02, 0.08), Vector3(0.1, 1.0, 0), false, "sphere")
 	_smoke.position = Vector3(0.25, 1.55, -0.2)
 	_smoke.emitting = false
+	_sparks = FX.emitter(self, Color(1.0, 0.8, 0.35), 12, 1.2, 0.04, Vector3(0.06, 0.02, 0.06), Vector3(0.1, 2.2, 0), true, "sphere")
+	_sparks.position = Vector3(0.25, 1.6, -0.2)
+	_sparks.spread = 28
+	_sparks.emitting = false
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.55, 0.2)
 	_light.omni_range = 5.0
@@ -39,10 +58,10 @@ func _ready() -> void:
 func get_prompt(game: GameState) -> String:
 	var ore := smelt_ready(game.inventory)
 	if ore != "":
-		return "[E] Smelt %s (+1 Wood fuel) -> %s" % [GameState.ITEMS[ore]["name"], GameState.ITEMS[GameState.SMELTABLE[ore]["out"]]["name"]]
+		return "[E] Smelt %s (+1 %s) -> %s" % [GameState.ITEMS[ore]["name"], GameState.ITEMS[fuel_pick(game.inventory, int(GameState.SMELTABLE[ore]["fuel"]))]["name"], GameState.ITEMS[GameState.SMELTABLE[ore]["out"]]["name"]]
 	if _queue.size() > 0:
 		return "Roaring... (%d smelting)" % _queue.size()
-	return "Stone Furnace. Bring Copper Ore and Wood for fuel."
+	return "Stone Furnace. Bring Copper Ore and Wood or Firewood for fuel."
 
 
 func interact(game: GameState) -> void:
@@ -51,9 +70,11 @@ func interact(game: GameState) -> void:
 		game.say("The furnace burps. It wants ore AND wood.")
 		return
 	var d: Dictionary = GameState.SMELTABLE[ore]
+	var fid := fuel_pick(game.inventory, int(d["fuel"]))
 	game.remove_item(ore, int(d["ore"]))
-	game.remove_item("wood", int(d["fuel"]))
-	_queue.append(GameState.SMELT_TIME)
+	game.remove_item(fid, int(d["fuel"]))
+	_queue.append(smelt_time(fid))
+	_hot = _hot or fid == "firewood"
 	_out.append(d["out"])
 	Sfx.play_on(self, "sizzle", 0.8)
 	FX.burst(self, global_position + Vector3(0, 0.5, 0.6), Color(1.0, 0.7, 0.2), 10, 0.07, 3.0, -4.0, "sphere", 60.0)
@@ -65,12 +86,16 @@ func _process(delta: float) -> void:
 	var busy := _queue.size() > 0
 	if _smoke != null:
 		_smoke.emitting = busy
+	if not busy:
+		_hot = false
+	if _sparks != null:
+		_sparks.emitting = busy and _hot
 	if _light != null:
-		_light.light_energy = glow(busy, _t) * 1.4 if busy else 0.0
+		_light.light_energy = glow(busy, _t) * (1.4 if not _hot else 1.9) if busy else 0.0
 	if mouth != null and mouth.material_override is StandardMaterial3D:
 		var m := mouth.material_override as StandardMaterial3D
 		m.emission_enabled = true
-		m.emission = Color(1.0, 0.45, 0.1)
+		m.emission = Color(1.0, 0.7, 0.3) if (busy and _hot) else Color(1.0, 0.45, 0.1)
 		m.emission_energy_multiplier = glow(busy, _t)
 	for i in range(_queue.size() - 1, -1, -1):
 		_queue[i] -= delta

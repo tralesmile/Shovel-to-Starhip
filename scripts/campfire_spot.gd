@@ -11,6 +11,10 @@ const FUEL_MAX := 300.0
 const FUEL_START := 150.0
 const FUEL_ITEMS := {"firewood": 75.0, "hay": 20.0, "wood": 45.0}   ## seconds of burn per item
 var fuel := FUEL_START
+var _steam: CPUParticles3D
+var sheltered := false   ## cached roof check (ray up), refreshed every 2 s
+var _shelter_t := 0.0
+var _hiss_t := 0.0
 var _pop_t := 1.5
 var _t := 0.0
 var _cooking: Array = []   ## seconds left per item being roasted (output ids in _out)
@@ -69,6 +73,19 @@ static func add_fuel(f: float, id: String) -> float:
 	return minf(FUEL_MAX, f + float(FUEL_ITEMS.get(id, 0.0)))
 
 
+## Pure (tested): extra fuel drain per second. Rain soaks an open fire (2.5x total burn rate);
+## anything solid overhead (roof, awning, tree crown collider) keeps it dry.
+static func rain_drain(raining: bool, sheltered: bool) -> float:
+	return 1.5 if (raining and not sheltered) else 0.0
+
+
+## Pure (tested): 0..1 hiss/steam strength: only a living, rained-on fire hisses.
+static func hiss_level(raining: bool, sheltered: bool, f: float) -> float:
+	if not raining or sheltered or f <= 0.0:
+		return 0.0
+	return clampf(0.35 + burn_scale(f) * 0.65, 0.0, 1.0)
+
+
 ## Pure (tested): light energy multiplier; coals still glow a little.
 static func light_scale(f: float) -> float:
 	return lerpf(0.18, 1.0, burn_scale(f))
@@ -91,6 +108,10 @@ func _ready() -> void:
 	_embers.initial_velocity_min = 0.4
 	_embers.initial_velocity_max = 1.2
 	_embers.emitting = true
+	_steam = FX.emitter(self, Color(0.92, 0.94, 0.97, 0.5), 18, 1.6, 0.3, Vector3(0.2, 0.02, 0.2), Vector3(0.0, 1.4, 0), false, "sphere")
+	_steam.position.y = 0.5
+	_steam.spread = 30
+	_steam.emitting = false
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.65, 0.3)
 	_light.omni_range = 6.5
@@ -106,6 +127,8 @@ func get_prompt(game: GameState) -> String:
 			return "[E] Feed the fire (%s)" % GameState.ITEMS[fi]["name"]
 	if not can_cook(fuel):
 		return "Cold coals. Bring firewood to relight."
+	if hiss_level(Weather.is_wet(game.weather()), sheltered, fuel) > 0.0 and raw == "":
+		return "Rain is drowning the fire! Build a roof over it, or keep feeding it."
 	if raw != "" and fuel < 60.0:
 		return "[E] Roast %s (fire is low!)" % GameState.ITEMS[raw]["name"]
 	if raw != "":
@@ -144,7 +167,25 @@ func interact(game: GameState) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	fuel = maxf(0.0, fuel - delta)
+	var raining := false
+	var g := get_node_or_null("/root/Game") as GameState
+	if g != null:
+		raining = Weather.is_wet(g.weather())
+	_shelter_t -= delta
+	if _shelter_t <= 0.0:
+		_shelter_t = 2.0
+		sheltered = _check_shelter()
+	fuel = maxf(0.0, fuel - delta * (1.0 + rain_drain(raining, sheltered)))
+	var hiss := hiss_level(raining, sheltered, fuel)
+	if _steam != null:
+		_steam.emitting = hiss > 0.0
+		_steam.scale = Vector3.ONE * (0.6 + hiss)
+	if hiss > 0.0:
+		_hiss_t -= delta
+		if _hiss_t <= 0.0:
+			_hiss_t = randf_range(0.5, 1.4)
+			Sfx.play_on(self, "sizzle", randf_range(1.5, 2.0))
+			FX.burst(self, global_position + Vector3(0, 0.45, 0), Color(0.95, 0.95, 1.0, 0.6), 5, 0.12, 1.2, 0.6, "sphere", 40.0)
 	var bs := burn_scale(fuel)
 	if _flame != null:
 		_flame.emitting = bs > 0.02
@@ -174,6 +215,17 @@ func _process(delta: float) -> void:
 			_cooking.remove_at(i)
 			_out.remove_at(i)
 			_done(id)
+
+
+## Ray straight up: a roof, awning or ceiling collider within 7 m keeps the rain off.
+func _check_shelter() -> bool:
+	if not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0, 0.8, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 7.0, 0))
+	q.collide_with_areas = false
+	return not space.intersect_ray(q).is_empty()
 
 
 func _done(id: String) -> void:

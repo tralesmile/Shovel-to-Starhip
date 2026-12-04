@@ -37,3 +37,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 63 note) Hoof prints untested by eye: in rain, walk/ride the goat and follow Pigsley over grass. Check prints read as two-lobed hooves facing the direction of travel, deeper under a rider.
 
 (Run 64 note) Chopping Block untested by hand: `-- --chop` gives 8 logs and puts you at the block (west of the Hay Silo). [E] stand a log, [E] again when the white marker is in the green; check the axe swing, split, firewood popping out, and that firewood stokes the Bread Oven.
+
+(Run 66 note) Rain vs fire untested by eye: on a rainy day place a campfire in the open (it should hiss, steam and burn out fast), then under a roof (should stay dry). Smelt copper with Firewood in the furnace: brighter glow, chimney sparks, faster.

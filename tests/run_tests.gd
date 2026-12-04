@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_fuel", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_fuel", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7880,5 +7880,24 @@ func test_campfire_fuel() -> bool:
 	c.fuel = 0.0
 	c._process(0.1)
 	check(c.fuel == 0.0, "fuel never goes negative")
+	c.queue_free()
+	return true
+
+
+func test_fire_rain_furnace_firewood() -> bool:
+	check(CampfireSpot.rain_drain(true, false) > 0.0, "rain drains an open fire")
+	check(CampfireSpot.rain_drain(true, true) == 0.0 and CampfireSpot.rain_drain(false, false) == 0.0, "roof or dry weather: no extra drain")
+	check(CampfireSpot.hiss_level(true, false, 100.0) == 1.0, "a roaring rained-on fire hisses fully")
+	check(CampfireSpot.hiss_level(true, false, 0.0) == 0.0 and CampfireSpot.hiss_level(false, false, 100.0) == 0.0 and CampfireSpot.hiss_level(true, true, 100.0) == 0.0, "no hiss when out, dry or roofed")
+	check(FurnaceSpot.fuel_pick({"firewood": 1, "wood": 3}, 1) == "firewood", "furnace burns firewood first")
+	check(FurnaceSpot.fuel_pick({"wood": 1}, 1) == "wood" and FurnaceSpot.fuel_pick({}, 1) == "", "wood fallback, none when empty")
+	check(FurnaceSpot.smelt_time("firewood") < FurnaceSpot.smelt_time("wood"), "firewood smelts faster")
+	check(FurnaceSpot.smelt_ready({"copper_ore": 1, "firewood": 1}) == "copper_ore", "ore + firewood is enough to smelt")
+	check(FurnaceSpot.smelt_ready({"copper_ore": 1}) == "", "ore alone is not")
+	var c := CampfireSpot.new()
+	root.add_child(c)
+	c.fuel = 100.0
+	c._process(1.0)
+	check(c.fuel < 100.0 and c.fuel > 98.0, "fuel burns at normal rate when dry/sheltered")
 	c.queue_free()
 	return true
