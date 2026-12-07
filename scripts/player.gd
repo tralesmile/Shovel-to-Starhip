@@ -110,6 +110,10 @@ var _trauma: float = 0.0
 var _coyote: float = 0.0
 var _jump_buf: float = 0.0
 var stamina: float = FX.STAMINA_MAX
+var _drench_t := 0.0   ## shelter ray + drip timers
+var _drench_sheltered := false
+var _drip_t := 0.0
+var _umbrella: Node3D
 var _aura_t := 0.0   ## well-fed sparkle timer
 var winded: bool = false
 var _was_floor: bool = true
@@ -532,6 +536,62 @@ func coat_in_mud(line: String = "SQUELCH. You are one with the wallow. Animals c
 		Sfx.play_on(self, "splash", 0.7)
 	Game.shake.emit(0.12)
 	Game.say(line)
+
+
+## Rain soaks you, roofs and fires dry you; an Umbrella pops open overhead in the rain.
+func _drench_tick(delta: float) -> void:
+	var raining := Weather.is_wet(Game.weather())
+	_drench_t -= delta
+	if _drench_t <= 0.0:
+		_drench_t = 0.5
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), global_position + Vector3(0, 8.0, 0))
+		q.collide_with_areas = false
+		q.exclude = [get_rid()]
+		_drench_sheltered = not get_world_3d().direct_space_state.intersect_ray(q).is_empty() or Police.is_hidden(global_position)
+	var has_brolly := Game.count("umbrella") > 0
+	var before := Game.drench
+	var fire := Drench.near_fire(global_position, get_tree().get_nodes_in_group("warm_fires"))
+	Game.drench = Drench.step(before, raining, _drench_sheltered, fire, has_brolly, delta)
+	_umbrella_show(has_brolly and raining and not _drench_sheltered and mount == null)
+	if Drench.shake_trigger(before, Game.drench):
+		FX.burst(self, global_position + Vector3(0, 1.0, 0), Color(0.6, 0.8, 1.0), 16, 0.06, 3.5, -9.0, "sphere", 180.0)
+		_squash = 0.8
+		Sfx.play_on(self, "splash")
+		Game.say("Shake shake shake. Bone dry-ish. Sort of.")
+	var gap := Drench.drip_gap(Game.drench)
+	if gap > 0.0 and not _drench_sheltered or (gap > 0.0 and fire):
+		_drip_t -= delta
+		if _drip_t <= 0.0:
+			_drip_t = gap
+			FX.burst(self, global_position + Vector3(randf_range(-0.3, 0.3), 0.3 + randf() * 1.1, randf_range(-0.3, 0.3)), Color(0.55, 0.75, 1.0), 1, 0.05, 0.3, -9.0, "sphere", 20.0)
+			if fire:
+				FX.burst(self, global_position + Vector3(0, 1.0, 0), Color(0.9, 0.95, 1.0), 1, 0.12, 0.6, 1.5, "sphere", 30.0)
+
+
+func _umbrella_show(on: bool) -> void:
+	if on and _umbrella == null:
+		_umbrella = Node3D.new()
+		var top := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.02
+		cone.bottom_radius = 0.75
+		cone.height = 0.3
+		top.mesh = cone
+		top.material_override = Toon.color(Color(0.95, 0.35, 0.3))
+		top.position = Vector3(0, 2.3, 0)
+		_umbrella.add_child(top)
+		var pole := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.02
+		cyl.bottom_radius = 0.02
+		cyl.height = 1.1
+		pole.mesh = cyl
+		pole.material_override = Toon.color(Color(0.45, 0.3, 0.2))
+		pole.position = Vector3(0, 1.75, 0)
+		_umbrella.add_child(pole)
+		add_child(_umbrella)
+	if _umbrella != null:
+		_umbrella.visible = on
 
 
 func _mud_tick(delta: float) -> void:
@@ -1929,11 +1989,12 @@ func _physics_process(delta: float) -> void:
 		end_belly_slide()
 	crouching = Input.is_action_pressed("crouch") and is_on_floor() and mount == null and barrow == null and hauling == null and not belly
 	_mud_tick(delta)
+	_drench_tick(delta)
 	var sr := FX.stamina_step(stamina, Input.is_action_pressed("sprint") and not crouching, dir.length() > 0.01, winded, delta)
 	var st0 := stamina
 	stamina = FX.rested_stamina(st0, sr["stamina"], Game.rested)
 	if stamina < st0:
-		stamina = st0 - (st0 - stamina) * FoodBuffs.stamina_drain_mult(Game.buffs)
+		stamina = st0 - (st0 - stamina) * FoodBuffs.stamina_drain_mult(Game.buffs) * Drench.stamina_mult(Game.drench)
 	if sr["winded"] and not winded:
 		Game.say("Huff... puff... turnips are heavy.")
 	winded = sr["winded"]
@@ -1948,7 +2009,7 @@ func _physics_process(delta: float) -> void:
 		speed *= FelledTrunk.haul_speed_mult(hauling.sections)
 	if bow_drawing():
 		speed *= BOW_WALK
-	speed *= FoodBuffs.speed_mult(Game.buffs)
+	speed *= FoodBuffs.speed_mult(Game.buffs) * Drench.speed_mult(Game.drench)
 	if not Game.buffs.is_empty():
 		_aura_t -= delta
 		if _aura_t <= 0.0:   # well-fed sparkles drift up off the shoulders

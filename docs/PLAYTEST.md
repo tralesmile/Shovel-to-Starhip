@@ -39,3 +39,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 64 note) Chopping Block untested by hand: `-- --chop` gives 8 logs and puts you at the block (west of the Hay Silo). [E] stand a log, [E] again when the white marker is in the green; check the axe swing, split, firewood popping out, and that firewood stokes the Bread Oven.
 
 (Run 66 note) Rain vs fire untested by eye: on a rainy day place a campfire in the open (it should hiss, steam and burn out fast), then under a roof (should stay dry). Smelt copper with Firewood in the furnace: brighter glow, chimney sparks, faster.
+
+(Run 67 note) Soggy untested by hand: wait for rain, stand in the open ~45 s (HUD: Damp > Soggy > Drenched, slower, drips), step under a roof (dries slowly) or beside a lit campfire (dries fast, steam, then a shake). Craft the Umbrella at the workbench (2 planks, 5 hay, 1 copper ingot): a red canopy opens in rain. Check the canopy is not in the way of the camera.

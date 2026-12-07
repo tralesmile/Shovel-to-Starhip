@@ -422,7 +422,7 @@ func _process(delta: float) -> void:
 		_heat.text = "Heat: %s  [%s]%s" % [Game.heat_name(), Game.reputation_title(), "  (lying low...)" if Game.lying_low else ""]
 	else:
 		_heat.text = ""
-	_buff.text = FoodBuffs.label(Game.buffs)
+	_buff.text = (FoodBuffs.label(Game.buffs) + "  " + Drench.label(Game.drench)).strip_edges()
 	if player:
 		_stam.value = player.stamina
 		_stam.visible = player.stamina < FX.STAMINA_MAX - 0.5

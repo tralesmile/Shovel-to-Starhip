@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_fuel", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7860,6 +7860,37 @@ func test_hoof_prints() -> bool:
 	var r := MudTracks.trot(null, 0.0, 3.0, 0.1, 0.0, 1.0, 0)
 	check(not r["stepped"], "no node, no print")
 	t.queue_free()
+	return true
+
+
+func test_drench() -> bool:
+	var l := 0.0
+	for i in 450:
+		l = Drench.step(l, true, false, false, false, 0.1)
+	check(l == 1.0, "45 s of open rain soaks you")
+	var u := 0.0
+	for i in 450:
+		u = Drench.step(u, true, false, false, true, 0.1)
+	check(u > 0.15 and u < 0.25, "an umbrella lets about a fifth through (%f)" % u)
+	check(Drench.step(0.5, true, true, false, false, 1.0) < 0.5, "a roof stops the rain and dries you")
+	check(Drench.step(1.0, true, false, true, false, 1.0) < 0.9, "a fire dries you even in rain")
+	var fast := Drench.step(1.0, false, false, true, false, 1.0)
+	var slow := Drench.step(1.0, false, true, false, false, 1.0)
+	check(fast < slow, "fire dries faster than shelter")
+	check(Drench.step(0.0, false, false, false, false, 5.0) == 0.0, "dry stays dry")
+	check(Drench.speed_mult(1.0) < 1.0 and Drench.speed_mult(0.0) == 1.0, "soggy is slower")
+	check(Drench.stamina_mult(1.0) > 1.0, "soggy tires you")
+	check(Drench.label(0.0) == "" and Drench.label(0.2) == "Damp" and Drench.label(0.5) == "Soggy" and Drench.label(0.9) == "Drenched", "labels")
+	check(Drench.drip_gap(0.05) == 0.0 and Drench.drip_gap(1.0) < Drench.drip_gap(0.3), "wetter drips faster")
+	check(Drench.shake_trigger(0.4, 0.3) and not Drench.shake_trigger(0.2, 0.1) and not Drench.shake_trigger(0.3, 0.5), "shake when drying past soggy")
+	check(GameState.RECIPES.any(func(r): return r["id"] == "umbrella"), "umbrella recipe exists")
+	var c := CampfireSpot.new()
+	root.add_child(c)
+	check(c.is_lit(), "fresh fire is lit")
+	c.fuel = 0.0
+	check(not c.is_lit(), "cold coals dry nobody")
+	check(Drench.near_fire(Vector3.ZERO, [c]) == false, "unlit fire does not count")
+	c.queue_free()
 	return true
 
 

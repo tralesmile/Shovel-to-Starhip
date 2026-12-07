@@ -165,8 +165,15 @@ func interact(game: GameState) -> void:
 	game.say("Sizzle sizzle...")
 
 
+## A fire with fuel left dries a soggy player (see Drench).
+func is_lit() -> bool:
+	return fuel > 3.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	if not is_in_group("warm_fires"):
+		add_to_group("warm_fires")
 	var raining := false
 	var g := get_node_or_null("/root/Game") as GameState
 	if g != null:
