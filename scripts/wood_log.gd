@@ -53,6 +53,7 @@ static func toss_dir(facing_y: float) -> Vector3:
 
 var _shadow: MeshInstance3D
 var _glint_t := 0.0
+var _beam: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -983,9 +984,45 @@ func _glint_tick(delta: float) -> void:
 		return
 	_glint_t = FX.glint_wait(get_instance_id())
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
-	if pl == null or pl.global_position.distance_to(global_position) > FX.glint_range(game != null and game.count("glint_lens") > 0):
+	var near := pl != null and pl.global_position.distance_to(global_position) <= FX.glint_range(game != null and game.count("glint_lens") > 0)
+	var tier := FX.rarity_tier(int(GameState.ITEMS.get(item_id, {}).get("sell", 0)))
+	_update_beam(tier, near)
+	if not near:
 		return
-	FX.burst(self, global_position + Vector3(0, 0.35, 0), Color(1.0, 0.95, 0.6), 3, 0.07, 0.5, 0.5, "sphere", 25.0, true)
+	FX.burst(self, global_position + Vector3(0, 0.35, 0), FX.rarity_color(tier), 3 + tier, 0.07, 0.5 + 0.2 * tier, 0.5, "sphere", 25.0, true)
+
+
+## Tall translucent light beam over rare drops so they can be spotted across the meadow.
+func _update_beam(tier: int, near: bool) -> void:
+	var want := near and FX.beam_shown(tier, game != null and game.count("prism_lens") > 0)
+	if not want:
+		if _beam != null:
+			_beam.queue_free()
+			_beam = null
+		return
+	if _beam != null:
+		return
+	var h := FX.beam_height(tier)
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.05
+	cyl.bottom_radius = 0.12
+	cyl.height = h
+	cyl.radial_segments = 8
+	cyl.rings = 1
+	var c := FX.rarity_color(tier)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(c.r, c.g, c.b, 0.35)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cyl.material = m
+	_beam = MeshInstance3D.new()
+	_beam.mesh = cyl
+	_beam.top_level = true
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_beam)
+	_beam.global_position = global_position + Vector3(0, h * 0.5, 0)
 
 
 ## Pushing the wheelbarrow, the tray gets first dibs on loose pick-ups. True if it claimed this one.

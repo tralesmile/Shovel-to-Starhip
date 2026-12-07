@@ -43,3 +43,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 67 note) Soggy untested by hand: wait for rain, stand in the open ~45 s (HUD: Damp > Soggy > Drenched, slower, drips), step under a roof (dries slowly) or beside a lit campfire (dries fast, steam, then a shake). Craft the Umbrella at the workbench (2 planks, 5 hay, 1 copper ingot): a red canopy opens in rain. Check the canopy is not in the way of the camera.
 
 (Run 68 note) Glints and shake untested by hand: drop logs/stones in grass, stand within 16 m: they twinkle gold. Craft the Glint Lens (1 gem, 1 plank, 1 copper ingot) for 40 m. Check big hits (tree fall, boulder) sway the camera smoothly with slight tilt, not jitter.
+
+(Run 69 note) Loot beams untested by eye: drop a gem or mine one and stand within 16 m: a coloured light beam rises from it and glints are tier-coloured. Craft the Prism Lens (polished gem, plank, copper ingot) so uncommon loot beams too. Check beams are not too bright or fat.

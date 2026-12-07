@@ -54,6 +54,7 @@ const ITEMS := {
 	"bug_net": {"name": "Bug Net", "buy": 0, "sell": 0},
 	"umbrella": {"name": "Umbrella", "buy": 0, "sell": 0},
 	"glint_lens": {"name": "Glint Lens", "buy": 0, "sell": 0},
+	"prism_lens": {"name": "Prism Lens", "buy": 0, "sell": 0},
 	"firefly_jar": {"name": "Firefly Jar", "buy": 0, "sell": 0},
 	"sunmint_bait": {"name": "Sunmint Bait", "buy": 0, "sell": 4},
 	"springy_rod": {"name": "Springy Rod", "buy": 0, "sell": 0},
@@ -241,6 +242,7 @@ const RECIPES := [
 	{"id": "hay_bale", "name": "Bouncy Hay Bale", "in": {"hay": 6, "plank": 1}, "out": {"hay_bale": 1}},
 	{"id": "umbrella", "name": "Umbrella", "in": {"plank": 2, "hay": 5, "copper_ingot": 1}, "out": {"umbrella": 1}, "once": true},
 	{"id": "glint_lens", "name": "Glint Lens", "in": {"gem": 1, "plank": 1, "copper_ingot": 1}, "out": {"glint_lens": 1}, "once": true},
+	{"id": "prism_lens", "name": "Prism Lens", "in": {"polished_gem": 1, "plank": 1, "copper_ingot": 1}, "out": {"prism_lens": 1}, "once": true},
 	{"id": "bug_net", "name": "Bug Net", "in": {"plank": 2, "hay": 4}, "out": {"bug_net": 1}, "once": true},
 	{"id": "firefly_jar", "name": "Firefly Jar", "in": {"firefly": 4, "plank": 1, "copper_ingot": 1}, "out": {"firefly_jar": 1}},
 	{"id": "sunmint_bait", "name": "Sunmint Bait", "in": {"sunmint": 1, "hay": 1}, "out": {"sunmint_bait": 3}},
@@ -292,7 +294,7 @@ const ITEM_WEIGHT := {"goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
 	"hay": 0.4, "sunmint": 0.1, "scythe": 0.0, "hay_bale": 4.0,
-	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "umbrella": 0.0, "glint_lens": 0.0, "firefly_jar": 2.0,
+	"butterfly": 0.05, "grasshopper": 0.05, "frog": 0.3, "firefly": 0.02, "bug_net": 0.0, "umbrella": 0.0, "glint_lens": 0.0, "prism_lens": 0.0, "firefly_jar": 2.0,
 	"sunmint_bait": 0.05, "springy_rod": 0.0,
 	"bull_bar": 4.0, "drift_tyres": 4.0, "repair_kit": 1.0, "compost": 0.3, "sprinkler": 2.0, "squeaky_chicken": 0.3, "velvet_picks": 0.0, "saddle_bags": 0.0, "goat_whistle": 0.0, "crystal_lamp": 3.0, "scarecrow": 3.0, "goose_feather": 0.05, "barrow_boards": 0.0, "barrow_spring": 0.0, "goat_cart": 0.0, "cart_rails": 0.0, "cart_net": 0.0, "crusher_jaws": 0.0, "crusher_sieve": 0.0, "sawmill_blade": 0.0, "boot_meter": 0.0, "golden_shovel": 0.0, "nest_box": 3.0, "pen_gate": 3.0,
 	"bonk_bow": 0.0, "plunger_arrow": 0.05, "longshot_string": 0.0, "truffle": 0.3, "golden_truffle": 0.3, "truffle_omelette": 0.4, "truffle_souffle": 0.4, "boar_bristle": 0.05,
@@ -617,7 +619,7 @@ func drop_candidate() -> String:
 
 
 ## Items that stay in your pockets: tools, mounts, car parts and stolen loot (the law can find a chest).
-const NO_STASH := ["copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net"]
+const NO_STASH := ["copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net"]
 
 
 ## Pure (tested): can this item go in a chest?

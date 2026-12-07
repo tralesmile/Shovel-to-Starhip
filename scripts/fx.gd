@@ -231,6 +231,34 @@ static func glint_wait(seed_val: int) -> float:
 	return 2.5 + float(posmod(seed_val * 7919, 1000)) / 1000.0 * 3.5
 
 
+## Pure (tested): rarity tier from sell value. 0 common, 1 uncommon, 2 rare, 3 epic (Diablo/Minecraft loot-beam style).
+static func rarity_tier(sell: int) -> int:
+	if sell >= 200:
+		return 3
+	if sell >= 80:
+		return 2
+	if sell >= 30:
+		return 1
+	return 0
+
+
+const RARITY_COLORS := [Color(1.0, 0.95, 0.6), Color(0.55, 1.0, 0.55), Color(0.45, 0.75, 1.0), Color(1.0, 0.6, 1.0)]
+
+
+static func rarity_color(tier: int) -> Color:
+	return RARITY_COLORS[clampi(tier, 0, 3)]
+
+
+## Pure (tested): does a settled drop of this tier show a tall light beam? Rare+ always; the Prism Lens adds uncommon.
+static func beam_shown(tier: int, has_prism: bool) -> bool:
+	return tier >= 2 or (has_prism and tier >= 1)
+
+
+## Pure (tested): beam height grows with tier.
+static func beam_height(tier: int) -> float:
+	return 1.6 + 1.2 * float(clampi(tier, 0, 3))
+
+
 static func hit_stop_scale(t: float, strength: float) -> float:
 	var dur := 0.04 + 0.06 * clampf(strength, 0.0, 1.0)
 	return 0.05 if t < dur else 1.0

@@ -68,6 +68,11 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [ ] (v1 DONE 2026-11-24: 4 crates + 2 barrels as RigidBody3D props around the farm, shoved by walking into them, axe/pickaxe smashes in 2 hits into plank pickups + loot (seeds/wood/ore/gem), hit-stop + shake + wobble; drop-from-inventory DONE v1 2026-11-24 via G; knockable cones, picket panels, mailboxes and hay-bale pyramid DONE v1 2026-11-26 run 27 (car only); still to do: fences/other props, more prop kinds) Ragdoll or physics props for crates, barrels, fences; destructible small props
 - [ ] LOD/occlusion and performance budget (60 fps Low mode)
 
+### Research backlog 2026-12-07 (run 69; 2 searches returned links only, ideas from titles plus genre knowledge)
+Weakest part vs Valheim/Diablo/Minecraft loot-beam mods: dropped goods were all alike; nothing told you a gem from a stick at a distance. Sources: https://thunderstore.io/c/valheim/p/SelfFulfillment/OreDropsOnMe/ | https://www.curseforge.com/minecraft/mc-mods/loot-beams-up | https://forum.godotengine.org/t/free-3d-loot-pickup-vfx/135530
+- [x] APPLIED run 69: rarity tiers + coloured glints + rare light beams; Prism Lens recipe.
+- [ ] Beam flash on pickup, rarity name colours in HUD, drop-chime pitch per tier, beam fade by distance, GPUParticles pickup VFX.
+
 ### Research backlog 2026-12-03 (run 64; 2 searches returned links only, ideas from titles plus genre knowledge)
 Weakest part vs Valheim and Core Keeper: logs went straight into planks or the pocket, so felling a tree never turned into a hands-on crafting step, and the oven only burned hay and raw wood. Valheim's Chopping Block makes splitting a physical station. Sources: https://screenrant.com/how-to-build-use-chopping-block-valheim/ | https://forum.godotengine.org/t/destructible-objects/91281 | https://github.com/OffByTwoDev/Destruct3D
 - [x] APPLIED run 64: Gran's Chopping Block (stand a log, swing [E] when a sweeping marker is in the green; clean = 4-5 Firewood, ragged = 2, miss wedges the axe, 3 misses and the log hops off; the halves fly out as physical pick-ups; streak speeds the marker). Firewood is a new oven fuel (between hay and wood).
