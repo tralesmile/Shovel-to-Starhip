@@ -52,6 +52,7 @@ static func toss_dir(facing_y: float) -> Vector3:
 
 
 var _shadow: MeshInstance3D
+var _glint_t := 0.0
 
 
 func _ready() -> void:
@@ -946,6 +947,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play_on(self, "thud", 0.9 + randf() * 0.3)
 	_prev_vy = linear_velocity.y
 	_update_shadow()
+	_glint_tick(delta)
 	barrow_cd = maxf(0.0, barrow_cd - delta)
 	if _barrow_tick(delta) or _cart_tick(delta):
 		return
@@ -970,6 +972,20 @@ func _physics_process(delta: float) -> void:
 				gravity_scale = 1.0
 			if flops(item_id):
 				_flop_tick(delta)
+
+
+## Idle sparkle on settled goods so loose loot is easy to spot in the grass (Glint Lens: from further).
+func _glint_tick(delta: float) -> void:
+	if age < ARM_TIME + 0.5 or linear_velocity.length() > 0.6:
+		return
+	_glint_t -= delta
+	if _glint_t > 0.0:
+		return
+	_glint_t = FX.glint_wait(get_instance_id())
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl == null or pl.global_position.distance_to(global_position) > FX.glint_range(game != null and game.count("glint_lens") > 0):
+		return
+	FX.burst(self, global_position + Vector3(0, 0.35, 0), Color(1.0, 0.95, 0.6), 3, 0.07, 0.5, 0.5, "sphere", 25.0, true)
 
 
 ## Pushing the wheelbarrow, the tray gets first dibs on loose pick-ups. True if it claimed this one.

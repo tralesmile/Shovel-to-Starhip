@@ -2439,8 +2439,10 @@ func _update_camera(delta: float) -> void:
 	_arm.spring_length = lerp(_arm.spring_length, zoom, 8.0 * delta)
 	_trauma = max(0.0, _trauma - delta * 1.5)
 	var k := _trauma * _trauma
-	camera.h_offset = randf_range(-1, 1) * 0.25 * k
-	camera.v_offset = randf_range(-1, 1) * 0.25 * k
+	var sh := FX.shake_offset(_trauma, Time.get_ticks_msec() / 1000.0)
+	camera.h_offset = sh.x
+	camera.v_offset = sh.y
+	camera.rotation.z = sh.z
 
 
 const CHAT_PITCH := -0.2

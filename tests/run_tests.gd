@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7841,6 +7841,33 @@ func test_stew_gifts_and_lid() -> bool:
 				loves += 1
 		check(loves >= 2, "%s loves at least two stews" % who)
 	check(StewPot.lid_lift(0.0, false, 0.3) == 0.0 and StewPot.lid_lift(1.0, true, 0.1) > StewPot.lid_lift(1.0, false, 0.1), "lid hops on a surge, still when cold")
+	return true
+
+
+func test_smooth_shake_and_glint() -> bool:
+	check(FX.shake_offset(0.0, 3.3) == Vector3.ZERO, "no trauma means no shake")
+	var big := FX.shake_offset(1.0, 1.7)
+	check(absf(big.x) <= 0.25 and absf(big.y) <= 0.25 and absf(big.z) <= 0.035, "shake stays within its caps")
+	var peak := 0.0
+	var step := 0.0
+	var prev := FX.shake_offset(1.0, 0.0)
+	for i in range(1, 200):
+		var cur := FX.shake_offset(1.0, i * 0.016)
+		step = maxf(step, absf(cur.x - prev.x))
+		peak = maxf(peak, absf(cur.x))
+		prev = cur
+	check(step < 0.2, "shake is smooth frame to frame, not random jitter")
+	check(peak > 0.1, "full trauma sways the view clearly")
+	check(absf(FX.shake_offset(0.5, 1.0).x) <= absf(0.25 * 0.25) + 0.0001, "trauma is squared so small hits are gentle")
+	check(FX.glint_range(true) > FX.glint_range(false), "Glint Lens shows sparkles from further")
+	check(FX.glint_wait(1) != FX.glint_wait(2), "pick-ups twinkle at different rhythms")
+	check(FX.glint_wait(12345) >= 2.5 and FX.glint_wait(12345) <= 6.0, "glint wait is 2.5 to 6 s")
+	var rec: Dictionary = {}
+	for r in GameState.RECIPES:
+		if r["id"] == "glint_lens":
+			rec = r
+	check(not rec.is_empty() and rec.get("once", false), "Glint Lens is a one-off recipe")
+	check(GameState.ITEMS.has("glint_lens"), "Glint Lens is a known item")
 	return true
 
 

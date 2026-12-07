@@ -208,6 +208,29 @@ static func stone_chips(parent: Node, pos: Vector3, toward: Vector3, hit: int, n
 	burst(parent, pos, Color(0.78, 0.76, 0.72, 0.7), 5, 0.16, 1.0, -0.4, "sphere", 80.0)
 
 
+## Smooth camera shake (pure, tested): sums of sines instead of per-frame random, so a hit
+## sways the view rather than jittering it. Returns x, y offsets (m) and z = roll (radians).
+## Idea from the Godot game-feel checklist (trauma squared, noise-driven, with rotation).
+static func shake_offset(trauma: float, t: float) -> Vector3:
+	var k := clampf(trauma, 0.0, 1.0)
+	k *= k
+	var x := sin(t * 37.0) * 0.6 + sin(t * 61.0 + 1.3) * 0.4
+	var y := sin(t * 43.0 + 2.1) * 0.6 + sin(t * 71.0 + 0.4) * 0.4
+	var r := sin(t * 29.0 + 4.2) * 0.7 + sin(t * 53.0 + 3.1) * 0.3
+	return Vector3(x * 0.25 * k, y * 0.25 * k, r * 0.035 * k)
+
+
+## Pure (tested): how far away the idle sparkle on loose goods can be seen.
+static func glint_range(has_lens: bool) -> float:
+	return 40.0 if has_lens else 16.0
+
+
+## Pure (tested): seconds until the next idle glint; every pick-up gets its own rhythm so the
+## meadow twinkles instead of pulsing in unison.
+static func glint_wait(seed_val: int) -> float:
+	return 2.5 + float(posmod(seed_val * 7919, 1000)) / 1000.0 * 3.5
+
+
 static func hit_stop_scale(t: float, strength: float) -> float:
 	var dur := 0.04 + 0.06 * clampf(strength, 0.0, 1.0)
 	return 0.05 if t < dur else 1.0

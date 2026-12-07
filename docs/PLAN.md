@@ -557,3 +557,9 @@ Weakest part vs Valheim/Terraria: fires ignored the weather, so shelter never ma
 - [ ] Procedural torch/fire shader (godotshaders), rain dousing for furnace and oven, a roof/awning build piece, cows, screenshot check of steam.
 
 - [ ] (SOGGY DONE v1 2026-12-07 run 67: Drench status, umbrella, fire/roof drying, drips) Follow-ups: roof drip lines and puddle rings under eaves, wet animals/fur, rain jacket cosmetic, drying rack. Sources: https://thunderstore.io/c/valheim/p/FlyingHose/Weatherproof/ , https://attackofthefanboy.com/guides/valheim-how-to-protect-items-from-the-rain/ , https://docs.godotengine.org/en/4.5/tutorials/3d/particles/collision.html (links only)
+
+### Research backlog 2026-12-07 (run 68; 2 searches returned links only, ideas from titles plus genre knowledge)
+- Weakest part vs Stardew/Core Keeper/Valheim: loose loot is easy to lose in tall grass, and camera shake was random jitter.
+- [x] APPLIED run 68: smooth sine-sum camera shake with roll (https://forum.godotengine.org/t/game-feel-checklist-for-godot-4-hit-stop-trauma-shake-coyote-time-and-more/145340); idle sparkle on settled pick-ups + craftable Glint Lens (Core Keeper-style drop highlight).
+- [ ] Valheim felling reference: https://www.pcgamer.com/in-valheim-the-trees-punch-back/ (falling trees that hurt; already partly done), ShatterKit runtime fracture https://indiedevwilliam.itch.io/shatterkit , debris spill https://forum.godotengine.org/t/making-debris/138114
+- [ ] Next: cows, roof drip lines, wet fur on animals, pick-up rarity colours.
