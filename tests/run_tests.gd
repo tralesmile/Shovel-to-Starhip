@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7379,6 +7379,87 @@ func test_chopping_block() -> bool:
 		check(Vector2(other.x - ChoppingBlock.SPOT.x, other.z - ChoppingBlock.SPOT.z).length() > 4.0, "block keeps clear of other machines")
 	again.free()
 	host.queue_free()
+	return true
+
+
+func test_cow_rules() -> bool:
+	check(CowHerd.reaction(3.0, 5.0, false) == "drift" and CowHerd.reaction(3.0, 0.0, false) == "calm", "walking at a cow moves her; standing still does not")
+	check(CowHerd.reaction(5.5, 8.5, false) == "bolt" and CowHerd.reaction(2.0, 8.5, true) == "calm" and CowHerd.reaction(9.0, 8.5, false) == "calm", "sprinting bolts, sneaking never spooks")
+	var away := CowHerd.push_dir(Vector2(5, 0), Vector2.ZERO, Vector2(5, 0))
+	check(away.is_equal_approx(Vector2.RIGHT), "pushed straight away from the farmer")
+	check(CowHerd.push_dir(Vector2(5, 0), Vector2.ZERO, Vector2(5, 10)).y > 0.1, "leans toward her mates")
+	var mid := Vector2(CowHerd.SPOT.x, CowHerd.SPOT.z)
+	var west := mid.x - CowHerd.PEN_HALF
+	var mouth := CowHerd.blocked_step(Vector2(west - 0.05, mid.y), Vector2(west + 0.05, mid.y), CowHerd.walls(false))
+	check(mouth.x > west, "the open mouth lets a cow through")
+	var shut := CowHerd.blocked_step(Vector2(west - 0.6, mid.y), Vector2(west - 0.4, mid.y), CowHerd.walls(true))
+	check(shut.x <= west - CowHerd.RADIUS + 0.001, "the shut gate stops her")
+	var north := mid.y - CowHerd.PEN_HALF
+	var slid := CowHerd.blocked_step(Vector2(mid.x, north - 0.7), Vector2(mid.x + 0.3, north - 0.3), CowHerd.walls(false))
+	check(slid.y <= north - CowHerd.RADIUS + 0.001 and slid.x > mid.x + 0.2, "slides along a rail instead of passing it")
+	var leap := CowHerd.blocked_step(Vector2(mid.x, north - 0.7), Vector2(mid.x, north + 2.0), CowHerd.walls(false))
+	check(leap.y < north, "even a huge step cannot tunnel through a rail")
+	check(is_equal_approx(CowHerd.around(Vector2(0.3, 0), [Vector2.ZERO]).x, 1.1) and CowHerd.around(Vector2(5, 0), [Vector2.ZERO]) == Vector2(5, 0), "cows walk round trees and rocks")
+	check(CowHerd.milk_yield(true) == 2 and CowHerd.milk_yield(false) == 1 and CowHerd.can_milk(3, 4) and not CowHerd.can_milk(4, 4), "milk rules")
+	check(CowHerd.gate_opens_for(Vector2(west + 1.0, mid.y)) and not CowHerd.gate_opens_for(mid + Vector2(2.0, 0)), "the gate opens for a farmer at the mouth, from inside too")
+	check(CowHerd.gate_shut(2, 2) and not CowHerd.gate_shut(2, 3), "gate reopens next morning")
+	var clear := true
+	for ix in 18:
+		for iz in 14:
+			var q := CowHerd.ROAM.position + Vector2(ix, iz)
+			clear = clear and Terrain.height_at(q.x, q.y) > -0.2 and not load("res://scripts/main.gd").on_rockfall_run(q.x, q.y)
+	check(clear, "the cow meadow is dry and clear of the rockfall run")
+	for s in CowHerd.STARTS:
+		check(CowHerd.ROAM.has_point(s) and not CowHerd.inside_pen(s), "cows start loose in the meadow")
+	for id in ["cow_milk", "butter"]:
+		check(GameState.ITEMS.has(id) and GameState.DROPPABLE.has(id) and GameState.ITEM_WEIGHT.has(id), "%s registered" % id)
+	check(not GameState.stashable("cowbell"), "the cowbell stays on you")
+	game.add_item("cow_milk", 1)
+	check(CheesePress.milk_in(game) == "cow_milk", "the cheese press takes cow milk")
+	return true
+
+
+func test_cow_roundup() -> bool:
+	var herd := CowHerd.new()
+	herd.game = game
+	root.add_child(herd)
+	check(herd.cows.size() == 3 and herd.penned_count() == 0, "three loose cows")
+	var c: CowHerd.Cow = herd.cows[0]
+	# Drive her from the west: she should end up through the mouth.
+	c.position = Vector3(CowHerd.SPOT.x - 6.5, 0, CowHerd.SPOT.z + 0.4)
+	for m in [herd.cows[1], herd.cows[2]]:
+		m.position = Vector3(2.0, 0, -26.0 + m.index * 0.2)
+	for i in 600:
+		if c.penned:
+			break
+		var farmer := c.flat() + Vector2(-2.5, 0)
+		herd.step(c, 1.0 / 60.0, farmer, 5.0, false)
+	check(c.penned and CowHerd.inside_pen(c.flat()), "walking behind a cow drives her into the paddock")
+	var money := game.money
+	herd.arrive(herd.cows[1])
+	herd.arrive(herd.cows[2])
+	check(herd.is_shut() and herd.roundups == 1 and game.money == money + CowHerd.BONUS, "all three in: gate shuts and pays")
+	for i in 3:
+		herd.use(c, game)
+	check(game.count("cow_milk") + root.get_children().filter(func(n): return n is WoodLog).size() == 2 and c.milk_day == game.day, "three tugs give a penned cow's two pails")
+	var saved := herd.to_dict()
+	herd.from_dict({})
+	check(herd.penned_count() == 0 and not herd.is_shut(), "a fresh save has loose cows")
+	herd.from_dict(saved)
+	check(herd.penned_count() == 3 and herd.is_shut() and herd.cows[0].milk_day == game.day, "round-up survives save and load")
+	game.day += 1
+	herd._physics_process(1.0 / 60.0)
+	check(herd.penned_count() == 0 and not herd.is_shut(), "next morning they are out again")
+	game.add_item("hay", 1)
+	var d: CowHerd.Cow = herd.cows[1]
+	herd.use(d, game)
+	check(game.count("hay") == 0 and d.follow_t > 0.0, "hay makes her follow")
+	var before := d.flat()
+	var lure := before + Vector2(6.0, 0)
+	for i in 90:
+		herd.step(d, 1.0 / 60.0, lure, 5.0, false)
+	check(d.flat().distance_to(lure) < before.distance_to(lure) - 2.0, "a follower comes after you")
+	check(herd.ring(herd.cows[0].position) >= 1 and herd.cows[0].follow_t > 0.0, "the cowbell calls cows")
 	return true
 
 

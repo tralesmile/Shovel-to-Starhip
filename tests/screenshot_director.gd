@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=m1")):
+		await _cow_shots(p)
+		get_tree().quit()
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=x1")):
+		await _loot_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--find-spots"):
 		await _find_spots(p)
 		get_tree().quit()
@@ -4312,6 +4320,67 @@ func _stew_shots(p: Player) -> void:
 	pot.advance(2.0, 0.5)
 	pot._boil_over()
 	await look.call("s4_boilover.png")
+
+
+## Gran's cows and paddock: close portrait, herding, round-up, milking (use --only=m1).
+func _cow_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	var herd := main.get_node("CowHerd") as CowHerd
+	herd.set_physics_process(false)
+	p.visible = false
+	Game.time_of_day = 0.42
+	var a: CowHerd.Cow = herd.cows[0]
+	var cam := _free_cam(a.position + Vector3(2.6, 1.7, 2.6), a.position + Vector3(0, 0.9, 0), 50.0)
+	a.heading = 0.2
+	a.rotation.y = a.heading
+	await _wait(25)
+	await _shot("m1_cow.png")
+	cam.global_position = CowHerd.SPOT + Vector3(-14.0, 7.5, 7.5)
+	cam.look_at(CowHerd.SPOT + Vector3(-4.0, 0.5, 0))
+	await _wait(10)
+	await _shot("m1_meadow.png")
+	for c in herd.cows:
+		c.position = CowHerd.SPOT + Vector3(-1.6 + c.index * 1.5, 0, -1.2 + c.index * 1.1)
+		c.heading = -1.3 + c.index * 0.5
+		c.rotation.y = c.heading
+		herd.arrive(c)
+	herd.set_physics_process(true)
+	cam.global_position = CowHerd.SPOT + Vector3(-9.0, 5.5, 6.0)
+	cam.look_at(CowHerd.SPOT + Vector3(-0.5, 0.6, 0))
+	await _wait(30)
+	await _shot("m1_roundup.png")
+	var b: CowHerd.Cow = herd.cows[1]
+	herd.cows[2].position = CowHerd.SPOT + Vector3(2.4, 0, 2.2)
+	cam.global_position = b.position + Vector3(-1.0, 1.9, 3.4)
+	cam.look_at(b.position + Vector3(0, 0.8, 0))
+	for i in 3:
+		herd.use(b, Game)
+	await _wait(18)
+	await _shot("m1_milk.png")
+
+
+## Loot beams and the pickup flash, at dusk (use --only=x1).
+func _loot_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.76
+	var at := Vector3(3.0, 0.0, -19.0)
+	main.get_node("CowHerd").visible = false
+	p.global_position = at + Vector3(0, 0.1, 5.0)
+	p.visible = false
+	Game.add_item("prism_lens", 1)
+	var ids := ["gem", "golden_truffle", "prize_wheel", "wood"]
+	for i in ids.size():
+		var d := Boulder.spawn_ore(main, Game, ids[i], at + Vector3(-2.4 + i * 1.6, 0.6, 0), Vector3.ZERO)
+		print(ids[i], " tier ", FX.rarity_tier(int(GameState.ITEMS[ids[i]]["sell"])), " ", d.name)
+	var cam := _free_cam(at + Vector3(0, 2.6, 6.0), at + Vector3(0, 0.8, 0), 60.0)
+	await get_tree().create_timer(3.5).timeout
+	cam.make_current()
+	await _shot("x1_beams.png")
+	FX.pickup_flash(main, at + Vector3(0, 0.3, 1.2), 3)
+	await _wait(3)
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out_dir.path_join("x1_flash.png"))
 
 
 ## Gran's Chopping Block: idle, a log standing with the timing strip, and the split (use --only=k1).

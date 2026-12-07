@@ -15,7 +15,7 @@ const KIND_ORDER := ["speed", "stamina", "spring", "nose"]
 const INGREDIENTS := {
 	"carrot": "speed", "tomato": "speed",
 	"turnip": "stamina", "rabbit_meat": "stamina", "venison": "stamina",
-	"egg": "spring", "goat_milk": "spring", "sunmint": "spring",
+	"egg": "spring", "goat_milk": "spring", "cow_milk": "stamina", "sunmint": "spring",
 	"truffle": "nose", "golden_truffle": "nose",
 }
 const KIND_COLOR := {

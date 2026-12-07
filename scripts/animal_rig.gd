@@ -204,6 +204,8 @@ static func make(kind_name: String, variant: int = 0) -> AnimalRig:
 			r._build_boar()
 		"pig":
 			r._build_boar(true)
+		"cow":
+			r._build_cow(variant)
 		"deer":
 			r._build_deer(false, variant)
 		"stag":
@@ -447,6 +449,67 @@ func _build_chick() -> void:
 		legs.append(hip)
 
 
+## A big square dairy cow: blotched barrel, pink muzzle and udder, stubby horns, a tufted
+## tail and a brass bell on a red collar.
+func _build_cow(variant: int) -> void:
+	var look: Array = [[Color(0.98, 0.96, 0.92), Color(0.13, 0.11, 0.12)], [Color(0.98, 0.93, 0.83), Color(0.68, 0.34, 0.13)],
+		[Color(0.83, 0.55, 0.27), Color(0.97, 0.92, 0.82)]][posmod(variant, 3)]
+	var base: Color = look[0]
+	var blot: Color = look[1]
+	var hide := coat(base, blot, 0.46, 2.6, 3.0 + variant * 5.0)
+	var soft := coat(base, blot, 0.46, 2.6, 3.0 + variant * 5.0, false)
+	var plain := coat(base)
+	var spot := coat(blot)
+	var pink := coat(Color(0.97, 0.64, 0.66), Color.WHITE, 0.0, 1.0, 0.0, false)
+	var muzzle := coat(Color(0.98, 0.72, 0.7))
+	var horn := coat(Color(0.97, 0.9, 0.7), Color(0.6, 0.48, 0.32), 0.35, 30.0, 1.0)
+	var hoof := coat(Color(0.17, 0.13, 0.11), Color.WHITE, 0.0, 1.0, 0.0, false)
+	var red := coat(Color(0.86, 0.16, 0.14), Color.WHITE, 0.0, 1.0, 0.0, false)
+	var brass := Toon.color(Color(1.0, 0.78, 0.22), false, false)
+	_ball(body, Vector3(0, 0.98, -0.06), Vector3(0.43, 0.4, 0.66), hide)
+	_ball(body, Vector3(0, 1.03, 0.32), Vector3(0.38, 0.4, 0.34), soft)     # shoulders
+	_ball(body, Vector3(0, 1.05, -0.46), Vector3(0.39, 0.37, 0.34), soft)   # rump
+	_ball(body, Vector3(0, 0.62, -0.24), Vector3(0.19, 0.15, 0.2), pink)    # udder
+	for t in [Vector2(-0.08, -0.17), Vector2(0.08, -0.17), Vector2(-0.08, -0.32), Vector2(0.08, -0.32)]:
+		_rod(body, Vector3(t.x, 0.52, t.y), Vector3(t.x * 1.15, 0.42, t.y), 0.032, 0.022, pink)
+	neck = _pivot(body, Vector3(0, 1.12, 0.52))
+	_rod(neck, Vector3(0, -0.1, -0.12), Vector3(0, 0.14, 0.2), 0.24, 0.16, plain)
+	_rod(neck, Vector3(0, -0.12, 0.02), Vector3(0, 0.02, 0.19), 0.2, 0.18, red)   # collar
+	_rod(neck, Vector3(0, -0.22, 0.17), Vector3(0, -0.38, 0.2), 0.055, 0.105, brass)
+	_ball(neck, Vector3(0, -0.39, 0.2), Vector3.ONE * 0.035, hoof)
+	head = _pivot(neck, Vector3(0, 0.2, 0.28))
+	_ball(head, Vector3(0, 0.03, 0.01), Vector3(0.2, 0.21, 0.22), plain)
+	_ball(head, Vector3(-0.1, 0.08, 0.1), Vector3(0.11, 0.14, 0.11), spot)   # eye patch
+	_ball(head, Vector3(0, -0.07, 0.2), Vector3(0.17, 0.13, 0.15), muzzle)
+	for sx in [-1.0, 1.0]:
+		_ball(head, Vector3(sx * 0.065, -0.045, 0.34), Vector3(0.028, 0.034, 0.014), hoof)   # nostrils
+		_eye(head, Vector3(sx * 0.165, 0.09, 0.15), 0.052, Color(0.99, 0.97, 0.94), false)
+		_rod(head, Vector3(sx * 0.1, 0.2, -0.02), Vector3(sx * 0.23, 0.25, -0.02), 0.045, 0.03, horn)
+		_rod(head, Vector3(sx * 0.23, 0.25, -0.02), Vector3(sx * 0.26, 0.37, 0.02), 0.03, 0.006, horn)
+		var ear := _pivot(head, Vector3(sx * 0.19, 0.11, -0.06))
+		ear.set_meta("side", sx)
+		_ball(ear, Vector3(sx * 0.11, -0.015, 0), Vector3(0.13, 0.058, 0.04), spot, Vector3(0, 0, -sx * 0.2))
+		_ball(ear, Vector3(sx * 0.115, -0.015, 0.03), Vector3(0.085, 0.034, 0.016), pink, Vector3(0, 0, -sx * 0.2))
+		ears.append(ear)
+	for i in 3:   # a daft fringe
+		_ball(head, Vector3((i - 1) * 0.05, 0.24, 0.06), Vector3(0.03, 0.07, 0.04), spot, Vector3(0.5, 0, (1 - i) * 0.4))
+	jaw = _pivot(head, Vector3(0, -0.17, 0.14))
+	_ball(jaw, Vector3(0, -0.01, 0.07), Vector3(0.11, 0.045, 0.12), muzzle)
+	tail = _pivot(body, Vector3(0, 1.22, -0.74))
+	_rod(tail, Vector3.ZERO, Vector3(0, -0.28, -0.12), 0.045, 0.03, soft)
+	_rod(tail, Vector3(0, -0.28, -0.12), Vector3(0, -0.64, -0.1), 0.03, 0.022, soft)
+	_ball(tail, Vector3(0, -0.72, -0.1), Vector3(0.065, 0.14, 0.065), spot)
+	for pt in [Vector2(-0.25, 0.32), Vector2(0.25, 0.32), Vector2(-0.25, -0.46), Vector2(0.25, -0.46)]:
+		var hip := _pivot(body, Vector3(pt.x, 0.76, pt.y))
+		_rod(hip, Vector3(0, 0.1, 0), Vector3(0, -0.36, 0), 0.15, 0.08, soft)
+		var knee := _pivot(hip, Vector3(0, -0.36, 0))
+		_ball(knee, Vector3.ZERO, Vector3.ONE * 0.08, plain)
+		_rod(knee, Vector3.ZERO, Vector3(0, -0.33, 0), 0.076, 0.065, plain)
+		_rod(knee, Vector3(0, -0.28, 0.008), Vector3(0, -0.4, 0.02), 0.08, 0.1, hoof)
+		legs.append(hip)
+		knees.append(knee)
+
+
 ## Sir Snortsalot: a barrel with a bristle mohawk, a dinner-plate snout and two stubby tusks.
 func _build_boar(pig: bool = false) -> void:
 	var brown := Color(0.42, 0.25, 0.17) if not pig else Color(0.96, 0.62, 0.62)
@@ -584,7 +647,7 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 				pitch = 0.65 + maxf(0.0, sin(_t * 13.0)) * 0.75     # peck, peck
 		else:
 			if state.get("graze", false):
-				pitch = 1.35 if species == "goat" else (2.15 if is_deer() else 0.45)
+				pitch = 1.35 if species == "goat" else (2.15 if is_deer() else (1.05 if species == "cow" else 0.45))
 			elif moving:
 				pitch = sin(_stride * TAU * (1.0 if gallop else 2.0)) * 0.12 + (0.2 if gallop else 0.0)
 			else:
@@ -615,7 +678,7 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 	_tail_s = spring(_tail_s, clampf(-_vy * 0.18, -0.8, 0.8), 120.0, 7.0, delta)
 	for e in ears:
 		var side := float(e.get_meta("side", 1.0))
-		if species == "goat" or is_deer():
+		if species == "goat" or species == "cow" or is_deer():
 			var twitch := maxf(0.0, sin(_t * 1.7 + side * 2.0) - 0.93) * 5.0
 			e.rotation.z = side * (_ear_s.x + twitch + (-0.35 if gallop else 0.0))
 			e.rotation.y = side * (0.5 if gallop else 0.0)

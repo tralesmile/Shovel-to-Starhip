@@ -30,6 +30,7 @@ Gran's Old Mine is north-west of the farm. {throw_bomb}  throw a Boom Turnip.
 Cut tall grass with the Hoe (craft a Scythe!) for hay. Crouch in it to hide.
 Felled trees leave a trunk: buck it with the Axe. Catch meadow critters (craft a Bug Net!).
 Feed veg to chickens or the goat to befriend them, then pet daily.
+Cows (north meadow): walk at them to herd into the paddock; sneak or stand to milk. Craft a Cowbell (R).
 Friendly hens can be carried (hold {jump} to float) and thrown.
 Hen House: ring a Nest Box with fences + a Pen Gate, put hens in; leave 2 eggs overnight to hatch.
 Treasure: bottle at the pond, [M] map, tool 1 twice = Shovel.

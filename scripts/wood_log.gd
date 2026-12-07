@@ -54,6 +54,7 @@ static func toss_dir(facing_y: float) -> Vector3:
 var _shadow: MeshInstance3D
 var _glint_t := 0.0
 var _beam: MeshInstance3D = null
+const BEAM_SHADER := preload("res://scripts/shaders/loot_beam.gdshader")
 
 
 func _ready() -> void:
@@ -98,7 +99,10 @@ func _ready() -> void:
 	if item_id in ["crumbly_cheese", "goat_cheese", "prize_wheel"]:
 		_build_wheel()
 		return
-	if item_id in ["goat_milk", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
+	if item_id == "butter":
+		_build_butter()
+		return
+	if item_id in ["cow_milk", "goat_milk", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
 		_build_bottle()
 		return
 	if item_id == "hay":
@@ -306,6 +310,25 @@ func _build_wheel() -> void:
 		rose.position = Vector3(0, 0.1, 0)
 		rose.scale = Vector3(1, 0.5, 1)
 		add_child(rose)
+
+
+## A golden brick of butter on a square of paper.
+func _build_butter() -> void:
+	mass = 0.3
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.28, 0.14, 0.18)
+	cs.shape = bx
+	add_child(cs)
+	var paper := Art.box(Vector3(0.34, 0.015, 0.24), Color(0.96, 0.95, 0.9))
+	paper.position.y = -0.062
+	add_child(paper)
+	var pat := Art.box(Vector3(0.26, 0.11, 0.16), WoodLog.drop_color("butter"))
+	add_child(pat)
+	var curl := Art.box(Vector3(0.1, 0.03, 0.12), WoodLog.drop_color("butter").lightened(0.25))
+	curl.position = Vector3(0.04, 0.067, 0)
+	curl.rotation.z = 0.18
+	add_child(curl)
 
 
 ## A corked glass bottle or jar of pickles: tinted glass, bright liquid, a cork that rattles.
@@ -689,7 +712,8 @@ static func drop_color(id: String) -> Color:
 		"roast_carrot": return Color(0.85, 0.42, 0.1)
 		"roast_tomato": return Color(0.7, 0.14, 0.1)
 		"charcoal_loaf": return Color(0.15, 0.13, 0.13)
-		"goat_milk": return Color(0.97, 0.97, 0.93)
+		"goat_milk", "cow_milk": return Color(0.97, 0.97, 0.93)
+		"butter": return Color(1.0, 0.86, 0.32)
 		"crumbly_cheese": return Color(0.9, 0.82, 0.55)
 		"goat_cheese": return Color(0.98, 0.9, 0.5)
 		"prize_wheel": return Color(1.0, 0.82, 0.25)
@@ -708,7 +732,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "truffle_omelette", "truffle_souffle", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge"]
+	return id in ["cow_milk", "butter", "goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "truffle_omelette", "truffle_souffle", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge"]
 
 
 ## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.
@@ -1004,18 +1028,18 @@ func _update_beam(tier: int, near: bool) -> void:
 		return
 	var h := FX.beam_height(tier)
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.05
-	cyl.bottom_radius = 0.12
+	cyl.top_radius = 0.07
+	cyl.bottom_radius = 0.17
+	cyl.cap_top = false
+	cyl.cap_bottom = false
 	cyl.height = h
 	cyl.radial_segments = 8
 	cyl.rings = 1
 	var c := FX.rarity_color(tier)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.albedo_color = Color(c.r, c.g, c.b, 0.35)
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := ShaderMaterial.new()
+	m.shader = BEAM_SHADER
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("height", h)
 	cyl.material = m
 	_beam = MeshInstance3D.new()
 	_beam.mesh = cyl

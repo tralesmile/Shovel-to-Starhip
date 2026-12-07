@@ -59,6 +59,14 @@ class Spot extends Interactable:
 # ---------------------------------------------------------------- pure rules (tested)
 
 ## A tamed goat gives a pail once per day (hearts >= 1).
+## Pure (tested): which milk in your pockets goes in the press ("" for none). Goat first.
+static func milk_in(g: GameState) -> String:
+	for id in ["goat_milk", "cow_milk"]:
+		if g.count(id) > 0:
+			return id
+	return ""
+
+
 static func milkable(tamed: bool, hearts: int, milk_day: int, today: int) -> bool:
 	return tamed and hearts >= 1 and milk_day != today
 
@@ -121,8 +129,8 @@ func prompt(g: GameState) -> String:
 		return "[E] CRANK! Keep the needle in the green (%d%%)" % int(quality(good, elapsed) * 100.0)
 	if not wheels.is_empty():
 		return "[E] Take the cheese (%d)" % wheels.size()
-	if milk < MILK_NEEDED and g.count("goat_milk") > 0 and milk < MILK_CAP:
-		return "[E] Pour in Goat Milk (%d/%d)" % [milk, MILK_NEEDED]
+	if milk < MILK_NEEDED and milk_in(g) != "" and milk < MILK_CAP:
+		return "[E] Pour in Milk (%d/%d)" % [milk, MILK_NEEDED]
 	if milk >= MILK_NEEDED:
 		return "[E] Start pressing the curd!"
 	return "Cheese Press ready. Pet your goat each morning for milk."
@@ -138,8 +146,8 @@ func use(g: GameState) -> void:
 	if not wheels.is_empty():
 		collect()
 		return
-	if milk < MILK_CAP and g.count("goat_milk") > 0 and milk < MILK_NEEDED:
-		g.remove_item("goat_milk", 1)
+	if milk < MILK_CAP and milk_in(g) != "" and milk < MILK_NEEDED:
+		g.remove_item(milk_in(g), 1)
 		pour()
 		return
 	if milk >= MILK_NEEDED:

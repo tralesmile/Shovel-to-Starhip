@@ -1292,6 +1292,14 @@ func whistle() -> int:
 		return 0
 	if vehicle != null or mount != null or Game.in_closet or _whistle_cd > 0.0:
 		return 0
+	var herd := get_tree().get_first_node_in_group("cow_herd") as CowHerd
+	if herd != null and Game.count("cowbell") > 0:
+		var cows := herd.ring(global_position)
+		if Game.count("goat_whistle") <= 0:
+			_whistle_cd = 3.0
+			play_action("Cheer", 0.5)
+			Game.say("CLONK CLONK! %d cow%s coming. Lead them into the paddock." % [cows, "" if cows == 1 else "s"] if cows > 0 else "CLONK CLONK! ...no loose cows in earshot.")
+			return cows
 	if Game.count("goat_whistle") <= 0:
 		Game.say("No whistle yet. Workbench: 3 wood + 1 sunmint.")
 		return 0

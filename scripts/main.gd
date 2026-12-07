@@ -65,6 +65,9 @@ func _ready() -> void:
 	_build_hay_silo()
 	_build_chopping_block()
 	_build_truffle_pig()
+	var cows := CowHerd.new()
+	cows.game = Game
+	add_child(cows)
 	_build_bread_oven()
 	var garage := SoapGarage.new()
 	garage.game = Game
@@ -198,6 +201,8 @@ func _ready() -> void:
 		_playtest_muncher()
 	if OS.get_cmdline_user_args().has("--flour"):
 		_playtest_flour()
+	if OS.get_cmdline_user_args().has("--cows"):
+		_playtest_cows()
 	if OS.get_cmdline_user_args().has("--pig"):
 		_playtest_pig()
 	if OS.get_cmdline_user_args().has("--chop"):
@@ -401,6 +406,14 @@ func _playtest_henhouse() -> void:
 	Game.tool_changed.emit(Game.current_tool)
 	player.position = Vector3(-13, 0.5, 9.0)
 	Game.say("Playtest: fence a 2x2 pen (with the gate), put the nest inside, then carry hens in.")
+
+
+## Playtest shortcut (run with  -- --cows): hay and a Cowbell, you beside the paddock.
+func _playtest_cows() -> void:
+	Game.add_item("hay", 6)
+	Game.add_item("cowbell", 1)
+	player.position = Vector3(7.0, 0.6, -19.0)
+	Game.say("Playtest: walk at the cows to drive them into the paddock (don't sprint). [R] rings the bell, [E] feeds and milks.")
 
 
 ## Playtest shortcut (run with  -- --pig): veg in your pockets, you by Pigsley.
@@ -1292,7 +1305,7 @@ func _build_trees() -> void:
 		var clump := "trees_A_large.gltf" if k % 2 == 0 else "trees_B_large.gltf"
 		var clump_size := rng.randf_range(6.0, 8.0)
 		var clump_yaw := rng.randf() * TAU
-		if Glowcap.contains(pos.x, pos.z, 6.0) or RaceRules.on_track(pos.x, pos.z, 5.5):
+		if Glowcap.contains(pos.x, pos.z, 6.0) or RaceRules.on_track(pos.x, pos.z, 5.5) or CowHerd.in_yard(pos.x, pos.z, 2.0) or CowHerd.ROAM.has_point(Vector2(pos.x, pos.z)):
 			continue
 		if Vector2(pos.x - Windmill.SPOT.x, pos.z - Windmill.SPOT.z).length() < 15.0:
 			continue   # Old Whirligig needs room for its sails, and to be seen
@@ -1304,7 +1317,7 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
-		if on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or TreasureHunt.near_site(pos.x, pos.z):
+		if on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or CowHerd.in_yard(pos.x, pos.z, 1.0) or TreasureHunt.near_site(pos.x, pos.z):
 			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)
@@ -1456,7 +1469,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z):
+		if Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z) or CowHerd.in_yard(c.x, c.z, 1.5):
 			continue
 		centers.append(c)
 	for c in centers:
