@@ -131,6 +131,8 @@ const ITEMS := {
 	"cow_milk": {"name": "Pail of Cow Milk", "buy": 0, "sell": 35},
 	"butter": {"name": "Pat of Meadow Butter", "buy": 0, "sell": 110},
 	"cowbell": {"name": "Cowbell", "buy": 0, "sell": 0},
+	"buttermilk": {"name": "Bottle of Buttermilk", "buy": 0, "sell": 30},
+	"buttered_bread": {"name": "Hot Buttered Bread", "buy": 0, "sell": 230},
 	"crumbly_cheese": {"name": "Crumbly Goat Cheese", "buy": 0, "sell": 130},
 	"goat_cheese": {"name": "Wheel of Goat Cheese", "buy": 0, "sell": 240},
 	"prize_wheel": {"name": "Prize Goat Wheel", "buy": 0, "sell": 480},
@@ -250,6 +252,7 @@ const RECIPES := [
 	{"id": "chime_charm", "name": "Chime Charm", "in": {"copper_ingot": 1, "plank": 1, "hay": 2}, "out": {"chime_charm": 1}, "once": true},
 	{"id": "cowbell", "name": "Cowbell (R: cows follow)", "in": {"copper_ingot": 2, "hay": 2}, "out": {"cowbell": 1}, "once": true},
 	{"id": "butter", "name": "Meadow Butter", "in": {"cow_milk": 2}, "out": {"butter": 1}},
+	{"id": "buttered_bread", "name": "Hot Buttered Bread", "in": {"loaf": 1, "butter": 1}, "out": {"buttered_bread": 1}},
 	{"id": "bug_net", "name": "Bug Net", "in": {"plank": 2, "hay": 4}, "out": {"bug_net": 1}, "once": true},
 	{"id": "firefly_jar", "name": "Firefly Jar", "in": {"firefly": 4, "plank": 1, "copper_ingot": 1}, "out": {"firefly_jar": 1}},
 	{"id": "sunmint_bait", "name": "Sunmint Bait", "in": {"sunmint": 1, "hay": 1}, "out": {"sunmint_bait": 3}},
@@ -296,7 +299,7 @@ const RECIPES := [
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -606,7 +609,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge", "cow_milk", "butter"]
+const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge", "cow_milk", "butter", "buttermilk", "buttered_bread"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).

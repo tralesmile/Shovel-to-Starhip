@@ -318,6 +318,7 @@ func _obstacles() -> Array:
 			var p := Vector2((n as Node3D).position.x, (n as Node3D).position.z)
 			if ROAM.grow(1.5).has_point(p):
 				out.append(p)
+	out.append(Vector2(ButterChurn.SPOT.x, ButterChurn.SPOT.z))
 	return out
 
 

@@ -266,13 +266,15 @@ static func pickup_flash_shown(tier: int, has_charm: bool) -> bool:
 
 
 ## A quick rising ring of light plus a beam that shoots up and fades where a rare drop was scooped up.
-static func pickup_flash(parent: Node, pos: Vector3, tier: int) -> void:
+static func pickup_flash(parent: Node, pos: Vector3, tier: int, item_name: String = "") -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
 	var host: Node = parent.get_tree().current_scene
 	if host == null:
 		return
 	var c := rarity_color(tier)
+	if item_name != "":
+		name_tag(host, pos, rarity_label(tier, item_name), c)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -482,3 +484,26 @@ static func bounce_vy(fall: float, holding_jump: bool) -> float:
 ## Well rested (a cosy bed of your own): stamina drains slower; refilling is unchanged.
 static func rested_stamina(before: float, after: float, comfort: int) -> float:
 	return before - (before - after) * BuildGrid.rested_drain_mult(comfort) if after < before else after
+
+
+## Pure (tested): what floats up over a good find.
+static func rarity_label(tier: int, item_name: String) -> String:
+	var word: String = ["", "NICE! ", "RARE! ", "EPIC! "][clampi(tier, 0, 3)]
+	return word + item_name
+
+
+## The item's name pops out of the flash in its rarity colour, bounces, floats up and fades.
+static func name_tag(host: Node, pos: Vector3, text: String, color: Color) -> Label3D:
+	var l := Art.label(text, 56, color.lightened(0.2))
+	l.outline_size = 14
+	l.no_depth_test = true
+	host.add_child(l)
+	l.global_position = pos + Vector3(0, 1.0, 0)
+	l.scale = Vector3.ONE * 0.2
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "position:y", l.position.y + 0.9, 1.1)
+	tw.tween_property(l, "modulate:a", 0.0, 0.35)
+	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.35)
+	tw.tween_callback(l.queue_free)
+	return l

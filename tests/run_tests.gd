@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7379,6 +7379,83 @@ func test_chopping_block() -> bool:
 		check(Vector2(other.x - ChoppingBlock.SPOT.x, other.z - ChoppingBlock.SPOT.z).length() > 4.0, "block keeps clear of other machines")
 	again.free()
 	host.queue_free()
+	return true
+
+
+func test_butter_churn() -> bool:
+	var game := GameState.new()
+	var host := Node3D.new()
+	var bc := ButterChurn.new()
+	bc.game = game
+	host.add_child(bc)
+	check(ButterChurn.grade(1.0) == "full" and ButterChurn.grade(0.6) == "half" and ButterChurn.grade(0.1) == "slop", "strokes are graded by handle height")
+	check(ButterChurn.rise(0.0, ButterChurn.RISE_SECONDS) == 1.0 and ButterChurn.rise(0.0, 0.1) < ButterChurn.HALF_AT, "the dasher springs back up over time")
+	check(ButterChurn.gain("full", 5) > ButterChurn.gain("full", 0) and ButterChurn.gain("full", 50) == ButterChurn.gain("full", 5) and ButterChurn.gain("slop", 5) == 0.0, "rhythm speeds it, capped; slops do nothing")
+	check(ButterChurn.pats(9, 10) == 2 and ButterChurn.pats(5, 10) == 1 and ButterChurn.pats(0, 0) == 1, "clean churning earns a second pat")
+	check(ButterChurn.stage(0.0) != ButterChurn.stage(0.5) and ButterChurn.stage(0.5) != ButterChurn.stage(0.9), "three stages")
+	for id in ButterChurn.REPAIR:
+		game.add_item(id, int(ButterChurn.REPAIR[id]))
+	bc.use(game)
+	check(bc.repaired and game.count("plank") == 0, "mending spends the parts")
+	check(bc.plunge() == "", "nothing to churn while dry")
+	game.add_item("cow_milk", 1)
+	game.add_item("goat_milk", 1)
+	bc.use(game)
+	bc.use(game)
+	check(bc.milk == 2 and game.count("cow_milk") == 0 and game.count("goat_milk") == 0, "either milk pours in")
+	check(bc.plunge() == "full" and bc.plunge() == "slop", "hammering the handle only slops")
+	var mid := bc.to_dict()
+	var n := 0
+	while bc.milk > 0 and n < 60:
+		bc.advance(ButterChurn.RISE_SECONDS)
+		bc.plunge()
+		n += 1
+	check(bc.milk == 0 and bc.made == 2 and n < 16, "a steady rhythm breaks the butter into two pats")
+	bc.from_dict(mid)
+	check(bc.milk == 2 and bc.strokes == 2 and bc.full_strokes == 1 and bc.progress > 0.0, "a half-done load is saved")
+	bc.from_dict({"milk": 99, "progress": 7.0, "strokes": -3, "full": 8})
+	check(bc.milk == 2 and bc.progress < 1.0 and bc.full_strokes == 0, "saved data is cleaned")
+	check(GameState.ITEMS.has("buttermilk") and FoodBuffs.is_food("buttermilk") and FoodBuffs.is_food("buttered_bread"), "the new foods can be eaten")
+	check(ButterChurn.in_yard(ButterChurn.SPOT.x, ButterChurn.SPOT.z) and not Meadow.spot_ok(ButterChurn.SPOT.x, ButterChurn.SPOT.z), "no grass through the churn")
+	check(not CowHerd.inside_pen(Vector2(ButterChurn.SPOT.x, ButterChurn.SPOT.z), -1.0), "the churn stands outside the paddock")
+	for spot in load("res://scripts/main.gd").ROCK_SPOTS:
+		check(Vector2(spot.x - ButterChurn.SPOT.x, spot.z - ButterChurn.SPOT.z).length() > 1.7, "clear of the mining rocks")
+	check(FX.rarity_label(3, "Gem") == "EPIC! Gem" and FX.rarity_label(0, "Wood") == "Wood", "rarity words")
+	host.queue_free()
+	return true
+
+
+func test_eave_runoff() -> bool:
+	check(EaveRunoff.eave_offsets([0, 1, true, true]).size() == 2, "a lone roof tile drips both sides")
+	check(EaveRunoff.eave_offsets([0, 3, true, true]) == [-EaveRunoff.EAVE_X] and EaveRunoff.eave_offsets([2, 3, true, true]) == [EaveRunoff.EAVE_X] and EaveRunoff.eave_offsets([1, 3, true, true]).is_empty(), "only the low edges of a wide roof drip")
+	check(EaveRunoff.wet_step(0.0, true, 99.0) == 1.0 and EaveRunoff.wet_step(1.0, false, 5.0) > 0.5 and EaveRunoff.wet_step(1.0, false, 99.0) == 0.0, "soaks fast, dries slowly")
+	var a := Vector3(1.2, 2.15, -1.0)
+	var b := Vector3(1.2, 2.15, 1.0)
+	check(EaveRunoff.feeds(a, b, Vector3(2.0, 0, 0)), "a barrel in the next cell is fed")
+	check(not EaveRunoff.feeds(a, b, Vector3(4.0, 0, 0)) and not EaveRunoff.feeds(a, b, Vector3(2.0, 3.0, 0)), "too far, or above the eave, is not")
+	check(EaveRunoff.nearest_on(a, b, Vector3(2, 0, 5)).is_equal_approx(b), "clamped to the eave ends")
+	var bw := BuildWorld.new()
+	root.add_child(bw)
+	game.add_item("wood_wall", 2)
+	game.add_item("wood_roof", 1)
+	game.add_item("rain_barrel", 1)
+	check(bw.place("wood_wall", Vector3(4, 0, -3), 0, game) and bw.place("wood_wall", Vector3(4, 0, -1), 0, game) and bw.place("wood_roof", Vector3(4, 0, -2), 0, game), "a tiny shed goes up")
+	check(bw.place("rain_barrel", Vector3(6, 0, -2), 0, game), "a barrel beside it")
+	var runoff := bw.get_node("EaveRunoff") as EaveRunoff
+	runoff.rescan()
+	check(runoff.eave_count() == 2 and runoff.guttered_count() == 1, "two drip lines and one gutter (%d, %d)" % [runoff.eave_count(), runoff.guttered_count()])
+	var barrel: RainBarrelSpot = null
+	for n in get_nodes_in_group("rainbarrel"):
+		barrel = n
+	check(barrel != null and barrel.guttered, "the barrel knows it is guttered")
+	for d in range(1, 60):
+		if Weather.is_wet(Weather.for_day(d)):
+			game.day = d
+			break
+	runoff.game = game
+	runoff._physics_process(2.0)
+	check(runoff.roof_wet > 0.5 and barrel != null and barrel.charge > 0.2, "rain on the roof fills the barrel extra")
+	bw.free()
 	return true
 
 

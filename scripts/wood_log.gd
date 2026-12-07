@@ -93,7 +93,7 @@ func _ready() -> void:
 	if item_id.begins_with("stew_"):
 		_build_stew_bowl()
 		return
-	if item_id in ["loaf", "golden_loaf", "charcoal_loaf"]:
+	if item_id in ["loaf", "golden_loaf", "charcoal_loaf", "buttered_bread"]:
 		_build_loaf()
 		return
 	if item_id in ["crumbly_cheese", "goat_cheese", "prize_wheel"]:
@@ -102,7 +102,7 @@ func _ready() -> void:
 	if item_id == "butter":
 		_build_butter()
 		return
-	if item_id in ["cow_milk", "goat_milk", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
+	if item_id in ["buttermilk", "cow_milk", "goat_milk", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
 		_build_bottle()
 		return
 	if item_id == "hay":
@@ -714,6 +714,8 @@ static func drop_color(id: String) -> Color:
 		"charcoal_loaf": return Color(0.15, 0.13, 0.13)
 		"goat_milk", "cow_milk": return Color(0.97, 0.97, 0.93)
 		"butter": return Color(1.0, 0.86, 0.32)
+		"buttermilk": return Color(1.0, 0.95, 0.74)
+		"buttered_bread": return Color(0.95, 0.68, 0.24)
 		"crumbly_cheese": return Color(0.9, 0.82, 0.55)
 		"goat_cheese": return Color(0.98, 0.9, 0.5)
 		"prize_wheel": return Color(1.0, 0.82, 0.25)
@@ -732,7 +734,7 @@ static func drop_color(id: String) -> Color:
 
 ## Organic drops (meat, pelts, carrots) do not shimmer like ore.
 static func is_organic(id: String) -> bool:
-	return id in ["cow_milk", "butter", "goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "truffle_omelette", "truffle_souffle", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge"]
+	return id in ["buttermilk", "buttered_bread", "cow_milk", "butter", "goat_milk", "crumbly_cheese", "goat_cheese", "prize_wheel", "rabbit_meat", "rabbit_pelt", "carrot", "cooked_meat", "egg", "rabbit_stew", "turnip", "tomato", "flour", "loaf", "golden_loaf", "charcoal_loaf", "roast_turnip", "roast_carrot", "roast_tomato", "raw_pie", "veggie_pie", "golden_pie", "truffle_omelette", "truffle_souffle", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "hay", "sunmint", "turnip_seed", "goose_feather", "truffle", "golden_truffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge"]
 
 
 ## Roast veg: a squat charred-skin body with a glossy glaze highlight and a steam wisp.
@@ -1105,6 +1107,6 @@ func collect() -> void:
 	Sfx.play_on(self, "blip", FX.combo_pitch(combo) * FX.tier_pitch(tier))
 	if FX.pickup_flash_shown(tier, game != null and game.count("chime_charm") > 0):
 		Sfx.play_on(self, "coin", 0.9 + 0.1 * tier)
-		FX.pickup_flash(self, global_position, tier)
+		FX.pickup_flash(self, global_position, tier, str(GameState.ITEMS.get(item_id, {}).get("name", "")))
 	FX.burst(self, global_position, (Art.WOOD.lightened(0.3) if chunk_color.a == 0.0 else chunk_color.lightened(0.3)), 5, 0.07, 2.0, -4.0)
 	queue_free()

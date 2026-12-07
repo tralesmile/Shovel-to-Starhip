@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=u1")):
+		await _churn_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=m1")):
 		await _cow_shots(p)
 		get_tree().quit()
@@ -4377,8 +4381,8 @@ func _loot_shots(p: Player) -> void:
 	await get_tree().create_timer(3.5).timeout
 	cam.make_current()
 	await _shot("x1_beams.png")
-	FX.pickup_flash(main, at + Vector3(0, 0.3, 1.2), 3)
-	await _wait(3)
+	FX.pickup_flash(main, at + Vector3(0, 0.3, 1.2), 3, "Golden Truffle")
+	await _game_wait(0.3)
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(out_dir.path_join("x1_flash.png"))
 
@@ -4400,3 +4404,45 @@ func _chop_shots(p: Player) -> void:
 	await _wait(14)
 	await _shot("k1_split.png")
 	cam.queue_free()
+
+
+## The Dash Churn (wreck, mid-churn, butter flying), then a roofed shed dripping onto a guttered barrel.
+func _churn_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	p.visible = false
+	Game.time_of_day = 0.42
+	var churn := main.get_node("ButterChurn") as ButterChurn
+	var at := churn.global_position
+	var cam := _free_cam(at + Vector3(1.3, 1.9, 2.8), at + Vector3(-0.1, 0.85, 0), 48.0)
+	await _wait(20)
+	await _shot("u1_wreck.png")
+	churn.repaired = true
+	churn.milk = 2
+	churn.progress = 0.8
+	churn._refresh()
+	await _wait(20)
+	await _shot("u1_churning.png")
+	churn.progress = 0.99
+	churn.height = 1.0
+	churn.plunge()
+	await _game_wait(0.35)
+	await _snap("u1_butter.png")
+	# Shed on a rainy day.
+	for d in range(1, 60):
+		if Weather.is_wet(Weather.for_day(d)):
+			Game.day = d
+			break
+	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	for id in ["wood_wall", "wood_roof", "rain_barrel"]:
+		Game.add_item(id, 4)
+	var base := Vector3(-12, 0, 12)
+	bw.place("wood_wall", base + Vector3(0, 0, -1), 0, Game)
+	bw.place("wood_wall", base + Vector3(0, 0, 1), 0, Game)
+	bw.place("wood_roof", base, 0, Game)
+	bw.place("rain_barrel", base + Vector3(2, 0, 0), 0, Game)
+	p.global_position = base + Vector3(1.0, 0.5, 3.0)
+	cam.global_position = base + Vector3(3.6, 2.6, 4.6)
+	cam.look_at(base + Vector3(0.9, 1.3, 0))
+	await _game_wait(4.0)
+	await _snap("u1_eaves.png")

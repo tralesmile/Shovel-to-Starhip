@@ -47,3 +47,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 69 note) Loot beams untested by eye: drop a gem or mine one and stand within 16 m: a coloured light beam rises from it and glints are tier-coloured. Craft the Prism Lens (polished gem, plank, copper ingot) so uncommon loot beams too. Check beams are not too bright or fat.
 
 (Run 71 note) Cows untested by hand: `-- --cows` gives hay and a Cowbell and puts you in the north meadow. Walk (don't sprint) behind the cows to drive them into the paddock; [R] rings the bell; [E] feeds hay or milks (3 tugs). Check herding feels fair rather than fiddly, the bump from a bolting cow is funny not annoying, the gate lifts for you when shut, and the moo sound is bearable.
+
+(Run 72 note) Churn and gutters untested by hand: `-- --churn` (churn is just south of the cow paddock): mend, pour 2 milks, [E] each time the knob flashes gold; check the 0.55 s rhythm feels fair. `-- --eaves`: wall and roof a shed, stand a Rain Barrel in the cell beside an eave; check drips and the copper gutter look right.

@@ -26,6 +26,8 @@ const FOODS := {
 	"stew_spring_nose": {"name": "Hopping Hound Soup", "kind": "spring", "kind2": "nose", "secs": 190.0, "line": "Two flavours, one bowl: spring and nose at once."},
 	"stew_nose_nose": {"name": "Pig's Dream Bisque", "kind": "nose", "kind2": "nose", "secs": 330.0, "line": "Two flavours, one bowl: nose and nose at once."},
 	"stew_sludge": {"name": "Scorched Sludge", "kind": "", "secs": 0.0, "line": "It tastes like regret and smoke. Gran would have eaten it anyway."},
+	"buttermilk": {"name": "Buttermilk", "kind": "speed", "secs": 90.0, "line": "Tangy! You wear a white moustache and walk very quickly."},
+	"buttered_bread": {"name": "Hot Buttered Bread", "kind": "stamina", "kind2": "speed", "secs": 260.0, "line": "Butter down to the elbows. Nothing can tire you now."},
 	"charcoal_loaf": {"name": "Charcoal Brick", "kind": "", "secs": 0.0, "line": "Crunch. That was a mistake. Your teeth hurt."},
 }
 const MAX_SECS := 600.0

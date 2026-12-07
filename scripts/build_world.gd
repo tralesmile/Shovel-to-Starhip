@@ -191,6 +191,11 @@ func _ready() -> void:
 	if g != null:
 		g.built_loaded.connect(rebuild_from_game)
 		rebuild_from_game()
+	var runoff := EaveRunoff.new()
+	runoff.name = "EaveRunoff"
+	runoff.world = self
+	runoff.game = g
+	add_child(runoff)
 
 
 func _game() -> GameState:

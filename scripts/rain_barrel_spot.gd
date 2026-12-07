@@ -11,6 +11,7 @@ const POUR_RADIUS := 2.7
 const POUR_AHEAD := 2.3     ## the new puddle sits this far out from the tap
 
 var charge := 0.0
+var guttered := false       ## a roof gutter feeds it (set by EaveRunoff)
 var entry := {}             ## the saved build entry; the water level lives in entry["w"]
 var _water: MeshInstance3D
 var _float: Node3D
@@ -164,7 +165,7 @@ func morning_pour(game: GameState) -> int:
 func get_prompt(_game: GameState) -> String:
 	if loads(charge) >= 1:
 		return "[E] Pull the bung (%d of %d loads)" % [loads(charge), int(CAPACITY)]
-	return "Rain Barrel: thirsty. It fills when it rains."
+	return "Rain Barrel: %s" % ("guttered to your roof. It will fill fast." if guttered else "thirsty. It fills when it rains.")
 
 
 func interact(game: GameState) -> void:
