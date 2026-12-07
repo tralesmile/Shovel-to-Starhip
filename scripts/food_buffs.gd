@@ -28,6 +28,10 @@ const FOODS := {
 	"stew_sludge": {"name": "Scorched Sludge", "kind": "", "secs": 0.0, "line": "It tastes like regret and smoke. Gran would have eaten it anyway."},
 	"buttermilk": {"name": "Buttermilk", "kind": "speed", "secs": 90.0, "line": "Tangy! You wear a white moustache and walk very quickly."},
 	"buttered_bread": {"name": "Hot Buttered Bread", "kind": "stamina", "kind2": "speed", "secs": 260.0, "line": "Butter down to the elbows. Nothing can tire you now."},
+	"apple": {"name": "Windfall Apple", "kind": "speed", "secs": 40.0, "line": "Crunch! Only one maggot. Zippy."},
+	"honeycomb": {"name": "Honeycomb", "kind": "speed", "secs": 100.0, "line": "Sticky fingers, buzzing legs. Worth the stings."},
+	"tree_syrup": {"name": "Gran's Tree Syrup", "kind": "stamina", "secs": 160.0, "line": "You drink syrup from the bottle. Nobody can stop you."},
+	"honey_flapjack": {"name": "Honey Flapjacks", "kind": "speed", "kind2": "spring", "secs": 280.0, "line": "Golden and chewy. Your legs have opinions about gravity."},
 	"charcoal_loaf": {"name": "Charcoal Brick", "kind": "", "secs": 0.0, "line": "Crunch. That was a mistake. Your teeth hurt."},
 }
 const MAX_SECS := 600.0

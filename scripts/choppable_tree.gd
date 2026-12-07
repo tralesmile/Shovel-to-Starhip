@@ -23,6 +23,19 @@ var _falling: bool = false
 var _leaves: CPUParticles3D
 var trunk: FelledTrunk = null   ## the fallen trunk waiting to be bucked (the stump waits for it)
 
+var tapped := false          ## a Sap Tap hangs on the bark
+var sap := 0                 ## loads waiting in its bucket
+var tap_yaw := 0.0
+var sway := Vector2.ZERO     ## (angle, speed) while someone is shoving the trunk
+var _sway_dir := Vector3.BACK
+var _size := 4.0
+var _variant := "A"
+var _hung: Node3D            ## what is hanging in the canopy today
+var _tap: Node3D
+var _sap_level: MeshInstance3D
+var _drop: MeshInstance3D
+var _drip_t := 0.0
+
 
 func _ready() -> void:
 	add_to_group("daily")
@@ -44,12 +57,22 @@ func _ready() -> void:
 	add_child(_trunk)
 	Models.put(_trunk, Models.MED + "tree_single_%s.gltf" % variant, Vector3.ZERO, size, randf() * TAU)
 	_stump = Models.put(self, Models.MED + "tree_single_%s_cut.gltf" % variant, Vector3.ZERO, size)
+	_size = size
+	_variant = variant
 	_leaves = FX.emitter(self, Color(0.45, 0.62, 0.25), 3, 7.0, 0.12, Vector3(1.2, 0.6, 1.2), Vector3(0.3, -0.35, 0.1))
 	_leaves.position.y = size * 0.75
+	_hung = Node3D.new()
+	_trunk.add_child(_hung)
+	var g := get_node_or_null("/root/Game") as GameState
+	_hang_goods(g.day if g != null else 1)
 	_refresh()
 
 
 func _process(delta: float) -> void:
+	_drip(delta)
+	if sway != Vector2.ZERO and not felled and not _falling:
+		_sway_tick(delta)
+		return
 	if _wobble <= 0.0 and not felled and not _falling:
 		# Gentle wind sway, phase offset per tree.
 		var t := Time.get_ticks_msec() * 0.001
@@ -67,7 +90,15 @@ func get_prompt(game: GameState) -> String:
 		return "A stump. It'll regrow in %d day(s)." % (REGROW_DAYS - days_felled)
 	if game.current_tool == GameState.Tool.AXE:
 		return "[E] Chop tree (%d/%d)" % [hits, hits_needed(game.count("copper_axe") > 0)]
-	return "A tree. Use the Axe [4] for wood."
+	if tapped and sap > 0:
+		return "[E] Empty the sap bucket (%d)" % sap
+	if not tapped and game.count("sap_tap") > 0:
+		return "[E] Hang a Sap Tap"
+	if sway != Vector2.ZERO and _shaken_day != game.day:
+		return "[E] SHOVE NOW!" if TreeGoods.good_time(sway) else "...let it swing back..."
+	if _shaken_day != game.day:
+		return "[E] Shake the tree  (Axe [4] for wood)"
+	return "A picked-clean tree. Use the Axe [4] for wood."
 
 
 func pl_dir_to_player() -> Vector3:
@@ -84,7 +115,12 @@ func interact(game: GameState) -> void:
 		game.say("You pat the stump. Emotional support for stumps.")
 		return
 	if game.current_tool != GameState.Tool.AXE:
-		game.say("You hug the tree. It doesn't hug back.")
+		if tapped and sap > 0:
+			collect_sap(game)
+		elif not tapped and game.count("sap_tap") > 0:
+			hang_tap(game)
+		else:
+			shove(game, -pl_dir_to_player())
 		return
 	hits += 1
 	var need := hits_needed(game.count("copper_axe") > 0)
@@ -98,6 +134,7 @@ func interact(game: GameState) -> void:
 		hits = 0
 		days_felled = 0
 		game.say("TIMBER! Grab the logs!")
+		_drop_tap(game)
 		_fall(game)
 	_refresh()
 
@@ -118,18 +155,241 @@ func shake_tree(game: GameState) -> bool:
 	if felled or _falling:
 		return false
 	_wobble = 1.6
+	sway = Vector2.ZERO
 	Sfx.play_on(self, "rustle", 0.7)
-	FX.burst(self, global_position + Vector3(0, 3.0, 0), Color(0.25, 0.7, 0.35), 26, 0.13, 2.4, -4.0, "box", 150.0)
+	_leaf_fall(36)
 	if _shaken_day != game.day and get_parent() != null:
-		_shaken_day = game.day
+		_drop_pickup(game, "wood")
+		game.say("THUNK. A branch drops out of the tree. Free wood!")
+		drop_goods(game)
+	return true
+
+
+## Shove the trunk by hand. Time the shoves like pushing a swing and the canopy lets go.
+func shove(game: GameState, dir: Vector3) -> bool:
+	if felled or _falling:
+		return false
+	var good := TreeGoods.good_time(sway)
+	if sway == Vector2.ZERO:
+		_sway_dir = dir.normalized() if dir.length() > 0.01 else Vector3.BACK
+	sway = TreeGoods.push(sway)
+	_wobble = 0.0
+	Sfx.play_on(self, "thud" if good else "tick", 1.5 if good else 0.8)
+	_leaf_fall(6 if good else 2)
+	if good:
+		game.shake.emit(0.08)
+	if _shaken_day != game.day and TreeGoods.amplitude(sway) >= TreeGoods.DROP_AMP:
+		_leaf_fall(30)
+		drop_goods(game)
+	return good
+
+
+## Whatever is hanging today comes down (once a day).
+func drop_goods(game: GameState) -> String:
+	if _shaken_day == game.day or get_parent() == null:
+		return ""
+	_shaken_day = game.day
+	var g := TreeGoods.goods_for(str(name), game.day)
+	_hang_goods(game.day)
+	match g["kind"]:
+		"hive":
+			var hive := BeeHive.new()
+			hive.game = game
+			hive.honey = g["n"]
+			get_parent().add_child(hive)
+			hive.global_position = global_position + _skirt_spot(_size * 0.4)
+			game.say("Something papery and ANGRY is falling out of the tree...")
+		"wood":
+			_drop_pickup(game, "wood")
+			game.say("A dead branch drops out. Free wood!")
+		_:
+			for k in int(g["n"]):
+				_drop_pickup(game, TreeGoods.SHAPES[g["kind"]])
+			game.say("Apples! Mind your head." if g["kind"] == "apples" else "Pinecones patter down. Good kindling.")
+	return g["kind"]
+
+
+## A random spot just past the tips of the lowest branches, where fallen things can be seen.
+func _skirt_spot(height: float) -> Vector3:
+	var a := randf() * TAU
+	var r := _size * TreeGoods.canopy_radius(_variant, 0.2) + randf_range(0.1, 0.5)
+	return Vector3(cos(a) * r, height, sin(a) * r)
+
+
+func _drop_pickup(game: GameState, id: String) -> void:
+	var p := WoodLog.new()
+	p.game = game
+	p.item_id = id
+	if id != "wood":
+		p.chunk_color = WoodLog.drop_color(id)
+	get_parent().add_child(p)
+	p.global_position = global_position + _skirt_spot(_size * 0.45)
+	p.pop()
+
+
+func _leaf_fall(count: int) -> void:
+	if is_inside_tree():
+		LeafShower.spawn(self, global_position + Vector3(0, _size * 0.45, 0), count, global_position.y, _size * TreeGoods.canopy_radius(_variant, 0.3))
+
+
+func _sway_tick(delta: float) -> void:
+	var was := sway.y
+	sway = TreeGoods.sway_step(sway, delta)
+	_trunk.basis = Basis(FX.fall_axis(_sway_dir), sway.x)
+	# At the far end of each swing the branches creak and shed.
+	if signf(was) != signf(sway.y) and TreeGoods.amplitude(sway) > 0.03:
+		Sfx.play_on(self, "rustle", 0.8 + sway.x)
+		_leaf_fall(int(TreeGoods.amplitude(sway) * 90.0))
+	if TreeGoods.amplitude(sway) < 0.006:
+		sway = Vector2.ZERO
+		_trunk.basis = Basis.IDENTITY
+
+
+func _canopy_spot(k: int) -> Vector3:
+	var a := float(absi(hash(str(name))) % 628) * 0.01 + k * 2.3
+	var h := 0.27 + 0.05 * (k % 3)
+	var r := _size * (TreeGoods.canopy_radius(_variant, h) + 0.012)
+	return Vector3(cos(a) * r, _size * h, sin(a) * r)
+
+
+## Show today's apples, pinecones or hive in the branches, so you know what you are shaking.
+func _hang_goods(day: int) -> void:
+	if _hung == null:
+		return
+	for c in _hung.get_children():
+		c.queue_free()
+	if _shaken_day == day:
+		return
+	var g := TreeGoods.goods_for(str(name), day)
+	if g["kind"] == "hive":
+		var h := BeeHive.model()
+		h.position = _canopy_spot(0) - Vector3(0, 0.15, 0)
+		h.scale = Vector3.ONE * 1.15
+		_hung.add_child(h)
+	elif g["kind"] != "wood":
+		for k in int(g["n"]) * 3:
+			var m := WoodLog.fruit_model(TreeGoods.SHAPES[g["kind"]])
+			m.position = _canopy_spot(k)
+			m.scale = Vector3.ONE * 1.1
+			_hung.add_child(m)
+
+
+# ---------------------------------------------------------------- sap tap
+
+func hang_tap(game: GameState) -> bool:
+	if tapped or felled or not game.remove_item("sap_tap", 1):
+		return false
+	tapped = true
+	sap = 0
+	var d := pl_dir_to_player() if is_inside_tree() else Vector3.BACK
+	tap_yaw = atan2(d.x, d.z)
+	_show_tap()
+	Sfx.play_on(self, "clang", 0.8)
+	FX.burst(self, global_position + d * 0.35 + Vector3(0, 1.0, 0), Art.WOOD.lightened(0.3), 8, 0.07, 2.0)
+	game.say("Tock! The tap is in. Come back after a night.")
+	return true
+
+
+func collect_sap(game: GameState) -> int:
+	var n := sap
+	if n <= 0 or get_parent() == null:
+		return 0
+	sap = 0
+	var out := Basis(Vector3.UP, tap_yaw) * Vector3(0, 0.7, _bucket_reach() + 0.25)
+	for k in n:
 		var p := WoodLog.new()
 		p.game = game
-		p.item_id = "wood"
+		p.item_id = "tree_sap"
+		p.chunk_color = WoodLog.drop_color("tree_sap")
 		get_parent().add_child(p)
-		p.global_position = global_position + Vector3(randf_range(-0.8, 0.8), 2.6, randf_range(-0.8, 0.8))
+		p.global_position = global_position + out + Vector3(0, 0.15 * k, 0)
 		p.pop()
-		game.say("THUNK. A branch drops out of the tree. Free wood!")
-	return true
+	Sfx.play_on(self, "splosh", 1.3)
+	_show_tap()
+	game.say("Gloop. %d bottle(s) of tree sap." % n)
+	return n
+
+
+## Felling a tapped tree gives the tap (and its sap) back instead of flattening them.
+func _drop_tap(game: GameState) -> void:
+	if not tapped:
+		return
+	collect_sap(game)
+	tapped = false
+	game.add_item("sap_tap", 1)
+	_show_tap()
+
+
+func _show_tap() -> void:
+	if _tap != null:
+		_tap.queue_free()
+		_tap = null
+		_drop = null
+	if not tapped or _trunk == null:
+		return
+	_tap = Node3D.new()
+	_tap.rotation.y = tap_yaw
+	_trunk.add_child(_tap)
+	var copper := Color(0.92, 0.54, 0.3)
+	var reach := _bucket_reach()
+	var iron := Color(0.3, 0.3, 0.34)
+	# A long copper pipe slopes out from the trunk, under the branches, to a pail on the grass.
+	var from := Vector3(0, 0.62, _size * 0.08)
+	var to := Vector3(0, 0.48, reach - 0.08)
+	var pipe := Art.cylinder(0.04, 0.04, from.distance_to(to), copper, 8)
+	pipe.position = (from + to) * 0.5
+	pipe.rotation.x = Vector3.UP.angle_to(to - from)
+	_tap.add_child(pipe)
+	var nozzle := Art.cylinder(0.05, 0.035, 0.09, copper.darkened(0.2), 8)
+	nozzle.position = to + Vector3(0, -0.03, 0.02)
+	_tap.add_child(nozzle)
+	var bucket := Art.cylinder(0.21, 0.16, 0.34, Color(0.66, 0.44, 0.24), 12)
+	bucket.position = Vector3(0, 0.17, reach)
+	_tap.add_child(bucket)
+	for y in [0.07, 0.29]:
+		var rad: float = 0.215 if y > 0.2 else 0.178
+		var hoop := Art.cylinder(rad, rad, 0.035, iron, 12)
+		hoop.position = Vector3(0, y, reach)
+		_tap.add_child(hoop)
+	var handle := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.19
+	tm.outer_radius = 0.21
+	handle.mesh = tm
+	handle.material_override = Art.mat(iron)
+	handle.rotation = Vector3(PI * 0.5, PI * 0.5, 0)
+	handle.position = Vector3(0, 0.34, reach)
+	_tap.add_child(handle)
+	var amber := Color(1.0, 0.62, 0.08)
+	_sap_level = Art.cylinder(0.19, 0.19, 0.02, amber, 12)
+	_sap_level.material_override = Art.mat(amber, true)
+	_sap_level.position = Vector3(0, 0.345, reach)
+	_sap_level.visible = sap > 0
+	_sap_level.scale = Vector3.ONE * (0.6 if sap == 1 else 1.0)
+	_tap.add_child(_sap_level)
+	_drop = Art.sphere(0.04, amber, 5, 8)
+	_drop.material_override = Art.mat(amber, true)
+	_tap.add_child(_drop)
+
+
+func _bucket_reach() -> float:
+	return _size * TreeGoods.canopy_radius(_variant, 0.2) + 0.22
+
+
+## A bead of sap swells at the spout, lets go and falls into the bucket.
+func _drip(delta: float) -> void:
+	if _drop == null:
+		return
+	_drip_t += delta
+	var t := fmod(_drip_t, 2.2)
+	var tip := Vector3(0, 0.41, _bucket_reach() - 0.06)
+	_drop.visible = sap < TreeGoods.SAP_CAP and t < 1.9
+	if t < 1.6:
+		_drop.position = tip - Vector3(0, t * 0.015, 0)
+		_drop.scale = Vector3(1.0, 1.0 + t * 0.3, 1.0) * (0.3 + t * 0.5)
+	else:
+		var f := (t - 1.6) / 0.3
+		_drop.position = tip - Vector3(0, 0.02 + f * f * 0.05, -0.06 * f)
 
 
 func has_trunk() -> bool:
@@ -174,6 +434,9 @@ func _fall(game: GameState, forced_dir: Vector3 = Vector3.ZERO) -> void:
 		return
 	_falling = true
 	_wobble = 0.0
+	sway = Vector2.ZERO
+	_drop_tap(game)
+	_leaf_fall(50)
 	# Valheim-style: topples away from whoever swung the axe.
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	var dir := forced_dir
@@ -215,7 +478,11 @@ func _spawn_trunk(game: GameState, dir: Vector3) -> void:
 	get_parent().add_child(trunk)
 
 
-func on_new_day(_game: GameState) -> void:
+func on_new_day(game: GameState) -> void:
+	if tapped and not felled:
+		sap = TreeGoods.sap_after_night(sap)
+		_show_tap()
+	_hang_goods(game.day)
 	if felled and not has_trunk():
 		days_felled += 1
 		if days_felled >= REGROW_DAYS:
@@ -225,7 +492,9 @@ func on_new_day(_game: GameState) -> void:
 
 
 func to_dict() -> Dictionary:
-	var d := {"hits": hits, "felled": felled, "days_felled": days_felled}
+	var d := {"hits": hits, "felled": felled, "days_felled": days_felled, "shaken": _shaken_day}
+	if tapped:
+		d["tap"] = [sap, tap_yaw]
 	if has_trunk():
 		d["trunk"] = trunk.to_dict()
 	elif _falling:   # saved mid-fall: keep the wood
@@ -237,6 +506,15 @@ func from_dict(d: Dictionary) -> void:
 	hits = int(d.get("hits", 0))
 	felled = bool(d.get("felled", false))
 	days_felled = int(d.get("days_felled", 0))
+	_shaken_day = int(d.get("shaken", -1))
+	var tap: Array = d.get("tap", [])
+	tapped = not tap.is_empty() and not felled
+	sap = int(tap[0]) if tapped else 0
+	tap_yaw = float(tap[1]) if tapped else 0.0
+	_show_tap()
+	var g := get_node_or_null("/root/Game") as GameState
+	if g != null:
+		_hang_goods(g.day)
 	if has_trunk():
 		trunk.queue_free()
 	trunk = null
@@ -257,6 +535,8 @@ func _refresh() -> void:
 	_trunk.visible = not felled or _falling
 	_stump.visible = felled
 	_leaves.emitting = not felled
+	if _hung != null:
+		_hung.visible = not felled
 	# Collision only while standing.
 	for c in get_children():
 		if c is StaticBody3D:

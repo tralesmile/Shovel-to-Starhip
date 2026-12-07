@@ -102,7 +102,7 @@ func _ready() -> void:
 	if item_id == "butter":
 		_build_butter()
 		return
-	if item_id in ["buttermilk", "cow_milk", "goat_milk", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve"]:
+	if item_id in ["buttermilk", "cow_milk", "goat_milk", "tomato_juice", "pickled_carrot", "pickled_turnip", "tomato_jam", "tomato_jam_reserve", "carrot_chutney", "carrot_chutney_reserve", "turnip_relish", "turnip_relish_reserve", "tree_sap", "tree_syrup"]:
 		_build_bottle()
 		return
 	if item_id == "hay":
@@ -110,6 +110,12 @@ func _ready() -> void:
 		return
 	if item_id == "firewood":
 		_build_firewood()
+		return
+	if item_id == "apple" or item_id == "pinecone":
+		_build_fruit()
+		return
+	if item_id == "honeycomb":
+		_build_honeycomb()
 		return
 	if item_id == "sunmint":
 		_build_herb()
@@ -368,6 +374,58 @@ func _build_bottle() -> void:
 	var label := Art.box(Vector3(0.12, 0.09, 0.02), Color(0.98, 0.92, 0.75))
 	label.position = Vector3(0, 0, 0.1)
 	add_child(label)
+
+
+## An apple with a stalk and leaf, or a stacked-scale pinecone (also hung in tree canopies).
+static func fruit_model(id: String) -> Node3D:
+	var root := Node3D.new()
+	if id == "apple":
+		var red := Art.sphere(0.13, Color(0.9, 0.16, 0.12), 8, 12)
+		red.scale.y = 0.92
+		root.add_child(red)
+		var stalk := Art.cylinder(0.012, 0.012, 0.09, Art.WOOD.darkened(0.3), 5)
+		stalk.position.y = 0.14
+		root.add_child(stalk)
+		var leaf := Art.sphere(0.05, Color(0.35, 0.72, 0.25), 3, 6)
+		leaf.scale = Vector3(1.4, 0.25, 0.7)
+		leaf.position = Vector3(0.06, 0.15, 0)
+		root.add_child(leaf)
+		return root
+	var brown := Color(0.52, 0.32, 0.17)
+	for k in 5:
+		var tier := Art.cylinder(0.03 + 0.012 * k if k < 4 else 0.05, 0.1 - 0.008 * absf(k - 3.0), 0.07, brown.lightened(0.08 * (k % 2)), 7)
+		tier.position.y = 0.13 - 0.055 * k
+		tier.rotation.y = k * 0.45
+		root.add_child(tier)
+	return root
+
+
+func _build_fruit() -> void:
+	mass = 0.3
+	angular_damp = 1.4
+	var cs := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 0.12
+	cs.shape = sh
+	add_child(cs)
+	add_child(WoodLog.fruit_model(item_id))
+
+
+## A dripping slab of comb: golden block with rows of hex cells.
+func _build_honeycomb() -> void:
+	mass = 0.4
+	angular_damp = 2.6
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.34, 0.12, 0.28)
+	cs.shape = bx
+	add_child(cs)
+	add_child(Art.box(Vector3(0.32, 0.1, 0.26), Color(0.98, 0.7, 0.14)))
+	for x in 4:
+		for z in 3:
+			var cell := Art.cylinder(0.036, 0.036, 0.012, Color(0.72, 0.42, 0.05), 6)
+			cell.position = Vector3(-0.11 + x * 0.073, 0.053, -0.075 + z * 0.072 + 0.018 * (x % 2))
+			add_child(cell)
 
 
 ## A crusty oval loaf with three slashes.
@@ -672,6 +730,12 @@ static func drop_color(id: String) -> Color:
 	if id.begins_with("stew_"):
 		return StewPot.stew_color(id)
 	match id:
+		"apple": return Color(0.9, 0.16, 0.12)
+		"pinecone": return Color(0.52, 0.32, 0.17)
+		"honeycomb": return Color(0.98, 0.7, 0.14)
+		"tree_sap": return Color(0.95, 0.58, 0.1)
+		"tree_syrup": return Color(0.55, 0.24, 0.05)
+		"honey_flapjack": return Color(0.9, 0.62, 0.18)
 		"rabbit_meat": return Color(0.9, 0.42, 0.45)
 		"rabbit_pelt": return Color(0.78, 0.7, 0.6)
 		"hay": return Color(0.93, 0.78, 0.3)

@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=t1")):
+		await _tree_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=u1")):
 		await _churn_shots(p)
 		get_tree().quit()
@@ -4446,3 +4450,59 @@ func _churn_shots(p: Player) -> void:
 	cam.look_at(base + Vector3(0.9, 1.3, 0))
 	await _game_wait(4.0)
 	await _snap("u1_eaves.png")
+
+
+func _tree_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var tree := main.get_node("Trees/Tree_03") as ChoppableTree
+	var at := tree.global_position
+	# Pick a day on which this tree carries a hive, and one with apples.
+	var hive_day := 1
+	var apple_day := 1
+	for d in range(1, 300):
+		var k: String = TreeGoods.goods_for("Tree_03", d)["kind"]
+		if k == "hive":
+			hive_day = d
+		elif k == "apples":
+			apple_day = d
+	Game.day = apple_day
+	tree._hang_goods(Game.day)
+	p.global_position = at + Vector3(1.1, 0.3, 1.6)
+	var cam := _free_cam(at + Vector3(2.2, 2.2, 5.2), at + Vector3(0, 1.8, 0), 52.0)
+	await _wait(30)
+	await _shot("t1_apples.png")
+	Game.add_item("sap_tap", 1)
+	tree.hang_tap(Game)
+	tree.tap_yaw = 0.5
+	tree.sap = 2
+	tree._show_tap()
+	p.visible = false
+	cam.global_position = at + Vector3(2.5, 1.4, 2.9)
+	cam.look_at(at + Vector3(0.5, 0.6, 0.6))
+	await _wait(30)
+	await _shot("t1_tap.png")
+	cam.global_position = at + Vector3(2.2, 2.2, 5.6)
+	cam.look_at(at + Vector3(0, 1.7, 0))
+	p.visible = true
+	tree.drop_goods(Game)
+	tree._leaf_fall(60)
+	await _game_wait(0.7)
+	await _snap("t1_shaken.png")
+	await _game_wait(3.0)
+	Game.day = hive_day
+	tree._shaken_day = -1
+	tree._hang_goods(Game.day)
+	await _wait(10)
+	await _snap("t1_hive.png")
+	p.global_position = at + Vector3(1.0, 0.3, 2.2)
+	tree.drop_goods(Game)
+	await _game_wait(1.4)
+	await _snap("t1_bees.png")
+	var swarm := get_tree().get_first_node_in_group("bees") as Node3D
+	if swarm != null:
+		cam.global_position = swarm.global_position + Vector3(1.6, 0.8, 2.8)
+		cam.look_at(swarm.global_position)
+		await _wait(3)
+		await _snap("t1_beeclose.png")

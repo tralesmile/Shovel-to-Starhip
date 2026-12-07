@@ -210,6 +210,8 @@ func _ready() -> void:
 		_playtest_eaves()
 	if OS.get_cmdline_user_args().has("--cows"):
 		_playtest_cows()
+	if OS.get_cmdline_user_args().has("--shake"):
+		_playtest_shake()
 	if OS.get_cmdline_user_args().has("--pig"):
 		_playtest_pig()
 	if OS.get_cmdline_user_args().has("--chop"):
@@ -430,6 +432,13 @@ func _playtest_churn() -> void:
 	Game.add_item("cow_milk", 4)
 	player.position = ButterChurn.SPOT + Vector3(0.0, 1.0, 2.0)
 	Game.say("Playtest: mend the Dash Churn, pour 2 milks, then [E] each time the knob flashes gold.")
+
+
+## Playtest shortcut (run with  -- --shake): two Sap Taps and you beside the farm trees.
+func _playtest_shake() -> void:
+	Game.add_item("sap_tap", 2)
+	player.position = TREE_SPOTS[3] + Vector3(0.0, 1.0, 2.2)
+	Game.say("Playtest: [E] hangs a tap, then shoves the tree like a swing. If it's a hive: RUN (Shift).")
 
 
 ## Playtest shortcut (run with  -- --eaves): a rainy morning with roofs and a barrel to place.

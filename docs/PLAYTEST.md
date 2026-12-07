@@ -49,3 +49,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 71 note) Cows untested by hand: `-- --cows` gives hay and a Cowbell and puts you in the north meadow. Walk (don't sprint) behind the cows to drive them into the paddock; [R] rings the bell; [E] feeds hay or milks (3 tugs). Check herding feels fair rather than fiddly, the bump from a bolting cow is funny not annoying, the gate lifts for you when shut, and the moo sound is bearable.
 
 (Run 72 note) Churn and gutters untested by hand: `-- --churn` (churn is just south of the cow paddock): mend, pour 2 milks, [E] each time the knob flashes gold; check the 0.55 s rhythm feels fair. `-- --eaves`: wall and roof a shed, stand a Rain Barrel in the cell beside an eave; check drips and the copper gutter look right.
+
+(Run 73 note) Tree shake untested by hand: `-- --shake` gives 2 Sap Taps by the farm trees. [E] hangs a tap; with any tool but the axe [E] shoves the tree: press again when the prompt says SHOVE NOW. Check the sway is visible, 3 timed shoves feel fair, and the bee chase is funny rather than annoying (sprint with Shift to lose them).

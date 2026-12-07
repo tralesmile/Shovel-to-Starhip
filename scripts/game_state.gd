@@ -37,6 +37,13 @@ const ITEMS := {
 	"tomato_seed": {"name": "Tomato Seeds", "buy": 30, "sell": 0},
 	"tomato": {"name": "Tomato", "buy": 0, "sell": 125},
 	"wood": {"name": "Wood", "buy": 0, "sell": 5},
+	"apple": {"name": "Windfall Apple", "buy": 0, "sell": 14},
+	"pinecone": {"name": "Pinecone", "buy": 0, "sell": 3},
+	"honeycomb": {"name": "Honeycomb", "buy": 0, "sell": 65},
+	"sap_tap": {"name": "Sap Tap", "buy": 0, "sell": 0},
+	"tree_sap": {"name": "Bottle of Tree Sap", "buy": 0, "sell": 18},
+	"tree_syrup": {"name": "Gran's Tree Syrup", "buy": 0, "sell": 95},
+	"honey_flapjack": {"name": "Honey Flapjacks", "buy": 0, "sell": 210},
 	"firewood": {"name": "Firewood", "buy": 0, "sell": 4},
 	"compost": {"name": "Compost", "buy": 0, "sell": 2},
 	"squeaky_chicken": {"name": "Squeaky Chicken", "buy": 0, "sell": 0},
@@ -296,10 +303,13 @@ const RECIPES := [
 	{"id": "longshot_string", "name": "Longshot Bowstring", "in": {"boar_bristle": 2, "sunmint": 1}, "out": {"longshot_string": 1}, "once": true},
 	{"id": "spring_cap", "name": "Spring Cap Pad", "in": {"sporecap": 3, "plank": 1}, "out": {"spring_cap": 1}},
 	{"id": "glow_lamp", "name": "Glowcap Lamp", "in": {"glowspore": 2, "sporecap": 1, "wood": 1}, "out": {"glow_lamp": 1}},
+	{"id": "sap_tap", "name": "Sap Tap (hang it on a tree)", "in": {"copper_ingot": 1, "plank": 1}, "out": {"sap_tap": 1}},
+	{"id": "tree_syrup", "name": "Gran's Tree Syrup", "in": {"tree_sap": 3}, "out": {"tree_syrup": 1}},
+	{"id": "honey_flapjack", "name": "Honey Flapjacks", "in": {"honeycomb": 1, "flour": 1, "egg": 1}, "out": {"honey_flapjack": 1}},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,

@@ -891,6 +891,17 @@ func timber_bonk(side: Vector3) -> void:
 	FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(1.0, 0.9, 0.3), 8, 0.1, 3.5, -4.0, "box")  # cartoon stars
 
 
+## One of the hive's tenants got you: hop, squash and a red puff. Nothing worse.
+func bee_sting(from: Vector3) -> void:
+	var away := global_position - from
+	away.y = 0.0
+	velocity += away.normalized() * 3.0 + Vector3(0, 4.0, 0)
+	_squash = 0.7
+	_trauma = minf(1.0, _trauma + 0.4)
+	Sfx.play_on(self, "squeak", 1.2)
+	FX.burst(self, global_position + Vector3(0, 1.5, 0), Color(1.0, 0.3, 0.25), 8, 0.08, 3.0, -4.0)
+
+
 func _cart() -> GoatCart:
 	return get_tree().get_first_node_in_group("goat_cart") as GoatCart
 

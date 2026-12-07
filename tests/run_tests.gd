@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -8143,4 +8143,100 @@ func test_fire_rain_furnace_firewood() -> bool:
 	c._process(1.0)
 	check(c.fuel < 100.0 and c.fuel > 98.0, "fuel burns at normal rate when dry/sheltered")
 	c.queue_free()
+	return true
+
+
+func test_tree_shake_rules() -> bool:
+	# Shove in time with the swing and it drops by the third push.
+	var s := Vector2.ZERO
+	var pushes := 0
+	var cool := 0.0
+	for i in 600:
+		cool -= 0.02
+		if cool <= 0.0 and TreeGoods.good_time(s):
+			s = TreeGoods.push(s)
+			pushes += 1
+			cool = 0.9
+		if TreeGoods.amplitude(s) >= TreeGoods.DROP_AMP:
+			break
+		s = TreeGoods.sway_step(s, 0.02)
+	check(pushes >= 2 and pushes <= 4, "well-timed shoves drop the goods in 2-4 pushes (got %d)" % pushes)
+	check(TreeGoods.push(Vector2(0.03, -0.2)).y > -0.2 and TreeGoods.push(Vector2(0.03, -0.2)).y < 0.0, "shoving against the swing damps it")
+	check(TreeGoods.amplitude(TreeGoods.push(Vector2.ZERO)) < TreeGoods.DROP_AMP, "one shove is never enough")
+	var still := TreeGoods.push(Vector2.ZERO)
+	for i in 1000:
+		still = TreeGoods.sway_step(still, 0.02)
+	check(TreeGoods.amplitude(still) < 0.006, "a trunk left alone settles")
+	var kinds := {}
+	for d in range(1, 200):
+		kinds[TreeGoods.goods_for("Tree_01", d)["kind"]] = true
+	check(kinds.size() == 4, "all four canopy goods turn up")
+	check(TreeGoods.goods_for("Tree_01", 3) == TreeGoods.goods_for("Tree_01", 3), "the same all day")
+	check(TreeGoods.sap_after_night(0) == 1 and TreeGoods.sap_after_night(TreeGoods.SAP_CAP) == TreeGoods.SAP_CAP, "bucket fills nightly and caps")
+	return true
+
+
+func test_tree_goods_and_tap() -> bool:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var t := ChoppableTree.new()
+	t.name = "Tree_TAP"
+	holder.add_child(t)
+	game.set_tool(GameState.Tool.HOE)
+	check(not t.hang_tap(game), "no tap, nothing to hang")
+	game.add_item("sap_tap", 1)
+	t.interact(game)
+	check(t.tapped and game.count("sap_tap") == 0, "[E] hangs the tap")
+	t.on_new_day(game)
+	t.on_new_day(game)
+	t.on_new_day(game)
+	check(t.sap == TreeGoods.SAP_CAP, "sap collects overnight")
+	var saved := t.to_dict()
+	t.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	check(t.tapped and t.sap == TreeGoods.SAP_CAP, "tap survives a save")
+	var before := holder.get_children().filter(func(n): return n is WoodLog and n.item_id == "tree_sap").size()
+	t.interact(game)
+	var after := holder.get_children().filter(func(n): return n is WoodLog and n.item_id == "tree_sap").size()
+	check(after - before == TreeGoods.SAP_CAP and t.sap == 0, "sap pops out as pick-ups")
+	var first := t.drop_goods(game)
+	check(first != "" and t.drop_goods(game) == "", "goods drop once a day")
+	game.set_tool(GameState.Tool.AXE)
+	for i in ChoppableTree.HITS_TO_FELL:
+		t.interact(game)
+	check(t.felled and not t.tapped and game.count("sap_tap") == 1, "felling gives the tap back")
+	for id in ["apple", "pinecone", "honeycomb", "tree_sap"]:
+		var p := WoodLog.new()
+		p.game = game
+		p.item_id = id
+		holder.add_child(p)
+		p.collect()
+		check(game.count(id) == 1, "%s can be picked up" % id)
+	for id in ["apple", "honeycomb", "tree_syrup", "honey_flapjack"]:
+		check(FoodBuffs.is_food(id) and GameState.ITEMS.has(id), "%s is edible" % id)
+	check(CampfireSpot.fuel_in({"pinecone": 1, "wood": 1}) == "pinecone", "pinecones are kindling")
+	holder.queue_free()
+	return true
+
+
+func test_bee_swarm() -> bool:
+	var calm := BeeSwarm.cool(10.0, 3.0, false, false, false, false, 1.0)
+	check(is_equal_approx(calm, 9.0), "bees cool slowly when close")
+	check(BeeSwarm.cool(10.0, 3.0, true, false, false, false, 0.5) == 0.0, "the pond ends it")
+	check(BeeSwarm.cool(10.0, 3.0, false, true, false, false, 1.0) < calm, "smoke calms them")
+	check(BeeSwarm.cool(10.0, 20.0, false, false, false, false, 1.0) < calm, "running away works")
+	check(BeeSwarm.cool(10.0, 3.0, false, false, true, false, 1.0) < calm, "rain helps")
+	check(BeeSwarm.cool(10.0, 3.0, false, false, false, true, 0.1) == 0.0, "doors stop bees")
+	var consts: Dictionary = (load("res://scripts/player.gd") as Script).get_script_constant_map()
+	check(BeeSwarm.SPEED > consts["WALK_SPEED"] and BeeSwarm.SPEED < consts["RUN_SPEED"], "faster than a walk, slower than a sprint")
+	check(BeeSwarm.excuse(true, false, false, false, 3.0, 0).begins_with("SPLOSH"), "splash excuse")
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var h := BeeHive.new()
+	h.game = game
+	holder.add_child(h)
+	h.burst()
+	h.burst()
+	check(get_nodes_in_group("bees").size() == 1, "a hive bursts into one swarm")
+	check(holder.get_children().filter(func(n): return n is WoodLog and n.item_id == "honeycomb").size() == 2, "and leaves honeycomb")
+	holder.free()
 	return true
