@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7883,6 +7883,18 @@ func test_rarity_beams() -> bool:
 			rec = r
 	check(not rec.is_empty() and rec.get("once", false), "Prism Lens is a one-off recipe")
 	check(GameState.ITEMS.has("prism_lens"), "Prism Lens is a known item")
+	return true
+
+
+func test_pickup_flash() -> bool:
+	check(FX.tier_pitch(0) == 1.0 and FX.tier_pitch(2) > FX.tier_pitch(1) and FX.tier_pitch(3) > FX.tier_pitch(2) and FX.tier_pitch(99) == FX.tier_pitch(3), "chime pitch climbs with tier and clamps")
+	check(FX.pickup_flash_shown(2, false) and not FX.pickup_flash_shown(1, false) and FX.pickup_flash_shown(1, true) and not FX.pickup_flash_shown(0, true), "flash: rare always, uncommon with Chime Charm")
+	var rec: Dictionary = {}
+	for r in GameState.RECIPES:
+		if r["id"] == "chime_charm":
+			rec = r
+	check(not rec.is_empty() and rec.get("once", false) and GameState.ITEMS.has("chime_charm"), "Chime Charm is a one-off recipe and item")
+	check(FX.tier_pitch(2) * FX.combo_pitch(3) > FX.combo_pitch(3), "tier pitch stacks on the combo")
 	return true
 
 

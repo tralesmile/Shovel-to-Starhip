@@ -1077,6 +1077,10 @@ func collect() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	combo = FX.pickup_combo(combo, now - last_pick)
 	last_pick = now
-	Sfx.play_on(self, "blip", FX.combo_pitch(combo))
+	var tier := FX.rarity_tier(int(GameState.ITEMS.get(item_id, {}).get("sell", 0)))
+	Sfx.play_on(self, "blip", FX.combo_pitch(combo) * FX.tier_pitch(tier))
+	if FX.pickup_flash_shown(tier, game != null and game.count("chime_charm") > 0):
+		Sfx.play_on(self, "coin", 0.9 + 0.1 * tier)
+		FX.pickup_flash(self, global_position, tier)
 	FX.burst(self, global_position, (Art.WOOD.lightened(0.3) if chunk_color.a == 0.0 else chunk_color.lightened(0.3)), 5, 0.07, 2.0, -4.0)
 	queue_free()

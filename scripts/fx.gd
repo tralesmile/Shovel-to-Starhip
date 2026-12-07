@@ -255,6 +255,59 @@ static func beam_shown(tier: int, has_prism: bool) -> bool:
 
 
 ## Pure (tested): beam height grows with tier.
+## Pure (tested): pitch multiplier of the pick-up chime per rarity tier (rare+ rings a third/fifth higher; Stardew/Core Keeper style reward ladder).
+static func tier_pitch(tier: int) -> float:
+	return [1.0, 1.0, 1.26, 1.5][clampi(tier, 0, 3)]
+
+
+## Pure (tested): does this pick-up fire the shimmer ring + coin ding? Rare+ always; the Chime Charm adds uncommon.
+static func pickup_flash_shown(tier: int, has_charm: bool) -> bool:
+	return tier >= 2 or (has_charm and tier >= 1)
+
+
+## A quick rising ring of light plus a beam that shoots up and fades where a rare drop was scooped up.
+static func pickup_flash(parent: Node, pos: Vector3, tier: int) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var host: Node = parent.get_tree().current_scene
+	if host == null:
+		return
+	var c := rarity_color(tier)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(c.r, c.g, c.b, 0.7)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.2
+	tm.outer_radius = 0.26
+	tm.material = m
+	ring.mesh = tm
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(ring)
+	ring.global_position = pos + Vector3(0, 0.15, 0)
+	var shaft := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.04
+	cm.bottom_radius = 0.18
+	cm.height = beam_height(tier)
+	cm.radial_segments = 8
+	cm.rings = 1
+	cm.material = m
+	shaft.mesh = cm
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(shaft)
+	shaft.global_position = pos + Vector3(0, cm.height * 0.5, 0)
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(5, 1, 5), 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.tween_property(shaft, "scale", Vector3(0.1, 1.5, 0.1), 0.45)
+	tw.chain().tween_callback(ring.queue_free)
+	tw.tween_callback(shaft.queue_free)
+
+
 static func beam_height(tier: int) -> float:
 	return 1.6 + 1.2 * float(clampi(tier, 0, 3))
 

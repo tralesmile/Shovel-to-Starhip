@@ -68,6 +68,11 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [ ] (v1 DONE 2026-11-24: 4 crates + 2 barrels as RigidBody3D props around the farm, shoved by walking into them, axe/pickaxe smashes in 2 hits into plank pickups + loot (seeds/wood/ore/gem), hit-stop + shake + wobble; drop-from-inventory DONE v1 2026-11-24 via G; knockable cones, picket panels, mailboxes and hay-bale pyramid DONE v1 2026-11-26 run 27 (car only); still to do: fences/other props, more prop kinds) Ragdoll or physics props for crates, barrels, fences; destructible small props
 - [ ] LOD/occlusion and performance budget (60 fps Low mode)
 
+### Research backlog 2026-12-07 (run 70; 2 searches returned links only)
+Weakest part vs Stardew/Core Keeper: scooping a rare drop felt the same as a twig (no reward ladder, no moment). Sources: https://gamedesign.hongmoe.com/?p=138 | https://itch.io/blog/1063213/satisfying-player-feedback-with-vfx-and-sound | https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html
+- [x] APPLIED run 70: tier-pitched pickup chime stacked on the combo, coin ding + ring/beam flash on rare pickups, one-off Chime Charm recipe (adds uncommon).
+- [ ] Rarity name colours in HUD, GPUParticles pickup sub-emitters, beam distance fade, screenshot of the flash.
+
 ### Research backlog 2026-12-07 (run 69; 2 searches returned links only, ideas from titles plus genre knowledge)
 Weakest part vs Valheim/Diablo/Minecraft loot-beam mods: dropped goods were all alike; nothing told you a gem from a stick at a distance. Sources: https://thunderstore.io/c/valheim/p/SelfFulfillment/OreDropsOnMe/ | https://www.curseforge.com/minecraft/mc-mods/loot-beams-up | https://forum.godotengine.org/t/free-3d-loot-pickup-vfx/135530
 - [x] APPLIED run 69: rarity tiers + coloured glints + rare light beams; Prism Lens recipe.

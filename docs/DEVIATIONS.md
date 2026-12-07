@@ -137,3 +137,5 @@ Format: `- YYYY-MM-DD HH:MM | what happened | what was done instead | follow-up 
 - 2026-12-07 | run 67: fresh session, Godot 4.7.1 re-downloaded via curl; both WebSearches returned links only; no release cut (owner smoke pass pending). No xvfb screenshot (llvmpipe too slow), so umbrella and drips are unverified by eye; no new gathering item this run (scoped to Wet status).
 - 2026-12-07 | run 68: fresh session, Godot 4.7.1 re-downloaded via curl; both WebSearches returned links only; no release cut (owner smoke pass pending). No xvfb screenshot (llvmpipe too slow), so glints and shake roll are unverified by eye; no new gathering change this run.
 - 2026-12-07 | run 69: fresh session, Godot 4.7.1 re-downloaded via curl; both WebSearches returned links only; no release cut (owner smoke pass pending). No xvfb screenshot (llvmpipe too slow), so beams are unverified by eye; no new gathering change (rock chips already existed from earlier runs).
+
+- 2026-12-07 (run 70): no xvfb screenshot of the pickup flash this run (time went on a 4-minute test suite); logic is unit-tested, visual check left for next run.
