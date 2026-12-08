@@ -57,3 +57,6 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 73 note) Tree shake untested by hand: `-- --shake` gives 2 Sap Taps by the farm trees. [E] hangs a tap; with any tool but the axe [E] shoves the tree: press again when the prompt says SHOVE NOW. Check the sway is visible, 3 timed shoves feel fair, and the bee chase is funny rather than annoying (sprint with Shift to lose them).
 
 (Run 76 note) Goat Drill untested by hand: `-- --drill` (west of the mine path). [E] mends, [E] puts the goat in; hold Crouch + [E] to run it yourself. [W] run, Shift leg it, S brake, Space out. Check the sweet spot is easy to hold with the odd Shift tap, the tumble is funny rather than annoying, and the camera angle inside the wheel is comfortable.
+
+(Run 77 note) River raft untested by hand: `-- --raft` puts you at Gran's Landing (far west of the farm) with parts and a sail. [E] builds, [E] boards; W/S paddle, A/D steer, Shift digs deep, Space sail, [E] ashore near a bank. Check: is paddling upstream satisfying or a chore, do the bank bumps feel fair, is the salvage easy enough to scoop, and does the camera behave beside the hills?
+

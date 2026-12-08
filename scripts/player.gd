@@ -671,7 +671,7 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
-	if zipping() or sail_mill != null or swing != null or wheel != null:
+	if zipping() or sail_mill != null or swing != null or wheel != null or raft != null:
 		return false
 	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
@@ -832,7 +832,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not captured:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
-			elif soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null:
+			elif soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null:
 				pass   # no accidental bail-outs
 			elif mount != null:
 				headbutt()
@@ -846,7 +846,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use()
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif zipping() or sail_mill != null or swing != null or wheel != null:
+	elif zipping() or sail_mill != null or swing != null or wheel != null or raft != null:
 		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
 		if mount != null and _cart() != null and _cart().saddle_action(Game, mount):
@@ -1574,6 +1574,9 @@ func _use() -> void:
 	if wheel != null:
 		leave_wheel()
 		return
+	if raft != null:
+		leave_raft()
+		return
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
 		return
@@ -1978,6 +1981,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if wheel != null:
 		_ride_wheel(delta)
+		return
+	if raft != null:
+		_ride_raft(delta)
 		return
 	if vehicle != null:
 		_drive(delta)
@@ -3014,4 +3020,100 @@ func wheel_tick(push: float, fast: bool, delta: float) -> void:
 	if _anim.current_animation != want:
 		_anim.play(want, 0.15)
 	_anim.speed_scale = clampf(speed / (3.6 if want == "Running_A" else 1.8), 0.7, 1.7) if want != "Idle" else 1.0
+	face_yaw = yaw
+
+
+var raft: RiverRaft = null   ## the river raft you are standing on
+
+
+func board_raft(r: RiverRaft) -> bool:
+	if raft != null or not _hang_ready():
+		return false
+	end_belly_slide(false)
+	cancel_draw()
+	flying = false
+	_blast_time = 0.0
+	raft = r
+	r.set_rider(self)
+	_hang_pose(true)
+	velocity = Vector3.ZERO
+	_squash = 0.8
+	_yaw = float(r.boat["heading"]) + PI
+	_pitch = -0.52
+	_zoom = maxf(_zoom, 9.0)
+	global_position = r.seat()
+	Sfx.play_on(self, "creak", 1.1)
+	return true
+
+
+## Step ashore. `place` is false when something else is moving us (a load, an arrest).
+## Returns false (and stays aboard) if the bank is too far to jump.
+func leave_raft(place: bool = true) -> bool:
+	if raft == null:
+		return false
+	var r := raft
+	var shore := r.shore_spot() if is_instance_valid(r) else Vector3.INF
+	if place and shore == Vector3.INF and is_instance_valid(r):
+		Game.say("Too far to jump. Paddle nearer the bank.")
+		return false
+	raft = null
+	_hang_pose(false)
+	_model.basis = Basis(Vector3.UP, _model.rotation.y)
+	_model.position = Vector3.ZERO
+	velocity = Vector3.ZERO
+	if is_instance_valid(r):
+		r.set_rider(null)
+	if place and shore != Vector3.INF:
+		global_position = shore
+		_squash = 0.75
+		Sfx.play_on(self, "step_wood", 0.8)
+	_was_floor = false
+	return true
+
+
+func _ride_raft(delta: float) -> void:
+	if not is_instance_valid(raft) or global_position.distance_to(raft.seat()) > 5.0 or Game.in_closet:
+		leave_raft(false)
+		return
+	var free := not Game.map_open and not Game.talking
+	var helm := Vector2.ZERO
+	var dig := false
+	if free:
+		helm = Vector2(Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+			Input.get_action_strength("move_forward") - Input.get_action_strength("move_back"))
+		dig = Input.is_action_pressed("sprint")
+		if Input.is_action_just_pressed("jump"):
+			raft.toggle_sail()
+	raft_tick(helm, dig, delta)
+	# The camera drifts round behind you while you are under way.
+	if raft.speed() > 0.6 and helm != Vector2.ZERO or raft.sail_up:
+		_yaw = lerp_angle(_yaw, float(raft.boat["heading"]) + PI, minf(1.0, 1.1 * delta))
+	camera.fov = lerpf(camera.fov, 65.0 + clampf(raft.speed() - 1.5, 0.0, 4.0) * 3.0, 3.0 * delta)
+	_update_camera(delta)
+
+
+## Work the paddle and stand on the deck. Tests call this directly.
+func raft_tick(helm: Vector2, dig: bool, delta: float) -> void:
+	var working := dig and helm != Vector2.ZERO
+	var sr := FX.stamina_step(stamina, working, helm != Vector2.ZERO, winded, delta)
+	stamina = sr["stamina"]
+	winded = sr["winded"]
+	raft.helm = helm
+	raft.hard = working and not winded
+	raft.step(delta)
+	global_position = raft.seat()
+	var yaw: float = raft.boat["heading"]
+	var t: float = raft.boat["stroke"]
+	var lean := 0.0
+	var twist := 0.0
+	if t >= 0.0:
+		var u := t / RaftRules.stroke_len(raft.boat["hard"])
+		lean = sin(clampf(u / 0.65, 0.0, 1.0) * PI) * (0.32 if raft.boat["hard"] else 0.18)
+		twist = float(raft.boat["side"]) * lerpf(0.5, -0.25, clampf(u / 0.65, 0.0, 1.0))
+	_model.basis = Basis(Vector3.UP, yaw + twist) * Basis(Vector3.RIGHT, lean)
+	_model.position = Vector3.ZERO
+	_model.scale = Vector3(1.0, _squash, 1.0)
+	_squash = lerpf(_squash, 1.0, minf(1.0, 6.0 * delta))
+	if _anim.current_animation != "Idle":
+		_anim.play("Idle", 0.2)
 	face_yaw = yaw

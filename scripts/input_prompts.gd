@@ -4,13 +4,13 @@ extends Node
 
 const KEY_LABELS := {
 	"interact": "E", "jump": "Space", "sprint": "Shift", "crouch": "C", "help": "H", "save": "F5", "pause": "Esc",
-	"tool_1": "1", "tool_2": "2", "tool_3": "3", "tool_4": "4", "tool_5": "5", "tool_6": "6", "tool_7": "7", "build_cycle": "F", "build_level": "T", "interact_click": "Click", "craft_next": "Q", "drop_item": "G", "eat_food": "Y", "throw_bomb": "B", "throw_decoy": "V", "whistle": "R", "world_map": "N", "move_forward": "W", "move_back": "S",
+	"tool_1": "1", "tool_2": "2", "tool_3": "3", "tool_4": "4", "tool_5": "5", "tool_6": "6", "tool_7": "7", "build_cycle": "F", "build_level": "T", "interact_click": "Click", "craft_next": "Q", "drop_item": "G", "eat_food": "Y", "throw_bomb": "B", "throw_decoy": "V", "whistle": "R", "world_map": "N", "move_forward": "W", "move_back": "S", "move_left": "A", "move_right": "D",
 	"move": "WASD", "look": "Mouse", "tools": "1-6", "use": "E / Left click",
 }
 const PAD_LABELS := {
 	"interact": "X", "jump": "A", "sprint": "L3", "crouch": "B", "help": "Y", "save": "F5", "pause": "Start",
 	"tool_1": "D-pad Up", "tool_2": "D-pad Right", "tool_3": "D-pad Down", "tool_4": "D-pad Left", "tool_5": "LB", "tool_6": "R3", "tool_7": "L3 click", "build_cycle": "L3", "build_level": "Paddle 3",
-	"interact_click": "RB", "craft_next": "Back", "drop_item": "Paddle", "throw_bomb": "RT", "throw_decoy": "LT", "whistle": "Paddle 2", "world_map": "Touchpad", "move_forward": "Stick up", "move_back": "Stick down",
+	"interact_click": "RB", "craft_next": "Back", "drop_item": "Paddle", "throw_bomb": "RT", "throw_decoy": "LT", "whistle": "Paddle 2", "world_map": "Touchpad", "move_forward": "Stick up", "move_back": "Stick down", "move_left": "Stick left", "move_right": "Stick right",
 	"move": "Left stick", "look": "Right stick", "tools": "D-pad", "use": "X / RB",
 }
 
@@ -33,6 +33,7 @@ Feed veg to chickens or the goat to befriend them, then pet daily.
 Cows (north meadow): walk at them to herd into the paddock; sneak or stand to milk. Craft a Cowbell (R).
 Friendly hens can be carried (hold {jump} to float) and thrown.
 Hen House: ring a Nest Box with fences + a Pen Gate, put hens in; leave 2 eggs overnight to hatch.
+River (far west): build the raft at Gran's Landing; scoop salvage; craft a Quilt Sail.
 Treasure: bottle at the pond, [M] map, tool 1 twice = Shovel.
 {world_map}  Gran's map (click to pin). Old Whirligig: grab a sail; craft Zip Posts.
 Bow: craft it; tool 7 twice. Hold {use}, release to shoot. Follow hoofprints.

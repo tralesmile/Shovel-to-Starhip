@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=y1"):
+		await _raft_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=y2"):
+		await _raft_play(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=o2")):
 		await _orchard_play(p)
 		get_tree().quit()
@@ -4829,3 +4837,129 @@ func _drill_play(p: Player) -> void:
 	await _wait(30)
 	print("hopped out=", p.wheel == null, " pos=", p.global_position - at, " floor=", p.is_on_floor())
 	await _shot("g2_after.png")
+
+
+## Gran's River Raft: the landing before and after, paddling, salvage, the sail and dusk (--only=y1).
+func _raft_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var r := main.get_node("RiverRaft") as RiverRaft
+	var land := Vector3(RaftRules.SPOT.x, 0.0, RaftRules.SPOT.y)
+	p.global_position = land + Vector3(0.6, 0.4, 1.0)
+	var cam := _free_cam(land + Vector3(5.0, 4.5, 8.0), land + Vector3(-4.0, -0.5, 0), 55.0)
+	await _wait(50)
+	await _shot("y1_before.png")
+	for id in RiverRaft.COST:
+		Game.add_item(id, int(RiverRaft.COST[id]))
+	r.build(Game)
+	await _wait(80)
+	await _shot("y1_moored.png")
+	r.boat["pos"] = Vector2(RaftRules.centre_x(0.0), 0.0)
+	await _wait(2)
+	p.board_raft(r)
+	p.camera.make_current()
+	r.add_salvage(Vector2(RaftRules.centre_x(-7.0) + 1.5, -7.0), 0.4)
+	r.add_salvage(Vector2(RaftRules.centre_x(-9.0) - 2.0, -9.0), 0.95)
+	Input.action_press("move_forward")
+	await _wait(60)
+	await _shot("y1_paddle.png")
+	cam.global_position = r.seat() + Vector3(7.0, 5.0, 3.0)
+	cam.look_at(r.seat())
+	cam.make_current()
+	await _wait(3)
+	await _shot("y1_side.png")
+	p.camera.make_current()
+	Game.add_item(RiverRaft.SAIL_ID, 1)
+	await _wait(3)
+	var wind := Wind.dir_for(Game.day)
+	p.leave_raft(false)
+	r.boat["pos"] = Vector2(RaftRules.centre_x(-8.0), -8.0)
+	r.boat["heading"] = atan2(wind.x, wind.y)
+	await _wait(2)
+	p.board_raft(r)
+	r.toggle_sail()
+	await _wait(70)
+	await _shot("y1_sail.png")
+	cam.global_position = r.seat() + Vector3(wind.x * 6.0 - wind.y * 3.0, 3.0, wind.y * 6.0 + wind.x * 3.0)
+	cam.look_at(r.seat() + Vector3(0, 1.4, 0))
+	cam.make_current()
+	await _wait(3)
+	await _shot("y1_quilt.png")
+	p.camera.make_current()
+	Game.time_of_day = 0.80
+	await _wait(60)
+	await _shot("y1_dusk.png")
+	Input.action_release("move_forward")
+
+
+## Real-input playthrough: build, board, paddle out and back, scoop, step ashore (--only=y2).
+func _raft_play(p: Player) -> void:
+	var r := main.get_node("RiverRaft") as RiverRaft
+	for id in RiverRaft.COST:
+		Game.add_item(id, int(RiverRaft.COST[id]))
+	p.global_position = Vector3(RaftRules.SPOT.x + 0.2, 0.4, RaftRules.SPOT.y)
+	p._model.rotation.y = -PI * 0.5
+	await _wait(40)
+	print("prompt: ", p.target.get_prompt(Game) if p.target else "-")
+	await _tap_action("interact")
+	await _wait(60)
+	print("built=", r.built, " prompt: ", p.target.get_prompt(Game) if p.target else "-")
+	await _tap_action("interact")
+	await _wait(10)
+	print("aboard=", p.raft != null)
+	var at: Vector2 = r.boat["pos"]
+	Input.action_press("move_forward")
+	Engine.time_scale = 2.0
+	await _wait(60)
+	print("paddled: ", at, " -> ", r.boat["pos"], " speed=", r.speed())
+	Input.action_press("move_right")
+	await _wait(30)
+	Input.action_release("move_right")
+	print("turned, heading=", r.boat["heading"])
+	Input.action_release("move_forward")
+	await _wait(120)
+	Engine.time_scale = 1.0
+	print("drifted to ", r.boat["pos"], " salvage=", r.salvage.size(), " status: ", r.status_text())
+	await _tap_action("interact")
+	await _wait(5)
+	print("after [E] still aboard=", p.raft != null)
+	if p.raft == null:
+		# Get back on from the bank, facing the raft, as a player would.
+		var to_raft := Vector2(r.boat["pos"].x - p.global_position.x, r.boat["pos"].y - p.global_position.z)
+		p._model.rotation.y = atan2(to_raft.x, to_raft.y)
+		await _wait(20)
+		print("from the bank, prompt: ", p.target.get_prompt(Game) if p.target else "-")
+		await _tap_action("interact")
+		await _wait(5)
+		print("back aboard=", p.raft != null)
+	# Steer home to the landing with the keys, as a player would.
+	Engine.time_scale = 2.0
+	var steps := 0
+	while p.raft != null and steps < 900:
+		steps += 1
+		var pos: Vector2 = r.boat["pos"]
+		# Aim up the channel, a few metres ahead, until the landing is close.
+		var goal := RaftRules.MOOR + Vector2(1.5, 0.0)
+		if goal.y - pos.y > 8.0:
+			goal = Vector2(RaftRules.centre_x(pos.y + 8.0) + 3.0, pos.y + 8.0)
+		var to := goal - pos
+		var err := wrapf(atan2(to.x, to.y) - float(r.boat["heading"]), -PI, PI)
+		Input.action_release("move_left")
+		Input.action_release("move_right")
+		if absf(err) > 0.25:
+			Input.action_press("move_left" if err > 0.0 else "move_right")
+		Input.action_press("move_forward")
+		await get_tree().process_frame
+		if pos.distance_to(RaftRules.MOOR) < 3.5 and r.shore_spot() != Vector3.INF:
+			break
+	Input.action_release("move_forward")
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	Engine.time_scale = 1.0
+	print("home after ", steps, " frames at ", r.boat["pos"])
+	await _tap_action("interact")
+	await _wait(60)
+	print("ashore=", p.raft == null, " pos=", p.global_position, " floor=", p.is_on_floor(), " voyage best=", r.best)
+	await _shot("y2_ashore.png")
+

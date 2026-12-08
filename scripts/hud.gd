@@ -92,6 +92,7 @@ func _ready() -> void:
 	_prompt = _label(root, 26)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(_prompt, 0.5, 1, 0.5, 1, -600, -156, 600, -116)
+	_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN   # two-line hints stay clear of the hotbar
 
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 12)
@@ -450,6 +451,8 @@ func _process(delta: float) -> void:
 		_prompt.text = InputPrompts.format(player.bow_prompt(), InputPrompts.use_pad)
 	elif player and player.held_pet != null:
 		_prompt.text = InputPrompts.format("[{interact}] Throw chicken ({crouch} + {interact} sets it down)  |  hold {jump} to float", InputPrompts.use_pad)
+	elif player and player.raft != null:
+		_prompt.text = InputPrompts.format("[{move_forward}]/[{move_back}] paddle  |  [{move_left}]/[{move_right}] steer  |  [{sprint}] dig deep  |  [{interact}] ashore\n" + player.raft.status_text(), InputPrompts.use_pad)
 	elif player and player.wheel != null:
 		_prompt.text = InputPrompts.format("[{move_forward}] run  |  [{sprint}] leg it  |  [{move_back}] brake  |  {jump} hop out    " + player.wheel.pace_text(), InputPrompts.use_pad)
 	elif player and player.swing != null:

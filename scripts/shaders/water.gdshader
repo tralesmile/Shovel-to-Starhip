@@ -7,6 +7,7 @@ uniform vec3 shallow : source_color = vec3(0.32, 0.68, 0.78);
 uniform float flow = 0.6;
 uniform sampler2D shore_tex : filter_linear, repeat_disable;   // baked: 1 at the shoreline, 0 in deep water
 uniform float world_size = 400.0;
+uniform float river_x = -66.0;   // matches Terrain.RIVER_X
 uniform vec4 ripples[16];   // x, z, age (s), strength (0 = unused); fed by PondLife
 
 varying vec3 world_pos;
@@ -36,6 +37,13 @@ void fragment() {
 	vec3 col = mix(deep, shallow, smoothstep(0.35, 0.75, n1 * 0.6 + n2 * 0.4));
 	float bands = smoothstep(0.46, 0.5, n2) - smoothstep(0.5, 0.54, n2);
 	col += vec3(0.25) * bands;
+	// The Long River: long foam threads sliding downstream (north), strongest mid-channel.
+	float off = p.x - (river_x - sin(p.y * 0.06) * 5.0);
+	float mid = 1.0 - smoothstep(4.0, 11.0, abs(off));
+	if (mid > 0.0) {
+		float thread = noise(vec2(off * 1.7, p.y * 0.22 + TIME * 0.29));
+		col += vec3(0.16) * (smoothstep(0.66, 0.72, thread) - smoothstep(0.74, 0.8, thread)) * mid;
+	}
 	float sparkle = step(0.965, noise(p * 2.5 + vec2(TIME * 0.7, -TIME * 0.4)));
 	col += vec3(0.6) * sparkle;
 	// Shoreline foam from a baked shore-proximity map, broken up with moving noise.

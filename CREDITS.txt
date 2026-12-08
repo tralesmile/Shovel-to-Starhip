@@ -24,3 +24,4 @@ Run 46 (2026-12-01): puddle, road-film, splash-ring and rainbow shaders, the Rai
 Run 48 (2026-12-01): Goat Cart model, folk-art cart_paint shader, harness and bell, and the bell jingle sound are original code-built work; sounds reuse the procedural synth. No third-party assets added; no code copied from the research links.
 
 Run 60: Stew Pot uses only code-built meshes and an original shader (no external assets).
+Run 77 (2026-12-08): Gran's River Raft, salvage models, wake and quilt-sail shaders and river foam are original code-built work; sounds reuse the procedural synth. No third-party assets added.

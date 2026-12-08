@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -8534,4 +8534,138 @@ func test_goat_drill() -> bool:
 	check(d2.gem_bit() and d2.left() == DrillRules.GEM_VEIN, "gem bit reaches deeper")
 	for n in [d, d2, runner, goat]:
 		n.free()
+	return true
+
+
+func test_raft_rules() -> bool:
+	check(RaftRules.floats(RaftRules.MOOR) and not RaftRules.floats(RaftRules.SPOT), "moored in water, landing is not")
+	check(Terrain.height_at(RaftRules.SPOT.x, RaftRules.SPOT.y) > Terrain.WATER_LEVEL, "the landing is dry")
+	for z in [-100.0, -60.0, -20.0, 0.0, 30.0, 70.0, 100.0]:
+		check(RaftRules.floats(Vector2(RaftRules.centre_x(z), z)), "the channel floats at z=%d" % int(z))
+	for i in RaftRules.ROCKS.size():
+		var r := RaftRules.rock_at(i)
+		var room := absf(r.x - RaftRules.centre_x(r.y)) + float(RaftRules.ROCKS[i][2])
+		check(RaftRules.floats(Vector2(RaftRules.centre_x(r.y) + 7.0, r.y)) or RaftRules.floats(Vector2(RaftRules.centre_x(r.y) - 7.0, r.y)), "a way past rock %d (%.1f)" % [i, room])
+	var mid := RaftRules.current_at(Vector2(RaftRules.centre_x(0.0), 0.0))
+	var edge := RaftRules.current_at(Vector2(RaftRules.centre_x(0.0) + 10.0, 0.0))
+	check(mid.y < 0.0 and mid.length() > edge.length() * 2.0, "flows north, fastest mid-river")
+	check(RaftRules.stroke_thrust(0.0, false) < 0.01 and RaftRules.stroke_thrust(0.26, false) > 3.0 and RaftRules.stroke_thrust(0.7, false) == 0.0, "catch, pull, recovery")
+	var wind := Vector2(0, 1)
+	check(RaftRules.sail_fill(0.0, wind) > 0.99 and RaftRules.sail_fill(PI, wind) == 0.0 and RaftRules.sail_fill(PI * 0.5, wind) > 0.2, "sail fills downwind, flaps upwind, reaches across")
+	# Upstream paddling makes headway against the current; drifting loses it.
+	var start := Vector2(RaftRules.centre_x(10.0), 10.0)
+	var b := RaftRules.new_boat(start, 0.0)
+	var strokes := 0
+	for i in 300:
+		if RaftRules.step(b, Vector2(0, 1), false, 0.0, wind, 1.0 / 60.0)["stroke"]:
+			strokes += 1
+	var easy: float = b["pos"].y - start.y
+	check(easy > 2.0 and strokes >= 6 and strokes <= 8, "upstream headway %.1f m in %d strokes" % [easy, strokes])
+	var h := RaftRules.new_boat(start, 0.0)
+	for i in 300:
+		RaftRules.step(h, Vector2(0, 1), true, 0.0, wind, 1.0 / 60.0)
+	check(h["pos"].y - start.y > easy + 2.0, "digging deep is faster")
+	var d := RaftRules.new_boat(start, 0.0)
+	for i in 300:
+		RaftRules.step(d, Vector2.ZERO, false, 0.0, wind, 1.0 / 60.0)
+	check(d["pos"].y < start.y - 4.0, "drifting goes downstream")
+	var t := RaftRules.new_boat(start, 0.0)
+	for i in 120:
+		RaftRules.step(t, Vector2(1, 0), false, 0.0, wind, 1.0 / 60.0)
+	check(t["heading"] < -0.8, "[D] swings the nose to starboard")
+	# Ram the east bank: bump, bounce back, never aground.
+	var e := RaftRules.new_boat(Vector2(RaftRules.centre_x(0.0) + 5.0, 0.0), PI * 0.5)
+	var bumped := false
+	var afloat := true
+	for i in 900:
+		if RaftRules.step(e, Vector2(0, 1), true, 0.0, wind, 1.0 / 60.0)["bump"] > 0.0:
+			bumped = true
+		afloat = afloat and RaftRules.floats(e["pos"])
+	check(bumped and afloat, "knocks off the bank and stays afloat")
+	var stern: Vector2 = e["pos"]
+	for i in 300:
+		RaftRules.step(e, Vector2(0, -1), false, 0.0, wind, 1.0 / 60.0)
+	check(e["pos"].distance_to(stern) > 2.0, "backing out of the bank works")
+	var w := Vector2(0.3, 0.0)
+	for i in 400:
+		w = RaftRules.wobble(w.x, w.y, 0.0, 1.0 / 30.0)
+	check(absf(w.x) < 0.01, "wobble settles")
+	var west := Vector2(-100.0, 0.0)
+	check(RaftRules.hill_covers_river(west, Vector2(40, 30), 0.0), "a fat western hill would sit on the river")
+	var moved := RaftRules.hill_clear_radius(PI, 100.0, Vector2(40, 30), 0.0)
+	check(moved > 100.0 and not RaftRules.hill_covers_river(Vector2(-moved, 0), Vector2(40, 30), 0.0), "so it moves out")
+	check(RaftRules.hill_clear_radius(0.0, 120.0, Vector2(40, 30), 1.0) == 120.0, "eastern hills stay put")
+	for i in 101:
+		var f := RaftRules.flotsam(i / 100.0)
+		check(f["n"] > 0 and (f["item"] == "" or GameState.ITEMS.has(f["item"])), "river brings real things")
+	return true
+
+
+func test_river_raft() -> bool:
+	var g := game
+	g.inventory.clear()
+	g.stash.clear()
+	var r := RiverRaft.new()
+	r.game = g
+	root.add_child(r)
+	check(not r.built and not r.build(g), "nothing to build with")
+	for id in RiverRaft.COST:
+		g.add_item(id, int(RiverRaft.COST[id]))
+	check(r.build(g) and g.count("wood") == 0 and g.count("hay") == 0, "lashed together, parts spent")
+	check(r.at_mooring() and r.shore_spot() != Vector3.INF, "can step ashore at the landing")
+	check(not r.toggle_sail(), "no sail yet")
+	g.add_item(RiverRaft.SAIL_ID, 1)
+	check(r.toggle_sail() and r.sail_up, "hoisted")
+	var rider := Node3D.new()
+	root.add_child(rider)
+	r.set_rider(rider)
+	r.toggle_sail()
+	r.helm = Vector2(0, 1)
+	for i in 600:
+		r.step(1.0 / 60.0)
+	check(r.voyage > 10.0 and not r.salvage.is_empty(), "under way with salvage about (%.1f m)" % r.voyage)
+	var before := r.spawned
+	r.add_salvage(r.boat["pos"], 0.4)     # a crate dead ahead
+	var planks := g.count("plank")
+	r.helm = Vector2.ZERO
+	for i in 40:
+		r.step(1.0 / 60.0)
+	check(g.count("plank") >= planks + 3 and r.spawned == before + 1, "the crate is scooped aboard")
+	var money := g.money
+	r.add_salvage(r.boat["pos"], 0.85)
+	for i in 40:
+		r.step(1.0 / 60.0)
+	check(g.money > money, "bottle money")
+	r.spawned = RiverRaft.DAILY
+	for s in r.salvage:
+		if s["node"] != null:
+			s["node"].queue_free()
+	r.salvage.clear()
+	for i in 600:
+		r.step(1.0 / 60.0)
+	check(r.salvage.is_empty(), "the river runs out for the day")
+	r.on_new_day(g)
+	check(r.spawned == 0, "and brings more tomorrow")
+	r.boat["pos"] = Vector2(RaftRules.centre_x(-60.0), -60.0)
+	check(r.shore_spot() == Vector3.INF, "no jumping ashore mid-river")
+	r.set_rider(null)
+	check(not r.sail_up and r.best > 20.0 and r.step(1.0).is_empty(), "left alone she stays put, voyage logged")
+	var data := r.to_dict()
+	var r2 := RiverRaft.new()
+	r2.game = g
+	root.add_child(r2)
+	r2.from_dict(data)
+	check(r2.built and not r2.at_mooring() and is_equal_approx(r2.best, r.best), "saved where you left her")
+	check(r2.prompt(g, true).contains("Haul") and r2.prompt(g, false).contains("aboard"), "haul home or board")
+	r2.use(g, true)
+	check(r2.at_mooring(), "hauled home")
+	r2.from_dict({"built": true, "x": 0.0, "z": 0.0})
+	check(r2.at_mooring(), "a raft saved on dry land goes home")
+	var found := false
+	for recipe in GameState.RECIPES:
+		found = found or recipe["id"] == RiverRaft.SAIL_ID
+	check(found, "sail is craftable")
+	r.free()
+	r2.free()
+	rider.free()
 	return true

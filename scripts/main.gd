@@ -70,6 +70,9 @@ func _ready() -> void:
 	var drill := GoatDrill.new()
 	drill.game = Game
 	add_child(drill)
+	var raft := RiverRaft.new()
+	raft.game = Game
+	add_child(raft)
 	_build_truffle_pig()
 	var cows := CowHerd.new()
 	cows.game = Game
@@ -229,6 +232,8 @@ func _ready() -> void:
 		_playtest_thunder()
 	if OS.get_cmdline_user_args().has("--drill"):
 		_playtest_drill()
+	if OS.get_cmdline_user_args().has("--raft"):
+		_playtest_raft()
 	if OS.get_cmdline_user_args().has("--chop"):
 		_playtest_chop()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -488,6 +493,15 @@ func _playtest_pig() -> void:
 	Game.add_item("carrot", 3)
 	player.position = TrufflePig.HOME + Vector3(2.0, 1.0, 3.0)
 	Game.say("Playtest: offer Pigsley three veg with [E], then follow her snuffling to the truffle.")
+
+
+## Playtest shortcut (run with  -- --raft): timber, hay and a quilt sail at Gran's Landing.
+func _playtest_raft() -> void:
+	for id in RiverRaft.COST:
+		Game.add_item(id, int(RiverRaft.COST[id]))
+	Game.add_item(RiverRaft.SAIL_ID, 1)
+	player.position = Vector3(RaftRules.SPOT.x + 0.5, 0.6, RaftRules.SPOT.y)
+	Game.say("Playtest: lash the raft together with [E], step aboard, paddle off.")
 
 
 ## Playtest shortcut (run with  -- --drill): mending parts and a friendly goat beside the Goat Drill.
@@ -1407,7 +1421,7 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
-		if GoatDrill.in_yard(pos.x, pos.z, 1.0) or ThunderHammer.in_yard(pos.x, pos.z) or ButterChurn.in_yard(pos.x, pos.z) or on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or CowHerd.in_yard(pos.x, pos.z, 1.0) or TreasureHunt.near_site(pos.x, pos.z):
+		if RiverRaft.in_yard(pos.x, pos.z, 1.0) or GoatDrill.in_yard(pos.x, pos.z, 1.0) or ThunderHammer.in_yard(pos.x, pos.z) or ButterChurn.in_yard(pos.x, pos.z) or on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or CowHerd.in_yard(pos.x, pos.z, 1.0) or TreasureHunt.near_site(pos.x, pos.z):
 			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)
@@ -1519,8 +1533,10 @@ func _build_scenery() -> void:
 		var r := rng.randf_range(115.0, 140.0)
 		var hill := Art.sphere(1.0, Color(0.27, 0.47, 0.3).lerp(Color(0.38, 0.55, 0.38), rng.randf()), 5, 7)
 		hill.scale = Vector3(rng.randf_range(28, 45), rng.randf_range(14, 30), rng.randf_range(22, 35))
+		var yaw := rng.randf() * TAU
+		r = RaftRules.hill_clear_radius(ang, r, Vector2(hill.scale.x, hill.scale.z), yaw)
 		hill.position = Vector3(cos(ang) * r, -4.0, sin(ang) * r)
-		hill.rotation.y = rng.randf() * TAU
+		hill.rotation.y = yaw
 		add_child(hill)
 	for k in 30:
 		var ang := rng.randf() * TAU
@@ -1559,7 +1575,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if GoatDrill.in_yard(c.x, c.z, 1.5) or ThunderHammer.in_yard(c.x, c.z) or ButterChurn.in_yard(c.x, c.z) or Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z) or CowHerd.in_yard(c.x, c.z, 1.5):
+		if RiverRaft.in_yard(c.x, c.z, 1.5) or GoatDrill.in_yard(c.x, c.z, 1.5) or ThunderHammer.in_yard(c.x, c.z) or ButterChurn.in_yard(c.x, c.z) or Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z) or CowHerd.in_yard(c.x, c.z, 1.5):
 			continue
 		centers.append(c)
 	for c in centers:
