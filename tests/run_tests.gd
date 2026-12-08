@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_thunder_rules", "test_thunder_hammer", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -8358,4 +8358,84 @@ func test_crystal_chime() -> bool:
 	root.add_child(p)
 	check(p.find_children("*", "", true, false).any(func(n): return n is CrystalChime), "placing it hangs the crystals")
 	p.free()
+	return true
+
+
+func test_orchard_rules() -> bool:
+	check(OrchardRules.stage_for(0) == 0 and OrchardRules.stage_for(1) == 1 and OrchardRules.stage_for(3) == 2 and OrchardRules.stage_for(4) == 3 and OrchardRules.stage_for(OrchardRules.GROWN) == 4, "growth stages")
+	check(OrchardRules.night(0, false, false) == 1 and OrchardRules.night(0, true, true) == 3, "stomping and watering speed growth")
+	check(OrchardRules.night(2, false, true) == 3, "the stomp bonus is only for the seed")
+	check(OrchardRules.pick_seed(2, 1, false) == "pinecone" and OrchardRules.pick_seed(2, 1, true) == "apple", "crouch picks the apple")
+	check(OrchardRules.pick_seed(0, 1, false) == "apple" and OrchardRules.pick_seed(0, 0, true) == "", "apples alone, or nothing")
+	check(not OrchardRules.has_room(Vector2.ZERO, [Vector2(2, 0)], []) and not OrchardRules.has_room(Vector2.ZERO, [], [Vector2(1, 1)]), "trees need elbow room")
+	check(OrchardRules.has_room(Vector2.ZERO, [Vector2(4, 0)], [Vector2(3, 0)]), "open ground is fine")
+	var tilt := Vector2.ZERO
+	var vel := Vector2(5, 0)
+	var peak := 0.0
+	for i in 240:
+		var r := OrchardRules.bend_step(tilt, vel, Vector2.ZERO, 1.0 / 60.0)
+		tilt = r[0]
+		vel = r[1]
+		peak = maxf(peak, tilt.x)
+	check(peak > 0.15 and tilt.length() < 0.01, "a shoved stem bends and springs back")
+	check(Orchard.spring_up(0.0) == 0.0 and Orchard.spring_up(0.25) > 1.0 and Orchard.spring_up(2.0) == 1.0, "the growth pop overshoots and settles")
+	check(TreeGoods.goods_for("Planted_1", 4, "apple")["kind"] in ["apples", "hive"], "apple trees bear apples")
+	return true
+
+
+func test_orchard_growth() -> bool:
+	var o := Orchard.new()
+	root.add_child(o)
+	check(o.plant(game, "pinecone", Vector3(-42, 0, -4)) == null, "no seed, no tree")
+	game.add_item("pinecone", 1)
+	game.add_item("apple", 1)
+	var p := o.plant(game, "apple", Vector3(-42, 0, -4))
+	check(p != null and game.count("apple") == 0, "planting uses the seed")
+	check(not o.room_for(Vector3(-41, 0, -4)), "no planting on top of a sapling")
+	check(not o.landed(game, p.global_position, 1.0), "tiptoeing does not pack it")
+	check(o.landed(game, p.global_position, 5.0) and p.stomped, "a hop packs the mound")
+	game.add_item("compost", 1)
+	p.interact(game)
+	check(p.composted and p.stage() == 2 and p.seen_stage == 2, "compost springs it to a sapling")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(o.to_dict()))
+	o.from_dict(saved)
+	check(o.plantings.size() == 1 and o.plantings[0].points == 2 and o.plantings[0].composted, "plantings survive a save")
+	p = o.plantings[0]
+	for i in 4:
+		p.on_new_day(game)
+	check(p.stage() == 4, "a few nights and it is grown")
+	var t := o.mature(p, game)
+	check(t.species == "apple" and o.trees.size() == 1 and o.plantings.is_empty(), "it becomes a real apple tree")
+	check(not t.is_in_group("saveable") and t.is_in_group("choppable"), "the orchard saves it")
+	game.add_item("rope_swing", 1)
+	check(t.hang_swing(game, 0.0) and t.swing != null and game.count("rope_swing") == 0, "hang a swing on your own tree")
+	o.from_dict(JSON.parse_string(JSON.stringify(o.to_dict())))
+	check(o.trees.size() == 1 and o.trees[0].species == "apple" and o.trees[0].swing != null, "tree and swing survive a save")
+	t = o.trees[0]
+	game.set_tool(GameState.Tool.AXE)
+	for i in ChoppableTree.HITS_TO_FELL:
+		t.interact(game)
+	check(t.felled and t.swing == null and game.count("rope_swing") == 1, "felling hands the swing back")
+	o.free()
+	return true
+
+
+func test_rope_swing() -> bool:
+	var a := 0.15
+	var v := 0.0
+	for i in 600:
+		var r := SwingRules.step(a, v, signf(v) if v != 0.0 else 1.0, 1.0 / 60.0)
+		a = r[0]
+		v = r[1]
+	var high := SwingRules.reach(a, v)
+	check(high > 0.95 and high <= SwingRules.MAX_ANGLE + 0.2, "leaning with the swing climbs high")
+	for i in 300:
+		var r := SwingRules.step(a, v, -signf(v), 1.0 / 60.0)
+		a = r[0]
+		v = r[1]
+	check(SwingRules.reach(a, v) < high * 0.5, "leaning against it brakes")
+	var fast := SwingRules.launch(0.5, 2.5)
+	var slow := SwingRules.launch(0.0, 0.3)
+	check(fast.x > slow.x + 3.0 and fast.y > slow.y, "leaping at speed flies further")
+	check(SwingRules.launch(0.5, -2.5).x < 0.0, "leap on the back swing and you go backwards")
 	return true

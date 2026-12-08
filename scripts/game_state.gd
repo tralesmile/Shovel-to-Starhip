@@ -41,6 +41,7 @@ const ITEMS := {
 	"pinecone": {"name": "Pinecone", "buy": 0, "sell": 3},
 	"honeycomb": {"name": "Honeycomb", "buy": 0, "sell": 65},
 	"sap_tap": {"name": "Sap Tap", "buy": 0, "sell": 0},
+	"rope_swing": {"name": "Rope Swing", "buy": 0, "sell": 0},
 	"tree_sap": {"name": "Bottle of Tree Sap", "buy": 0, "sell": 18},
 	"tree_syrup": {"name": "Gran's Tree Syrup", "buy": 0, "sell": 95},
 	"honey_flapjack": {"name": "Honey Flapjacks", "buy": 0, "sell": 210},
@@ -312,13 +313,14 @@ const RECIPES := [
 	{"id": "spring_cap", "name": "Spring Cap Pad", "in": {"sporecap": 3, "plank": 1}, "out": {"spring_cap": 1}},
 	{"id": "glow_lamp", "name": "Glowcap Lamp", "in": {"glowspore": 2, "sporecap": 1, "wood": 1}, "out": {"glow_lamp": 1}},
 	{"id": "sap_tap", "name": "Sap Tap (hang it on a tree)", "in": {"copper_ingot": 1, "plank": 1}, "out": {"sap_tap": 1}},
+	{"id": "rope_swing", "name": "Rope Swing (hang it on a tree)", "in": {"plank": 2, "hay": 4}, "out": {"rope_swing": 1}},
 	{"id": "tree_syrup", "name": "Gran's Tree Syrup", "in": {"tree_sap": 3}, "out": {"tree_syrup": 1}},
 	{"id": "honey_flapjack", "name": "Honey Flapjacks", "in": {"honeycomb": 1, "flour": 1, "egg": 1}, "out": {"honey_flapjack": 1}},
 	{"id": "crystal_chime", "name": "Singing Chime", "in": {"plum_quartz": 1, "sky_agate": 1, "honey_calcite": 1, "plank": 2}, "out": {"crystal_chime": 1}},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -374,6 +376,7 @@ var rested := 0   ## comfort of the bed you woke in (0..4): easier sprinting
 var day: int = 1
 var time_of_day: float = START_TIME
 var current_tool: int = Tool.HOE
+var best_swing_leap := 0.0   ## furthest jump off a rope swing (m)
 var selected_recipe: int = 0         ## workbench picker choice (not saved)
 var selected_crop: String = "turnip"   ## which seed the Seeds tool plants
 var clock_running: bool = true
@@ -1098,6 +1101,7 @@ func to_dict() -> Dictionary:
 		"current_tool": current_tool,
 		"selected_crop": selected_crop,
 		"total_earned": total_earned,
+		"swing_best": best_swing_leap,
 		"fish_log": fish_log.duplicate(true),
 		"heat": heat,
 		"fence_sold_today": fence_sold_today,
@@ -1239,6 +1243,7 @@ func from_dict(data: Dictionary) -> void:
 	var mc: Dictionary = data.get("meadow_cut", {})
 	for k in mc.keys():
 		meadow_cut[str(k)] = int(mc[k])
+	best_swing_leap = float(data.get("swing_best", 0.0))
 	car_pos = data.get("car_pos", [8.0, 0.0, 14.0, 1.5708])
 	flock = []
 	for nm in data.get("flock", []):

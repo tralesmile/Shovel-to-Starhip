@@ -92,6 +92,9 @@ func _ready() -> void:
 	glowcap.game = Game
 	add_child(glowcap)
 	glowcap.bind_ground((get_node("Terrain") as Terrain).ground_material)
+	var orchard := Orchard.new()
+	orchard.game = Game
+	add_child(orchard)
 	var hunt := TreasureHunt.new()
 	hunt.game = Game
 	add_child(hunt)
@@ -213,6 +216,8 @@ func _ready() -> void:
 		_playtest_eaves()
 	if OS.get_cmdline_user_args().has("--cows"):
 		_playtest_cows()
+	if OS.get_cmdline_user_args().has("--orchard"):
+		_playtest_orchard()
 	if OS.get_cmdline_user_args().has("--shake"):
 		_playtest_shake()
 	if OS.get_cmdline_user_args().has("--pig"):
@@ -437,6 +442,18 @@ func _playtest_churn() -> void:
 	Game.add_item("cow_milk", 4)
 	player.position = ButterChurn.SPOT + Vector3(0.0, 1.0, 2.0)
 	Game.say("Playtest: mend the Dash Churn, pour 2 milks, then [E] each time the knob flashes gold.")
+
+
+## Playtest shortcut (run with  -- --orchard): shovel in hand, seeds, compost and a rope swing.
+func _playtest_orchard() -> void:
+	Game.add_item("pinecone", 3)
+	Game.add_item("apple", 3)
+	Game.add_item("compost", 6)
+	Game.add_item("rope_swing", 1)
+	Game.current_tool = GameState.Tool.SHOVEL
+	Game.tool_changed.emit(Game.current_tool)
+	player.position = Vector3(-42.0, 0.6, -4.0)
+	Game.say("Playtest: [E] digs, [E] again plants (crouch for an apple), HOP on it. Mulch it, then walk up.")
 
 
 ## Playtest shortcut (run with  -- --shake): two Sap Taps and you beside the farm trees.

@@ -671,7 +671,7 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
-	if zipping() or sail_mill != null:
+	if zipping() or sail_mill != null or swing != null:
 		return false
 	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
@@ -832,7 +832,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not captured:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
-			elif soapbox != null or zipping() or sail_mill != null:
+			elif soapbox != null or zipping() or sail_mill != null or swing != null:
 				pass   # no accidental bail-outs
 			elif mount != null:
 				headbutt()
@@ -846,7 +846,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use()
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif zipping() or sail_mill != null:
+	elif zipping() or sail_mill != null or swing != null:
 		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
 		if mount != null and _cart() != null and _cart().saddle_action(Game, mount):
@@ -1568,6 +1568,9 @@ func _use() -> void:
 	if sail_mill != null:
 		sail_mill.drop_rider()
 		return
+	if swing != null:
+		end_swing(false)
+		return
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
 		return
@@ -1674,8 +1677,10 @@ func _use() -> void:
 		return
 	if target == null and Game.current_tool == GameState.Tool.SHOVEL:
 		var hunt := get_tree().get_first_node_in_group("treasure") as TreasureHunt
+		var orchard := get_tree().get_first_node_in_group("orchard") as Orchard
 		if hunt != null and _action_time <= 0.0:
-			hunt.dig(self)
+			if orchard == null or not orchard.try_plant(self, Game, crouching):
+				hunt.dig(self)
 		return
 	if target == null and swing_grass() > 0:
 		return
@@ -1965,6 +1970,9 @@ func _physics_process(delta: float) -> void:
 	if sail_mill != null:
 		_ride_sail(delta)
 		return
+	if swing != null:
+		_ride_swing(delta)
+		return
 	if vehicle != null:
 		_drive(delta)
 		return
@@ -2113,6 +2121,11 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and flying:
 		_land_flight()
 	if is_on_floor() and not _was_floor:
+		var orch := get_tree().get_first_node_in_group("orchard") as Orchard
+		if orch != null and mount == null:
+			orch.landed(Game, global_position, -_last_vy)
+		if _swing_flight_from != Vector3.INF:
+			_land_swing_leap()
 		stomp_puddle(-_last_vy)
 		_try_bounce(-_last_vy)
 	_was_floor = is_on_floor()
@@ -2531,6 +2544,104 @@ func _hang_pose(on: bool) -> void:
 		_model.rotation.z = 0.0
 	_dust.emitting = false
 	target = null
+
+
+var swing: RopeSwing = null   ## the rope swing you are sitting on
+var _swing_sign := 1.0        ## which way along the swing you face
+var _swing_flight_from := Vector3.INF
+
+
+func start_swing(s: RopeSwing) -> bool:
+	if swing != null or not _hang_ready():
+		return false
+	end_belly_slide(false)
+	cancel_draw()
+	flying = false
+	_blast_time = 0.0
+	_swing_flight_from = Vector3.INF
+	swing = s
+	s.rider = self
+	_swing_sign = 1.0 if s.forward().dot(Vector3(sin(face_yaw), 0, cos(face_yaw))) >= 0.0 else -1.0
+	var f := s.forward() * _swing_sign
+	_yaw = atan2(-f.x, -f.z)
+	_hang_pose(true)
+	velocity = Vector3.ZERO
+	_squash = 0.85
+	Sfx.play_on(self, "tick", 0.5)
+	return true
+
+
+## Hop off, or launch yourself with whatever the swing has given you.
+func end_swing(leap: bool) -> void:
+	if swing == null:
+		return
+	var s := swing
+	swing = null
+	var keep := Vector3.ZERO
+	if is_instance_valid(s):
+		s.rider = null
+		var v := SwingRules.launch(s.angle, s.speed)
+		keep = s.forward() * v.x + Vector3(0, v.y, 0)
+		s.speed *= 0.6
+	_hang_pose(false)
+	_model.basis = Basis(Vector3.UP, _model.rotation.y)
+	_model.position = Vector3.ZERO
+	if leap:
+		flying = true
+		_blast_time = 2.5
+		_swing_flight_from = global_position
+		velocity = keep
+		_squash = 1.25
+		Sfx.play_on(self, "boing", 1.3)
+	else:
+		velocity = Vector3.ZERO
+	_was_floor = false
+
+
+func _ride_swing(delta: float) -> void:
+	if not is_instance_valid(swing) or global_position.distance_to(swing.seat_pos()) > 4.0 or Game.in_closet:
+		end_swing(false)
+		return
+	var free := not Game.map_open and not Game.talking
+	if free and Input.is_action_just_pressed("jump"):
+		end_swing(true)
+		return
+	var push := 0.0
+	if free:
+		push = (Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")) * _swing_sign
+	swing_tick(push, delta)
+	camera.fov = lerpf(camera.fov, 65.0 + absf(swing.speed) * 7.0, 6.0 * delta)
+	_update_camera(delta)
+
+
+## Move the swing and sit the model on the seat.
+func swing_tick(push: float, delta: float) -> void:
+	swing.drive(push, delta)
+	var was := global_position
+	var f := swing.forward() * _swing_sign
+	global_position = swing.seat_pos() - Vector3(0, 0.45, 0)
+	velocity = (global_position - was) / maxf(delta, 0.001)
+	# Lean about the hips, so you stay planted on the plank however high you go.
+	var lean := -swing.angle * _swing_sign * 0.6 - push * _swing_sign * 0.2
+	_model.basis = Basis(Vector3.UP, atan2(f.x, f.z)) * Basis(Vector3.RIGHT, lean)
+	var hips := Vector3(0, 0.5, 0)
+	_model.position = hips - _model.basis * hips
+	if _anim.current_animation != "Sit_Chair_Idle" and _anim.has_animation("Sit_Chair_Idle"):
+		_anim.play("Sit_Chair_Idle", 0.2)
+
+
+func _land_swing_leap() -> void:
+	var d := Vector2(global_position.x - _swing_flight_from.x, global_position.z - _swing_flight_from.z).length()
+	_swing_flight_from = Vector3.INF
+	_blast_time = 0.0
+	if d < 2.0:
+		return
+	var best := d > Game.best_swing_leap
+	Game.best_swing_leap = maxf(Game.best_swing_leap, d)
+	Game.say("Swing leap: %.1f m%s" % [d, "  NEW BEST!" if best else ""])
+	if best:
+		Sfx.play_on(self, "chime", 1.2)
+		FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(1.0, 0.85, 0.3), 24, 0.08, 4.0, -6.0, "box", 70.0, true)
 
 
 func start_zip(a: Vector3, b: Vector3, from_a: bool) -> bool:

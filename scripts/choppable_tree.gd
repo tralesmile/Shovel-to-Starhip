@@ -35,6 +35,8 @@ var _tap: Node3D
 var _sap_level: MeshInstance3D
 var _drop: MeshInstance3D
 var _drip_t := 0.0
+var species := "pine"        ## home-grown trees may be round "apple" trees
+var swing: RopeSwing
 
 
 func _ready() -> void:
@@ -55,8 +57,15 @@ func _ready() -> void:
 	var size: float = 3.8 + (absi(hash(str(name))) % 5) * 0.25
 	_trunk = Node3D.new()
 	add_child(_trunk)
-	Models.put(_trunk, Models.MED + "tree_single_%s.gltf" % variant, Vector3.ZERO, size, randf() * TAU)
-	_stump = Models.put(self, Models.MED + "tree_single_%s_cut.gltf" % variant, Vector3.ZERO, size)
+	add_to_group("choppable")
+	if species == "apple":
+		variant = "R"
+		_trunk.add_child(OrchardArt.apple_tree(size))
+		_stump = OrchardArt.stump(size)
+		add_child(_stump)
+	else:
+		Models.put(_trunk, Models.MED + "tree_single_%s.gltf" % variant, Vector3.ZERO, size, randf() * TAU)
+		_stump = Models.put(self, Models.MED + "tree_single_%s_cut.gltf" % variant, Vector3.ZERO, size)
 	_size = size
 	_variant = variant
 	_leaves = FX.emitter(self, Color(0.45, 0.62, 0.25), 3, 7.0, 0.12, Vector3(1.2, 0.6, 1.2), Vector3(0.3, -0.35, 0.1))
@@ -94,6 +103,8 @@ func get_prompt(game: GameState) -> String:
 		return "[E] Empty the sap bucket (%d)" % sap
 	if not tapped and game.count("sap_tap") > 0:
 		return "[E] Hang a Sap Tap"
+	if swing == null and game.count("rope_swing") > 0:
+		return "[E] Hang the Rope Swing (on the side you stand)"
 	if sway != Vector2.ZERO and _shaken_day != game.day:
 		return "[E] SHOVE NOW!" if TreeGoods.good_time(sway) else "...let it swing back..."
 	if _shaken_day != game.day:
@@ -119,6 +130,9 @@ func interact(game: GameState) -> void:
 			collect_sap(game)
 		elif not tapped and game.count("sap_tap") > 0:
 			hang_tap(game)
+		elif swing == null and game.count("rope_swing") > 0:
+			var d := pl_dir_to_player()
+			hang_swing(game, atan2(d.x, d.z))
 		else:
 			shove(game, -pl_dir_to_player())
 		return
@@ -135,6 +149,7 @@ func interact(game: GameState) -> void:
 		days_felled = 0
 		game.say("TIMBER! Grab the logs!")
 		_drop_tap(game)
+		_drop_swing(game)
 		_fall(game)
 	_refresh()
 
@@ -189,7 +204,7 @@ func drop_goods(game: GameState) -> String:
 	if _shaken_day == game.day or get_parent() == null:
 		return ""
 	_shaken_day = game.day
-	var g := TreeGoods.goods_for(str(name), game.day)
+	var g := goods_today(game.day)
 	_hang_goods(game.day)
 	match g["kind"]:
 		"hive":
@@ -245,9 +260,15 @@ func _sway_tick(delta: float) -> void:
 		_trunk.basis = Basis.IDENTITY
 
 
+func goods_today(day: int) -> Dictionary:
+	return TreeGoods.goods_for(str(name), day, species)
+
+
 func _canopy_spot(k: int) -> Vector3:
 	var a := float(absi(hash(str(name))) % 628) * 0.01 + k * 2.3
 	var h := 0.27 + 0.05 * (k % 3)
+	if species == "apple":
+		h = 0.52 + 0.05 * (k % 3)
 	var r := _size * (TreeGoods.canopy_radius(_variant, h) + 0.012)
 	return Vector3(cos(a) * r, _size * h, sin(a) * r)
 
@@ -260,7 +281,7 @@ func _hang_goods(day: int) -> void:
 		c.queue_free()
 	if _shaken_day == day:
 		return
-	var g := TreeGoods.goods_for(str(name), day)
+	var g := goods_today(day)
 	if g["kind"] == "hive":
 		var h := BeeHive.model()
 		h.position = _canopy_spot(0) - Vector3(0, 0.15, 0)
@@ -392,6 +413,51 @@ func _drip(delta: float) -> void:
 		_drop.position = tip - Vector3(0, 0.02 + f * f * 0.05, -0.06 * f)
 
 
+# ---------------------------------------------------------------- rope swing
+
+## How far out from the trunk the swing hangs: just past the branches.
+func swing_reach() -> float:
+	return maxf(1.7, _size * TreeGoods.canopy_radius(_variant, 0.3) + 0.5)
+
+
+func hang_swing(game: GameState, yaw: float) -> bool:
+	if swing != null or felled or not game.remove_item("rope_swing", 1):
+		return false
+	_add_swing(game, yaw)
+	Sfx.play_on(self, "clack", 0.8)
+	_leaf_fall(14)
+	game.say("Up goes the swing. [E] on the seat to sit.")
+	return true
+
+
+func _add_swing(game: GameState, yaw: float) -> void:
+	swing = RopeSwing.new()
+	swing.setup(self, yaw, game)
+	add_child(swing)
+
+
+## Felling the tree hands the swing back.
+func _drop_swing(game: GameState) -> void:
+	if swing == null:
+		return
+	if swing.rider != null and swing.rider.has_method("end_swing"):
+		swing.rider.call("end_swing", false)
+	swing.remove_from_group("interactable")
+	swing.queue_free()
+	swing = null
+	game.add_item("rope_swing", 1)
+
+
+## A big swing shakes the canopy; a really big one shakes the goods loose.
+func swing_rustle(angle: float, game: GameState) -> void:
+	if felled or _falling:
+		return
+	_wobble = maxf(_wobble, angle * 0.5)
+	_leaf_fall(int(angle * 14.0))
+	if angle > 0.95 and game != null and _shaken_day != game.day:
+		drop_goods(game)
+
+
 func has_trunk() -> bool:
 	return trunk != null and is_instance_valid(trunk) and not trunk.is_queued_for_deletion() and trunk.sections > 0
 
@@ -414,6 +480,7 @@ func domino_hit(game: GameState, dir: Vector3) -> bool:
 	if r["falls"]:
 		felled = true
 		days_felled = 0
+		_drop_swing(game)
 		game.say("DOMINO! Two trees for the price of one!")
 		_fall(game, dir)
 	else:
@@ -423,7 +490,7 @@ func domino_hit(game: GameState, dir: Vector3) -> bool:
 
 
 func _knock_neighbours(game: GameState, dir: Vector3) -> void:
-	for n in get_parent().get_children():
+	for n in (get_tree().get_nodes_in_group("choppable") if is_inside_tree() else get_parent().get_children()):
 		var other := n as ChoppableTree
 		if other != null and other != self and not other.felled and FX.in_fall_zone(global_position, dir, other.global_position, 5.0, 1.2):
 			other.domino_hit(game, dir)
@@ -436,6 +503,7 @@ func _fall(game: GameState, forced_dir: Vector3 = Vector3.ZERO) -> void:
 	_wobble = 0.0
 	sway = Vector2.ZERO
 	_drop_tap(game)
+	_drop_swing(game)
 	_leaf_fall(50)
 	# Valheim-style: topples away from whoever swung the axe.
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
@@ -495,6 +563,8 @@ func to_dict() -> Dictionary:
 	var d := {"hits": hits, "felled": felled, "days_felled": days_felled, "shaken": _shaken_day}
 	if tapped:
 		d["tap"] = [sap, tap_yaw]
+	if swing != null:
+		d["swing"] = swing.rotation.y
 	if has_trunk():
 		d["trunk"] = trunk.to_dict()
 	elif _falling:   # saved mid-fall: keep the wood
@@ -513,6 +583,11 @@ func from_dict(d: Dictionary) -> void:
 	tap_yaw = float(tap[1]) if tapped else 0.0
 	_show_tap()
 	var g := get_node_or_null("/root/Game") as GameState
+	if swing != null:
+		swing.queue_free()
+		swing = null
+	if d.has("swing") and not felled:
+		_add_swing(g, float(d["swing"]))
 	if g != null:
 		_hang_goods(g.day)
 	if has_trunk():

@@ -40,12 +40,14 @@ static func amplitude(s: Vector2) -> float:
 
 
 ## What is hanging in this tree today (the same all day, so you can see it before you shake).
-static func goods_for(tree_name: String, day: int) -> Dictionary:
+static func goods_for(tree_name: String, day: int, species: String = "pine") -> Dictionary:
 	var h := absi(hash("goods-%s-%d" % [tree_name, day]))
 	var r := h % 20
 	var n := 2 + (h / 20) % 2
 	if r < 3:
 		return {"kind": "hive", "n": 2}
+	if species == "apple":   # a home-grown apple tree always bears apples (or bees)
+		return {"kind": "apples", "n": n + 1}
 	if r < 10:
 		return {"kind": "apples", "n": n}
 	if r < 17:
@@ -56,6 +58,10 @@ static func goods_for(tree_name: String, day: int) -> Dictionary:
 ## Measured from the two pine models (in model units, multiply by the tree's size):
 ## how far the branches reach at height h. Both have a low, wide skirt.
 static func canopy_radius(variant: String, h: float) -> float:
+	if variant == "R":   # the code-built round apple tree
+		if h < 0.4:
+			return 0.36
+		return 0.41 * sqrt(clampf(1.0 - pow((h - 0.66) / 0.42, 2.0), 0.0, 1.0))
 	if variant == "A":
 		if h < 0.48:
 			return lerpf(0.30, 0.14, clampf((h - 0.2) / 0.3, 0.0, 1.0))

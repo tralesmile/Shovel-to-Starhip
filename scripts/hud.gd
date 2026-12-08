@@ -450,6 +450,8 @@ func _process(delta: float) -> void:
 		_prompt.text = InputPrompts.format(player.bow_prompt(), InputPrompts.use_pad)
 	elif player and player.held_pet != null:
 		_prompt.text = InputPrompts.format("[{interact}] Throw chicken ({crouch} + {interact} sets it down)  |  hold {jump} to float", InputPrompts.use_pad)
+	elif player and player.swing != null:
+		_prompt.text = InputPrompts.format("[{move_forward}]/[{move_back}] lean with the swing  |  {jump} to LEAP  |  [{interact}] hop off", InputPrompts.use_pad)
 	elif player and player.target:
 		_prompt.text = InputPrompts.prompt_text(player.target.get_prompt(Game), InputPrompts.use_pad)
 	elif player and player.vehicle == null and player._smash_tool() and player._crate_ahead() != null:

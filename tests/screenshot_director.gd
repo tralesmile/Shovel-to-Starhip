@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=o2")):
+		await _orchard_play(p)
+		get_tree().quit()
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=o1")):
+		await _orchard_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=q1")):
 		await _thunder_shots(p)
 		get_tree().quit()
@@ -4566,3 +4574,125 @@ func _tree_shots(p: Player) -> void:
 		cam.look_at(swarm.global_position)
 		await _wait(3)
 		await _snap("t1_beeclose.png")
+
+
+func _orchard_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var o := get_tree().get_first_node_in_group("orchard") as Orchard
+	o.game = Game
+	var at := Vector3(-42.0, Terrain.height_at(-42.0, -6.0), -6.0)
+	p.global_position = at + Vector3(0.0, 0.3, 3.5)
+	var cam := _free_cam(at + Vector3(0.5, 3.0, 7.0), at + Vector3(0, 1.2, 0), 55.0)
+	print("room_for playtest spot: ", o.room_for(at + Vector3(0, 0, 1)))
+	await _wait(30)
+	await _shot("o1_a_before.png")
+	# one of each stage in a row
+	var row: Array = []
+	for i in 4:
+		Game.add_item("pinecone" if i % 2 == 0 else "apple", 1)
+		var x := -45.0 + i * 2.0
+		var pl := o.plant(Game, "pinecone" if i % 2 == 0 else "apple", Vector3(x, Terrain.height_at(x, -5.0), -5.0))
+		pl.points = [0, 1, 2, 4][i]
+		pl.seen_stage = pl.stage()
+		pl._show()
+		row.append(pl)
+	cam.global_position = at + Vector3(0.0, 1.8, 5.4)
+	cam.look_at(at + Vector3(0, 0.6, 1.0))
+	p.visible = false
+	await _wait(30)
+	await _shot("o1_b_stages.png")
+	for pl in row:
+		pl.free()
+	o.plantings.clear()
+	# grown trees: pine and apple, with a swing on the apple
+	var made: Array = []
+	for i in 2:
+		var kind: String = ["apple", "pine"][i]
+		var x := -43.5 + i * 6.0
+		made.append(o._spawn_tree(90 + i, kind, Vector3(x, Terrain.height_at(x, -7.0), -7.0)))
+	Game.add_item("rope_swing", 1)
+	var apple: ChoppableTree = made[0]
+	apple.hang_swing(Game, 0.15)
+	cam.global_position = at + Vector3(1.5, 2.6, 8.5)
+	cam.look_at(at + Vector3(0.2, 2.0, -1.0))
+	await _wait(30)
+	await _shot("o1_c_trees.png")
+	var sw := apple.swing
+	p.visible = true
+	p.global_position = sw.global_position + Vector3(0, 0.2, 0.6)
+	p._model.rotation.y = PI * 0.5
+	sw.interact(Game)
+	p.set_physics_process(false)
+	for i in 900:
+		p.swing_tick(signf(sw.speed) if sw.speed != 0.0 else 1.0, 1.0 / 60.0)
+		if i > 500 and sw.angle > 0.8:
+			break
+	var at_swing := sw.global_position
+	cam.global_position = at_swing + Vector3(0.6, 2.0, 5.6)
+	cam.look_at(at_swing + Vector3(0, 1.7, 0))
+	await _wait(4)
+	await _snap("o1_d_swing.png")
+	p.set_physics_process(true)
+	cam.current = false
+	p.camera.current = true
+	p._pitch = -0.25
+	await _wait(25)
+	await _snap("o1_e_ride.png")
+
+
+## Play the orchard loop with the real player and real inputs (works headless; prints PLAY lines).
+func _orchard_play(p: Player) -> void:
+	var o := get_tree().get_first_node_in_group("orchard") as Orchard
+	Game.add_item("pinecone", 1)
+	Game.add_item("rope_swing", 1)
+	Game.current_tool = GameState.Tool.SHOVEL
+	Game.tool_changed.emit(Game.current_tool)
+	p.global_position = Vector3(-42.0, 0.4, -4.0)
+	p._model.rotation.y = 0.0
+	await _game_wait(1.0)
+	p._use()
+	await _game_wait(1.0)
+	p._use()
+	await _game_wait(0.8)
+	print("PLAY planted: ", o.plantings.size() == 1 and Game.count("pinecone") == 0)
+	if o.plantings.is_empty():
+		return
+	var pl := o.plantings[0]
+	p.global_position = pl.global_position + Vector3(0, 0.05, 0)
+	await _game_wait(0.4)
+	Input.action_press("jump")
+	await _game_wait(0.1)
+	Input.action_release("jump")
+	await _game_wait(1.2)
+	print("PLAY stomped by a real jump: ", pl.stomped)
+	var t := o._spawn_tree(80, "apple", Vector3(-38.0, 0.0, -4.0))
+	t.hang_swing(Game, 0.0)
+	var sw := t.swing
+	p.global_position = sw.global_position + Vector3(0, 0.2, 0.4)
+	p._model.rotation.y = PI * 0.5
+	await _game_wait(0.3)
+	print("PLAY sat: ", p.start_swing(sw))
+	var top := 0.0
+	var elapsed := 0.0
+	while elapsed < 14.0:
+		var s: float = sw.speed * p._swing_sign
+		Input.action_release("move_forward")
+		Input.action_release("move_back")
+		Input.action_press("move_back" if s < 0.0 else "move_forward")
+		await get_tree().physics_frame
+		elapsed += get_physics_process_delta_time()
+		top = maxf(top, absf(sw.angle))
+		if elapsed > 10.0 and sw.angle * p._swing_sign > 0.2 and sw.speed * p._swing_sign > 1.2:
+			break
+	Input.action_release("move_forward")
+	Input.action_release("move_back")
+	print("PLAY pumped to %.2f rad after %.1f s" % [top, elapsed])
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	print("PLAY leapt: ", p.swing == null, " velocity ", p.velocity)
+	await _game_wait(2.5)
+	print("PLAY best leap %.1f m, on floor %s, model offset %s" % [Game.best_swing_leap, p.is_on_floor(), p._model.position])
