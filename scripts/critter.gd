@@ -64,6 +64,7 @@ var feed_slot := 0
 var feed_eating := 0.0        ## seconds left of a meal in progress (0 = not eating)
 var _feed_arrived := false
 var held := false
+var wheeling := false      ## trotting in the Goat Drill's wheel (the drill poses her)
 var thrown := false
 var fly_vel := Vector3.ZERO
 var _fetch: WoodLog = null
@@ -320,7 +321,7 @@ func get_prompt(game: GameState) -> String:
 	var nm := "chicken" if kind == Kind.CHICKEN else "goat"
 	if kind != Kind.CHICKEN and kind != Kind.GOAT:
 		return ""
-	if held or thrown:
+	if held or thrown or wheeling:
 		return ""
 	if tamed:
 		match tamed_action(kind, petted_day == game.day, can_mount(kind, tamed, game.inventory)):
@@ -336,7 +337,7 @@ func get_prompt(game: GameState) -> String:
 
 
 func interact(game: GameState) -> void:
-	if held or thrown:
+	if held or thrown or wheeling:
 		return
 	if tamed:
 		var pl := get_tree().get_first_node_in_group("player")
@@ -1035,7 +1036,7 @@ func _build_bird() -> void:
 # ---------------------------------------------------------------- behaviour
 
 func _process(delta: float) -> void:
-	if ridden or held:
+	if ridden or held or wheeling:
 		_prev_pos = position
 		return   # the rider (ride_tick) or the carrier (hold_tick) drives
 	_t += delta

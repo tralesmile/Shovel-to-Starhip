@@ -53,6 +53,7 @@ const ITEMS := {
 	"fossil_sock": {"name": "Fossilised Sock", "buy": 0, "sell": 120},
 	"moon_tear": {"name": "Moon Tear", "buy": 0, "sell": 400},
 	"crystal_chime": {"name": "Singing Chime", "buy": 0, "sell": 0},
+	"gem_bit": {"name": "Gem Drill Bit", "buy": 0, "sell": 0},
 	"firewood": {"name": "Firewood", "buy": 0, "sell": 4},
 	"compost": {"name": "Compost", "buy": 0, "sell": 2},
 	"squeaky_chicken": {"name": "Squeaky Chicken", "buy": 0, "sell": 0},
@@ -317,10 +318,11 @@ const RECIPES := [
 	{"id": "tree_syrup", "name": "Gran's Tree Syrup", "in": {"tree_sap": 3}, "out": {"tree_syrup": 1}},
 	{"id": "honey_flapjack", "name": "Honey Flapjacks", "in": {"honeycomb": 1, "flour": 1, "egg": 1}, "out": {"honey_flapjack": 1}},
 	{"id": "crystal_chime", "name": "Singing Chime", "in": {"plum_quartz": 1, "sky_agate": 1, "honey_calcite": 1, "plank": 2}, "out": {"crystal_chime": 1}},
+	{"id": "gem_bit", "name": "Gem Drill Bit (for the Goat Drill)", "in": {"gem": 2, "copper_ingot": 2}, "out": {"gem_bit": 1}, "once": true},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,

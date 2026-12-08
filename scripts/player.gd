@@ -671,7 +671,7 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
-	if zipping() or sail_mill != null or swing != null:
+	if zipping() or sail_mill != null or swing != null or wheel != null:
 		return false
 	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
@@ -832,7 +832,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not captured:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
-			elif soapbox != null or zipping() or sail_mill != null or swing != null:
+			elif soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null:
 				pass   # no accidental bail-outs
 			elif mount != null:
 				headbutt()
@@ -846,7 +846,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use()
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif zipping() or sail_mill != null or swing != null:
+	elif zipping() or sail_mill != null or swing != null or wheel != null:
 		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
 		if mount != null and _cart() != null and _cart().saddle_action(Game, mount):
@@ -1571,6 +1571,9 @@ func _use() -> void:
 	if swing != null:
 		end_swing(false)
 		return
+	if wheel != null:
+		leave_wheel()
+		return
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
 		return
@@ -1972,6 +1975,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if swing != null:
 		_ride_swing(delta)
+		return
+	if wheel != null:
+		_ride_wheel(delta)
 		return
 	if vehicle != null:
 		_drive(delta)
@@ -2901,3 +2907,111 @@ func _ride_sail(delta: float) -> void:
 	camera.fov = lerp(camera.fov, 65.0 + (mill.spin - 0.55) * 16.0, 4.0 * delta)
 	_update_camera(delta)
 	target = null
+
+
+var wheel: GoatDrill = null   ## the treadwheel you are running in
+
+
+func enter_wheel(d: GoatDrill) -> bool:
+	if wheel != null or not _hang_ready():
+		return false
+	end_belly_slide(false)
+	cancel_draw()
+	flying = false
+	_blast_time = 0.0
+	wheel = d
+	d.set_runner(self)
+	_hang_pose(true)
+	velocity = Vector3.ZERO
+	_squash = 0.85
+	var side := d.global_transform.basis.x   # watch from the open side of the wheel
+	_yaw = atan2(side.x, side.z) - 0.3
+	_pitch = -0.2
+	_zoom = maxf(_zoom, 6.5)
+	Sfx.play_on(self, "clack", 0.7)
+	return true
+
+
+## Climb out, or get flung out by a runaway wheel. `place` is false when something else has
+## already moved us (an arrest, a launch), so we don't drag the farmer back to the drill.
+func leave_wheel(fling: bool = false, place: bool = true) -> void:
+	if wheel == null:
+		return
+	var d := wheel
+	wheel = null
+	_hang_pose(false)
+	_model.basis = Basis(Vector3.UP, _model.rotation.y)
+	_model.position = Vector3.ZERO
+	_anim.speed_scale = 1.0
+	velocity = Vector3.ZERO
+	if is_instance_valid(d):
+		d.set_runner(null)
+	if place and is_instance_valid(d):
+		var side := d.global_transform.basis.x
+		var out := d.global_position + side * 1.5
+		out.y = Critter.ground_y(out.x, out.z) + 0.15
+		global_position = out
+		if fling:
+			global_position = out + Vector3(0, 1.2, 0)
+			flying = true
+			_blast_time = 2.0
+			velocity = side * 4.5 + Vector3(0, 7.5, 0) - d.global_transform.basis.z * 2.0
+			_squash = 1.35
+			Sfx.play_on(self, "boing", 0.85)
+			Game.shake.emit(0.45)
+			Game.say("The wheel spits you out. Gran did mention that.")
+	_was_floor = false
+
+
+## The drill tells us the wheel has run away, or is letting go.
+func wheel_event(what: String) -> void:
+	if what == "tumble":
+		Sfx.play_on(self, "whistle", 0.8)
+		Game.say("WHOA. WHOA. WHOOOOA!")
+	elif what == "fling":
+		leave_wheel(true)
+
+
+func _ride_wheel(delta: float) -> void:
+	if not is_instance_valid(wheel) or global_position.distance_to(wheel.global_position) > 5.0 or Game.in_closet:
+		leave_wheel(false, false)
+		return
+	var free := not Game.map_open and not Game.talking
+	if free and Input.is_action_just_pressed("jump") and wheel.tumble_t <= 0.0:
+		leave_wheel()
+		return
+	var push := 0.0
+	var fast := false
+	if free:
+		push = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+		fast = push > 0.0 and Input.is_action_pressed("sprint")
+	wheel_tick(push, fast, delta)
+	camera.fov = lerpf(camera.fov, 65.0 + wheel.spin * 3.5, 4.0 * delta)
+	_update_camera(delta)
+
+
+## Feed the wheel your legs and stand on its floor.
+func wheel_tick(push: float, fast: bool, delta: float) -> void:
+	var sr := FX.stamina_step(stamina, fast, push > 0.0, winded, delta)
+	stamina = sr["stamina"]
+	winded = sr["winded"]
+	wheel.push = push
+	wheel.sprint = fast and not winded
+	var pose := wheel.runner_pose()
+	global_position = pose[0]
+	var a: float = pose[1]
+	var yaw := wheel.global_rotation.y
+	_model.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -a)
+	_model.position = Vector3.ZERO
+	var speed := wheel.spin * DrillRules.RADIUS
+	var want := "Idle"
+	if wheel.tumble_t > 0.0:
+		want = "Jump_Idle"
+	elif speed > 3.0:
+		want = "Running_A"
+	elif speed > 0.4:
+		want = "Walking_A"
+	if _anim.current_animation != want:
+		_anim.play(want, 0.15)
+	_anim.speed_scale = clampf(speed / (3.6 if want == "Running_A" else 1.8), 0.7, 1.7) if want != "Idle" else 1.0
+	face_yaw = yaw

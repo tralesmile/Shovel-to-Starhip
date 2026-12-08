@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -8438,4 +8438,100 @@ func test_rope_swing() -> bool:
 	var slow := SwingRules.launch(0.0, 0.3)
 	check(fast.x > slow.x + 3.0 and fast.y > slow.y, "leaping at speed flies further")
 	check(SwingRules.launch(0.5, -2.5).x < 0.0, "leap on the back swing and you go backwards")
+	return true
+
+
+func test_drill_rules() -> bool:
+	check(DrillRules.settle_spin(1.0, false) > DrillRules.BITE_MIN and DrillRules.settle_spin(1.0, false) <= DrillRules.BAND_HI, "an honest jog sits in the biting band")
+	check(DrillRules.settle_spin(1.0, true) > DrillRules.TUMBLE, "holding sprint runs away with you")
+	var s := 0.0
+	for i in 600:
+		s = DrillRules.spin_step(s, 1.0, false, 1.0 / 60.0)
+	check(absf(s - DrillRules.settle_spin(1.0, false)) < 0.05, "spin settles")
+	var slow := 0.0
+	for i in 20:
+		slow = DrillRules.spin_step(slow, 1.0, false, 0.5)
+	check(absf(slow - s) < 0.05, "same pace at 2 fps as at 60")
+	for i in 120:
+		s = DrillRules.spin_step(s, -1.0, false, 1.0 / 60.0)
+	check(s == 0.0, "braking stops the wheel and never reverses it")
+	check(DrillRules.bite_rate(0.3, false) == 0.0, "a lazy wheel mines nothing")
+	check(DrillRules.bite_rate(3.3, false) > DrillRules.bite_rate(DrillRules.GOAT_SPIN, false), "the sweet spot out-mines a goat")
+	check(DrillRules.bite_rate(3.9, false) < DrillRules.bite_rate(3.3, false), "too fast chatters")
+	check(DrillRules.bite_rate(2.0, true) > DrillRules.bite_rate(2.0, false), "gem bit is faster")
+	check(DrillRules.heat_step(0.0, 4.0, 1.0) > 0.0 and DrillRules.heat_step(0.5, 2.0, 1.0) < 0.5, "heat rises when fast, cools when not")
+	check(DrillRules.layer_of(0) == 0 and DrillRules.layer_of(6) == 1 and DrillRules.layer_of(15) == 2, "three layers")
+	check(DrillRules.piece(0, 24, 0.0) == "stone" and DrillRules.piece(6, 24, 0.99) == "copper_ore" and DrillRules.piece(15, 24, 0.99) == "gem" and DrillRules.piece(23, 24, 0.99) == "thunder_egg", "promised finds")
+	for n in 32:
+		for r in 11:
+			check(GameState.ITEMS.has(DrillRules.piece(n, 32, r / 10.0)), "every find is a real item")
+	check(DrillRules.goat_quota(true) > DrillRules.goat_quota(false), "a fed goat works longer")
+	check(DrillRules.pace(0.0) != DrillRules.pace(3.0) and DrillRules.pace(3.0) == "SWEET SPOT", "pace words")
+	return true
+
+
+func test_goat_drill() -> bool:
+	var g := game
+	g.inventory.clear()
+	g.stash.clear()
+	var d := GoatDrill.new()
+	d.game = g
+	root.add_child(d)
+	check(not d.repaired and d.step(1.0) == "" and d.mined == 0, "a wreck does nothing")
+	check(not d.repair(g), "can't mend with empty pockets")
+	for id in GoatDrill.REPAIR:
+		g.add_item(id, int(GoatDrill.REPAIR[id]))
+	check(d.repair(g) and g.count("plank") == 0, "mended, parts spent")
+	var runner := Node3D.new()
+	root.add_child(runner)
+	d.set_runner(runner)
+	d.push = 1.0
+	for i in 600:
+		d.step(1.0 / 60.0)
+	check(d.mined >= 2 and d.left() == DrillRules.VEIN - d.mined, "running mines the vein")
+	d.sprint = true
+	var events: Array = []
+	for i in 400:
+		var e := d.step(1.0 / 60.0)
+		if e != "":
+			events.append(e)
+		if e == "fling":
+			break
+	check(events == ["tumble", "fling"], "flat out ends in a tumble, then a fling")
+	d.set_runner(null)
+	d.mined = DrillRules.VEIN
+	d.spin = 3.0
+	d.set_runner(runner)
+	for i in 300:
+		d.step(1.0 / 60.0)
+	check(d.mined == DrillRules.VEIN, "a spent vein gives nothing")
+	d.set_runner(null)
+	d.on_new_day(g)
+	check(d.mined == 0, "the vein settles back overnight")
+	var goat := Critter.new()
+	goat.kind = Critter.Kind.GOAT
+	root.add_child(goat)
+	goat.tamed = true
+	check(d.put_goat(goat) and goat.wheeling, "goat goes in")
+	check(goat.get_prompt(g) == "", "no riding her while she works")
+	for i in 3600:
+		d.step(1.0 / 30.0)
+		if d.goat == null:
+			break
+	check(d.goat == null and not goat.wheeling and d.goat_done == DrillRules.GOAT_QUOTA, "she works one shift and hops out")
+	var saved := d.to_dict()
+	var total := d.hopper_count()
+	var d2 := GoatDrill.new()
+	d2.game = g
+	root.add_child(d2)
+	d2.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	check(d2.repaired and d2.mined == d.mined and d2.hopper_count() == total and d2.goat_done == d.goat_done, "save and load")
+	d2.from_dict({"repaired": true, "hopper": {"nonsense": 5, "stone": 2}})
+	check(d2.hopper_count() == 2, "junk in a save is ignored")
+	check(d2.empty_hopper(g) == 2 and d2.hopper_count() == 0, "tipping the hopper empties it")
+	check(g.RECIPES.any(func(r): return r["id"] == "gem_bit"), "gem bit recipe")
+	g.add_item("gem_bit", 1)
+	check(d2.gem_bit() and d2.left() == DrillRules.GEM_VEIN, "gem bit reaches deeper")
+	for n in [d, d2, runner, goat]:
+		n.free()
 	return true

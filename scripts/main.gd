@@ -67,6 +67,9 @@ func _ready() -> void:
 	var hammer := ThunderHammer.new()
 	hammer.game = Game
 	add_child(hammer)
+	var drill := GoatDrill.new()
+	drill.game = Game
+	add_child(drill)
 	_build_truffle_pig()
 	var cows := CowHerd.new()
 	cows.game = Game
@@ -224,6 +227,8 @@ func _ready() -> void:
 		_playtest_pig()
 	if OS.get_cmdline_user_args().has("--thunder"):
 		_playtest_thunder()
+	if OS.get_cmdline_user_args().has("--drill"):
+		_playtest_drill()
 	if OS.get_cmdline_user_args().has("--chop"):
 		_playtest_chop()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -483,6 +488,20 @@ func _playtest_pig() -> void:
 	Game.add_item("carrot", 3)
 	player.position = TrufflePig.HOME + Vector3(2.0, 1.0, 3.0)
 	Game.say("Playtest: offer Pigsley three veg with [E], then follow her snuffling to the truffle.")
+
+
+## Playtest shortcut (run with  -- --drill): mending parts and a friendly goat beside the Goat Drill.
+func _playtest_drill() -> void:
+	for id in GoatDrill.REPAIR:
+		Game.add_item(id, int(GoatDrill.REPAIR[id]))
+	var goat := get_tree().get_first_node_in_group("flock_goat") as Critter
+	if goat != null:
+		goat.befriend(Game)
+		goat.petted_day = Game.day
+		goat.global_position = GoatDrill.SPOT + Vector3(2.6, 0.0, -1.4)
+		goat.home = goat.position
+	player.position = GoatDrill.SPOT + Vector3(2.4, 1.0, 0.4)
+	Game.say("Playtest: mend the drill, then [E] puts the goat in (crouch + [E] to run it yourself).")
 
 
 ## Playtest shortcut (run with  -- --thunder): mending parts and five Thunder Eggs at the hammer.
@@ -1388,7 +1407,7 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
-		if ThunderHammer.in_yard(pos.x, pos.z) or ButterChurn.in_yard(pos.x, pos.z) or on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or CowHerd.in_yard(pos.x, pos.z, 1.0) or TreasureHunt.near_site(pos.x, pos.z):
+		if GoatDrill.in_yard(pos.x, pos.z, 1.0) or ThunderHammer.in_yard(pos.x, pos.z) or ButterChurn.in_yard(pos.x, pos.z) or on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or CowHerd.in_yard(pos.x, pos.z, 1.0) or TreasureHunt.near_site(pos.x, pos.z):
 			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)
@@ -1540,7 +1559,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if ThunderHammer.in_yard(c.x, c.z) or ButterChurn.in_yard(c.x, c.z) or Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z) or CowHerd.in_yard(c.x, c.z, 1.5):
+		if GoatDrill.in_yard(c.x, c.z, 1.5) or ThunderHammer.in_yard(c.x, c.z) or ButterChurn.in_yard(c.x, c.z) or Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z) or CowHerd.in_yard(c.x, c.z, 1.5):
 			continue
 		centers.append(c)
 	for c in centers:

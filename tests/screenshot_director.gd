@@ -56,6 +56,14 @@ func _run() -> void:
 		await _orchard_shots(p)
 		get_tree().quit()
 		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=g2")):
+		await _drill_play(p)
+		get_tree().quit()
+		return
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=g1")):
+		await _drill_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=q1")):
 		await _thunder_shots(p)
 		get_tree().quit()
@@ -4696,3 +4704,128 @@ func _orchard_play(p: Player) -> void:
 	print("PLAY leapt: ", p.swing == null, " velocity ", p.velocity)
 	await _game_wait(2.5)
 	print("PLAY best leap %.1f m, on floor %s, model offset %s" % [Game.best_swing_leap, p.is_on_floor(), p._model.position])
+
+
+## Gran's Goat Drill: wreck, goat shift, farmer running, the tumble and the full hopper (--only=g1).
+func _drill_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var d := main.get_node("GoatDrill") as GoatDrill
+	var at := d.global_position
+	var cam := _free_cam(at + Vector3(7.2, 3.4, -0.6), at + Vector3(0, 1.4, 1.4), 54.0)
+	p.global_position = at + Vector3(2.6, 0.3, -1.6)
+	await _wait(40)
+	await _shot("g1_wreck.png")
+	for id in GoatDrill.REPAIR:
+		Game.add_item(id, int(GoatDrill.REPAIR[id]))
+	d.repair(Game)
+	var goat := get_tree().get_first_node_in_group("flock_goat") as Critter
+	goat.befriend(Game)
+	goat.global_position = at + Vector3(2.4, 0, 0)
+	d.put_goat(goat)
+	d.mined = 8
+	d.spin = DrillRules.GOAT_SPIN
+	await _wait(50)
+	await _shot("g1_goat.png")
+	d.release_goat()
+	goat.global_position = at + Vector3(2.6, 0, -2.2)
+	d.mined = 17
+	p.enter_wheel(d)
+	Input.action_press("move_forward")
+	await _wait(60)
+	d.spin = 3.3
+	d.heat = 0.7
+	cam.make_current()
+	await _wait(8)
+	await _shot("g1_run.png")
+	p.camera.make_current()
+	await _wait(10)
+	await _shot("g1_playercam.png")
+	cam.make_current()
+	Input.action_press("sprint")
+	for i in 600:
+		await get_tree().process_frame
+		if d.tumble_t > 0.0 and d.tumble_t < 0.8:
+			break
+	await _wait(1)
+	await _shot("g1_tumble.png")
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	await _wait(120)
+	print("after tumble wheel=", p.wheel, " pos=", p.global_position - at, " mined=", d.mined)
+	d.hopper = {"stone": 5, "copper_ore": 4, "gem": 2, "thunder_egg": 1}
+	d._refresh()
+	cam.global_position = at + Vector3(3.8, 1.9, 3.4)
+	cam.look_at(at + Vector3(0.4, 0.8, 2.6))
+	await _wait(20)
+	await _shot("g1_hopper.png")
+
+
+func _tap_action(action: String) -> void:
+	for down in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = down
+		Input.parse_input_event(e)
+		await _wait(3)
+
+
+## Real-input playthrough of the Goat Drill: mend, goat shift while you walk off, hopper, run it, hop out.
+func _drill_play(p: Player) -> void:
+	var d := main.get_node("GoatDrill") as GoatDrill
+	var at := d.global_position
+	for id in GoatDrill.REPAIR:
+		Game.add_item(id, int(GoatDrill.REPAIR[id]))
+	var goat := get_tree().get_first_node_in_group("flock_goat") as Critter
+	goat.befriend(Game)
+	goat.petted_day = Game.day
+	goat.global_position = at + Vector3(4.0, 0, -2.0)
+	goat.home = goat.position
+	p.global_position = at + Vector3(2.0, 0.3, 0.2)
+	p._model.rotation.y = -PI * 0.5
+	await _wait(30)
+	print("prompt: ", p.target.get_prompt(Game) if p.target else "-")
+	await _tap_action("interact")
+	await _wait(10)
+	print("repaired=", d.repaired, " prompt: ", p.target.get_prompt(Game) if p.target else "-")
+	await _tap_action("interact")
+	await _wait(5)
+	print("goat in=", d.goat != null)
+	p.global_position = at + Vector3(30.0, 0.5, 8.0)
+	Engine.time_scale = 6.0
+	for i in 3000:
+		await get_tree().process_frame
+		if d.goat == null:
+			break
+	Engine.time_scale = 1.0
+	print("shift over: goat_done=", d.goat_done, " hopper=", d.hopper)
+	p.global_position = at + Vector3(2.6, 0.3, 2.0)
+	p._model.rotation.y = -PI * 0.5
+	await _wait(30)
+	print("prompt: ", p.target.get_prompt(Game) if p.target else "-")
+	await _tap_action("interact")
+	await _wait(10)
+	print("hopper left=", d.hopper_count(), " stone=", Game.count("stone"))
+	p.global_position = at + Vector3(2.0, 0.3, 0.0)
+	p._model.rotation.y = -PI * 0.5
+	await _wait(60)
+	print("prompt: ", p.target.get_prompt(Game) if p.target else "-")
+	Input.action_press("crouch")
+	await _wait(5)
+	await _tap_action("interact")
+	Input.action_release("crouch")
+	print("in wheel=", p.wheel != null)
+	var before := d.mined
+	Input.action_press("move_forward")
+	Engine.time_scale = 3.0
+	for i in 150:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	print("ran: mined ", before, " -> ", d.mined, " spin=", d.spin, " pace=", d.pace_text())
+	await _shot("g2_run.png")
+	Input.action_release("move_forward")
+	await _tap_action("jump")
+	await _wait(30)
+	print("hopped out=", p.wheel == null, " pos=", p.global_position - at, " floor=", p.is_on_floor())
+	await _shot("g2_after.png")

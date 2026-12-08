@@ -165,7 +165,7 @@ func ready_goat() -> Critter:
 		return null
 	for n in get_tree().get_nodes_in_group("flock_goat"):
 		var c := n as Critter
-		if c != null and c.tamed and not c.held and not c.thrown and c.position.x < 300.0:
+		if c != null and c.tamed and not c.held and not c.thrown and not c.wheeling and c.position.x < 300.0:
 			return c
 	return null
 
