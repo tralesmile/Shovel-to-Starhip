@@ -78,6 +78,14 @@ func _ready() -> void:
 	if item_id == "egg":
 		_build_egg()
 		return
+	if item_id == "mayor_coins":
+		_build_coin_bag()
+		return
+	if item_id == "golden_dentures":
+		_build_dentures()
+		return
+	if item_id == "polished_gem":
+		chunk_color = Color(0.45, 0.85, 1.0)
 	if item_id == ThunderEgg.ID:
 		_build_thunder_egg()
 		return
@@ -271,6 +279,57 @@ func _build_egg() -> void:
 
 
 ## A fat little hessian sack of flour with a tied neck (shared sack shader with a puff of dust).
+## A fat little sack with gold peeking out of the top.
+func _build_coin_bag() -> void:
+	angular_damp = 4.0
+	physics_material_override.bounce = 0.15
+	var col := CollisionShape3D.new()
+	var s := BoxShape3D.new()   # a sack slumps where it lands, it does not roll to the next county
+	s.size = Vector3(0.28, 0.3, 0.28)
+	col.shape = s
+	add_child(col)
+	var bag := Art.sphere(0.17, Color(0.7, 0.55, 0.32))
+	bag.scale = Vector3(1.0, 0.92, 1.0)
+	add_child(bag)
+	var neck := Art.cylinder(0.09, 0.05, 0.09, Color(0.62, 0.46, 0.26))
+	neck.position.y = 0.18
+	add_child(neck)
+	var tie := Art.cylinder(0.065, 0.065, 0.025, Color(0.7, 0.12, 0.15))
+	tie.position.y = 0.15
+	add_child(tie)
+	for i in 3:
+		var coin := Art.cylinder(0.055, 0.055, 0.016, Color(1.0, 0.82, 0.2))
+		coin.material_override = Art.mat(Color(1.0, 0.82, 0.2), true)
+		coin.position = Vector3(-0.045 + i * 0.045, 0.235 + 0.012 * (i % 2), 0.0)
+		coin.rotation = Vector3(1.2, i * 0.9, 0.2)
+		add_child(coin)
+
+
+## The Mayor's spare smile: two golden gum lines and far too many teeth.
+func _build_dentures() -> void:
+	var col := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = Vector3(0.34, 0.22, 0.26)
+	col.shape = s
+	add_child(col)
+	for up: float in [-1.0, 1.0]:
+		var gum := Art.box(Vector3(0.3, 0.05, 0.2), Color(0.9, 0.42, 0.5))
+		gum.position.y = up * 0.075
+		add_child(gum)
+		for i in 5:
+			var a := -1.1 + i * 0.55
+			var tooth := Art.box(Vector3(0.055, 0.065, 0.045), Color(1.0, 0.84, 0.25))
+			tooth.material_override = Art.mat(Color(1.0, 0.84, 0.25), true)
+			tooth.position = Vector3(sin(a) * 0.14, up * 0.035, cos(a) * 0.09)
+			tooth.rotation.y = a
+			add_child(tooth)
+
+
+## Stolen goods will not jump into pockets that are already full.
+static func pockets_full(id: String, g: GameState) -> bool:
+	return g != null and bool(GameState.ITEMS.get(id, {}).get("loot", false)) and not g.can_carry()
+
+
 func _build_flour_sack() -> void:
 	mass = 0.7
 	angular_damp = 2.6
@@ -1095,6 +1154,8 @@ func _physics_process(delta: float) -> void:
 	# Axe in hand: loose logs stay put so you can chop them into planks (walk over one to take it whole).
 	if st == "magnet" and wants_chop(item_id, game.current_tool if game != null else -1):
 		st = "idle"
+	if st != "idle" and pockets_full(item_id, game):
+		st = "idle"
 	match st:
 		"collect":
 			collect()
@@ -1165,7 +1226,7 @@ func _barrow_tick(delta: float) -> bool:
 	if barrow_cd > 0.0 or age < ARM_TIME:
 		return false
 	var br := get_tree().get_first_node_in_group("barrow") as Barrow
-	if br == null or br.pusher == null or not br.accepts(item_id):
+	if br == null or br.pusher == null or item_id == "mayor_coins" or not br.accepts(item_id):
 		return false
 	var to := br.tray_pos() - global_position
 	if to.length() > Barrow.SCOOP_RANGE:
@@ -1184,7 +1245,7 @@ func _cart_tick(delta: float) -> bool:
 	if barrow_cd > 0.0 or age < ARM_TIME:
 		return false
 	var cart := get_tree().get_first_node_in_group("goat_cart") as GoatCart
-	if cart == null or not cart.accepts(item_id) or not cart.claims(global_position, get_tree().get_first_node_in_group("player") as Node3D):
+	if cart == null or item_id == "mayor_coins" or not cart.accepts(item_id) or not cart.claims(global_position, get_tree().get_first_node_in_group("player") as Node3D):
 		return false
 	var to := cart.tray_pos() - global_position
 	if to.length() < 0.75:
@@ -1208,7 +1269,11 @@ func collect() -> void:
 		return
 	_collected = true
 	if game != null:
-		game.add_item(item_id, amount)
+		if item_id == "mayor_coins":
+			game.earn(StrongboxRules.POUCH * amount)   # cash goes straight in the pocket
+			Sfx.play_on(self, "coin", 1.0 + randf() * 0.3)
+		else:
+			game.add_item(item_id, amount)
 	var now := Time.get_ticks_msec() / 1000.0
 	combo = FX.pickup_combo(combo, now - last_pick)
 	last_pick = now

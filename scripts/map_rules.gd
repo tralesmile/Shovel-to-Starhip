@@ -27,6 +27,7 @@ const LANDMARKS := [
 	{"id": "sawmill", "name": "Gran's Sawmill", "at": Vector2(-11, -28.5), "col": Color(0.62, 0.36, 0.14)},
 	{"id": "mine", "name": "Old Mine", "at": Vector2(-22, -25), "col": Color(0.25, 0.22, 0.2)},
 	{"id": "river", "name": "The Long River", "at": Vector2(-62, 6), "col": Color(0.1, 0.35, 0.65)},
+	{"id": "strongbox", "name": "Mayor's Counting Shed", "at": Vector2(48, 24.5), "col": Color(0.75, 0.55, 0.05)},
 ]
 
 

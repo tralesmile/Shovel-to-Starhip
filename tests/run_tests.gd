@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7343,6 +7343,138 @@ func test_hay_silo() -> bool:
 	check(not HaySilo.in_yard(CheesePress.SPOT.x, CheesePress.SPOT.z) and not CheesePress.in_yard(HaySilo.SPOT.x + 2.8, HaySilo.SPOT.z), "silo keeps clear of the cheese press")
 	c.free()
 	host.queue_free()
+	return true
+
+
+func test_strongbox_rules() -> bool:
+	var R := StrongboxRules
+	# Slack chain: the box only slides to a stop.
+	var r := R.tow_step(Vector3.ZERO, Vector3(2, 0, 0), Vector3(0, 0, 2), Vector3.ZERO, 3.4, 0.1)
+	check(r["jerk"] == 0.0 and not r["taut"] and absf(r["vel"].x - 1.3) < 0.01, "a slack chain lets friction stop the box")
+	r = R.tow_step(Vector3.ZERO, Vector3.ZERO, Vector3(0, 0, 4.0), Vector3(0, 0, 12), 3.4, 0.1)
+	check(r["taut"] and r["vel"].z > 12.0 and r["jerk"] > R.JERK_FREE, "a car pulling away yanks the box after it")
+	check(R.snaps(r["stretch"]) == false and R.snaps(R.SNAP_AT + 0.1), "the hook only flies off when badly overstretched")
+	check(R.scrape_damage(2.0, 1.0) == 0.0 and R.scrape_damage(12.0, 1.0) > 5.0, "only fast dragging dents it")
+	var secs := R.DENT_MAX / R.scrape_damage(13.0, 1.0)
+	check(secs > 6.0 and secs < 20.0, "dragging flat out bursts it in well under half a minute")
+	check(R.knock_damage(2.0) == 0.0 and R.knock_damage(5.0) > 5.0 and R.knock_damage(30.0) == R.BLOW_CAP and R.jerk_damage(3.0) == 0.0, "hard knocks dent far more than taps")
+	var pts := R.chain_points(Vector3(0, 0.5, 0), Vector3(2, 0.5, 0), 3.4, 11, 0.06)
+	check(pts.size() == 11 and pts[0].is_equal_approx(Vector3(0, 0.5, 0)) and pts[5].y < 0.2 and pts[5].y > 0.055, "a slack chain sags to the ground, not through it")
+	var c := R.combination(2)
+	check(c == R.combination(2) and c != R.combination(3) and c.size() == 3, "the combination is fixed per job and changes after one")
+	for i in 2:
+		check(R.turn_dist(c[i], c[i + 1]) > 0.25, "the next number is never right under the needle")
+	check(R.hits(0.99, 0.02) and not R.hits(0.5, 0.6) and R.warmth(0.5, 0.5) == 1.0 and R.warmth(0.0, 0.5) == 0.0, "the dial wraps round and warms up near the number")
+	check(R.dial_dir(0) == 1.0 and R.dial_dir(1) == -1.0, "the dial swaps direction")
+	check(not R.restocked(4, 3) and R.restocked(6, 3) and R.restocked(1, 0), "the Mayor refills it after three days")
+	check(R.haul(true)["mayor_coins"] > R.haul(false)["mayor_coins"], "the quiet way keeps more")
+	return true
+
+
+func test_strongbox_quiet() -> bool:
+	var s := Strongbox.new()
+	s.game = game
+	root.add_child(s)
+	check(s.prompt(game).contains("Stethoscope"), "empty-handed, the prompt names both tools")
+	game.add_item("stethoscope", 1)
+	s.use(game)
+	check(s.cracking, "the stethoscope starts the dial")
+	s.dial = fposmod(float(s.combo[0]) + 0.4, 1.0)
+	check(not s.press(game) and s.fumbles == 1 and s.found == 0, "a wrong press drops the pins")
+	for i in 3:
+		s.dial = float(s.combo[i])
+		check(s.press(game), "number %d clicks" % (i + 1))
+	check(s.open and not s.cracking and game.strongbox_jobs == 1 and game.strongbox_empty_day == game.day, "three numbers open it")
+	check(s.pouring.size() == 11 and s.pouring.has("golden_dentures"), "the quiet haul queues up to tumble out")
+	var logs_before := root.get_children().filter(func(n): return n is WoodLog).size()
+	for i in 20:
+		s._pour_tick(0.1) if not s.pouring.is_empty() else null
+	var logs := root.get_children().filter(func(n): return n is WoodLog)
+	check(s.pouring.is_empty() and logs.size() == logs_before + 11, "every piece becomes a pick-up on the ground")
+	for n in logs:
+		n.free()
+	check(game.reputation < 0.0 and game.heat == 0.0, "quiet theft is outlaw but brings no heat")
+	s.use(game)
+	check(not s.cracking, "an empty box cannot be cracked again")
+	var data := game.to_dict()
+	game.from_dict({})
+	check(game.strongbox_jobs == 0 and game.strongbox_empty_day == 0, "a new game refills the box")
+	game.from_dict(data)
+	check(game.strongbox_jobs == 1, "the job is saved")
+	game.day += StrongboxRules.RESTOCK_DAYS
+	s.on_new_day(game)
+	check(not s.open and s.dents == 0.0 and game.strongbox_empty_day == 0, "restocked and shut again")
+	s.start_cracking()
+	for i in StrongboxRules.MAX_FUMBLES:
+		s.dial = fposmod(float(s.combo[0]) + 0.4, 1.0)
+		s.press(game)
+	check(not s.cracking and game.heat >= 2.0, "three fumbles ring the bell")
+	s.free()
+	# Coins go straight to your money; dentures wait if your pockets are full.
+	var before := game.money
+	var w := WoodLog.new()
+	w.item_id = "mayor_coins"
+	w.game = game
+	root.add_child(w)
+	w.collect()
+	check(game.money == before + StrongboxRules.POUCH and game.count("mayor_coins") == 0, "a coin bag is cash")
+	check(not WoodLog.pockets_full("golden_dentures", game), "room for dentures")
+	game.add_item("gold_spoon", GameState.CARRY_LIMIT)
+	check(WoodLog.pockets_full("golden_dentures", game) and not WoodLog.pockets_full("wood", game), "full pockets leave loot on the floor")
+	return true
+
+
+func test_strongbox_loud() -> bool:
+	var car := Car.new()
+	root.add_child(car)
+	car.setup()
+	car.heading = PI * 0.5
+	var s := Strongbox.new()
+	s.game = game
+	root.add_child(s)
+	car.global_position = s.box.global_position + Vector3(3.0, 0, 0)
+	game.add_item("tow_chain", 1)
+	check(s.prompt(game).contains("Hook"), "a car close by offers the hook")
+	s.use(game)
+	check(s.car == car and car.tow_drag < 1.0 and s.prompt(game).contains("Unhook"), "chained: the car feels the weight")
+	var start := s.box.global_position
+	car.speed = 8.0
+	car.velocity = Vector3(8, 0, 0)
+	for i in 40:
+		car.global_position += Vector3(8.0 / 60.0, 0, 0)
+		s._physics_process(1.0 / 60.0)
+	check(s.box.global_position.x > start.x + 0.5, "driving off drags the box")
+	check(s.alarmed and game.heat >= 2.0 and game.heat < GameState.MAX_HEAT, "the first yank sets off the bell, with a head start")
+	for i in int(Strongbox.SQUAD_FUSE * 60.0):
+		s._squad_tick(1.0 / 60.0)
+	s._squad_tick(0.1)
+	check(game.heat >= GameState.MAX_HEAT - 0.001 and s.squad_in < 0.0, "a few seconds later the squad car is sent")
+	var at := PoliceCar.spawn_point(Vector3(20, 0, 16), Vector3(-1, 0, 0), -1.0)
+	check(at.x > 20.0 and absf(at.z - 16.0) < 3.1, "it comes up from behind, on the road")
+	check(PoliceCar.spawn_point(Vector3(20, 0, 16), Vector3.ZERO, -1.0).x < 0.0, "ordinary chases still start down the road")
+	check(Police.can_grab(0.0) and Police.can_grab(3.0) and not Police.can_grab(14.0), "a constable on foot cannot collar a speeding car")
+	s.confiscate()
+	check(s.car == null and s.dents == 0.0 and car.tow_drag == 1.0, "an arrest puts it back")
+	s.hook(car)
+	check(not s.add_dents(40.0) and s.dents >= 40.0, "dents add up")
+	check(s.add_dents(200.0) and s.open and s.car == null and car.tow_drag == 1.0, "enough knocks burst it and drop the chain")
+	check(not s.add_dents(10.0) and game.strongbox_jobs == 1, "it only bursts once")
+	# The very yank that bursts it must not trip over the chain it just dropped.
+	s.close_up()
+	car.global_position = s.box.global_position + Vector3(3.0, 0, 0)
+	s.hook(car)
+	s.dents = StrongboxRules.DENT_MAX - 1.0
+	car.speed = 15.0
+	car.velocity = Vector3(15, 0, 0)
+	car.global_position += Vector3(5.0, 0, 0)
+	s._knock_cd = 0.0
+	s._physics_process(1.0 / 60.0)
+	check(s.open and s.car == null and car.tow_drag == 1.0, "a bursting yank is safe")
+	for n in root.get_children():
+		if n is WoodLog:
+			n.free()
+	s.free()
+	car.free()
 	return true
 
 

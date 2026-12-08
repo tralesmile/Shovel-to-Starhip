@@ -235,6 +235,10 @@ const ITEMS := {
 	"zip_short": {"name": "Zip Post (short)", "buy": 0, "sell": 0},
 	"garden_gnome": {"name": "Garden Gnome", "buy": 0, "sell": 0, "loot": true, "value": 120},
 	"rubber_duck_gold": {"name": "Golden Rubber Duck", "buy": 0, "sell": 0, "loot": true, "value": 200},
+	"golden_dentures": {"name": "Mayor's Golden Dentures", "buy": 0, "sell": 0, "loot": true, "value": 260},
+	"mayor_coins": {"name": "Bag of Mayor's Coins", "buy": 0, "sell": 45},
+	"stethoscope": {"name": "Stethoscope", "buy": 0, "sell": 0},
+	"tow_chain": {"name": "Tow Chain", "buy": 0, "sell": 0},
 }
 
 ## Workbench recipes (ordered). "in" is consumed, "out" is produced.
@@ -337,10 +341,12 @@ const RECIPES := [
 	{"id": "cart_scoop", "name": "Ore Scoop (for the mine cart)", "in": {"iron_ingot": 2, "plank": 3}, "out": {"cart_scoop": 1}, "once": true},
 	{"id": "whisker_wobbler", "name": "Whisker Wobbler (river lure)", "in": {"copper_ingot": 1, "wood": 1}, "out": {"whisker_wobbler": 1}, "once": true},
 	{"id": "bragging_board", "name": "Gran's Bragging Board", "in": {"plank": 3, "wood": 1}, "out": {"bragging_board": 1}},
+	{"id": "stethoscope", "name": "Stethoscope (crack the Mayor's box)", "in": {"copper_ingot": 1, "hay": 3}, "out": {"stethoscope": 1}, "once": true},
+	{"id": "tow_chain", "name": "Tow Chain (drag the Mayor's box)", "in": {"copper_ingot": 3, "plank": 1}, "out": {"tow_chain": 1}, "once": true},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -411,6 +417,8 @@ const POUR_TIME := 45.0  ## seconds a poured puddle lasts
 const POUR_FADE := 18.0  ## it drains away over the last stretch
 const MAX_POURS := 4     ## the ground shader draws this many
 var heat: float = 0.0           ## 0..MAX_HEAT, rises when witnesses sound the alarm
+var strongbox_empty_day := 0    ## day the Mayor's Strongbox was emptied (0 = full)
+var strongbox_jobs := 0         ## times you have emptied it (also reshuffles the combination)
 
 var goat_friend := false   ## the goat is tamed (restored from the goat's own save entry)
 var car_owned: bool = false
@@ -671,7 +679,7 @@ func drop_candidate() -> String:
 
 
 ## Items that stay in your pockets: tools, mounts, car parts and stolen loot (the law can find a chest).
-const NO_STASH := ["iron_pickaxe", "cart_spring", "cart_scoop", "copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell"]
+const NO_STASH := ["iron_pickaxe", "cart_spring", "cart_scoop", "copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell", "stethoscope", "tow_chain"]
 
 
 ## Pure (tested): can this item go in a chest?
@@ -1124,6 +1132,8 @@ func to_dict() -> Dictionary:
 		"swing_best": best_swing_leap,
 		"fish_log": fish_log.duplicate(true),
 		"heat": heat,
+		"strongbox_empty_day": strongbox_empty_day,
+		"strongbox_jobs": strongbox_jobs,
 		"fence_sold_today": fence_sold_today,
 		"ground_wet": ground_wet,
 		"best_slide": best_slide,
@@ -1203,6 +1213,8 @@ func from_dict(data: Dictionary) -> void:
 	for k in fl.keys():
 		fish_log[str(k)] = {"n": int(fl[k].get("n", 1)), "best": int(fl[k].get("best", 0))}
 	heat = float(data.get("heat", 0.0))
+	strongbox_empty_day = int(data.get("strongbox_empty_day", 0))
+	strongbox_jobs = int(data.get("strongbox_jobs", 0))
 	reputation = float(data.get("reputation", 0.0))
 	fence_sold_today = int(data.get("fence_sold_today", 0))
 	pours.clear()

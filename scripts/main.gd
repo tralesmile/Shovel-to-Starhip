@@ -73,6 +73,9 @@ func _ready() -> void:
 	var drill := GoatDrill.new()
 	drill.game = Game
 	add_child(drill)
+	var strongbox := Strongbox.new()
+	strongbox.game = Game
+	add_child(strongbox)
 	var raft := RiverRaft.new()
 	raft.game = Game
 	add_child(raft)
@@ -243,6 +246,8 @@ func _ready() -> void:
 		_playtest_whiskers()
 	if OS.get_cmdline_user_args().has("--chop"):
 		_playtest_chop()
+	if OS.get_cmdline_user_args().has("--safe"):
+		_playtest_safe()
 	if OS.get_cmdline_user_args().has("--silo"):
 		_playtest_silo()
 	if OS.get_cmdline_user_args().has("--stew"):
@@ -563,6 +568,17 @@ func _playtest_chop() -> void:
 	Game.say("Playtest: [E] stands a log on the block, then [E] again when the marker is in the green. Firewood stokes the oven.")
 
 
+## Playtest shortcut (run with  -- --safe): both heist tools, a car by the Mayor's Counting Shed.
+func _playtest_safe() -> void:
+	Game.add_item("stethoscope", 1)
+	Game.add_item("tow_chain", 1)
+	Game.car_owned = true
+	Game.car_pos = [Strongbox.SPOT.x - 0.5, 0.0, Strongbox.SPOT.z - 5.2, -PI * 0.5]
+	_spawn_player_car()
+	player.position = Strongbox.SPOT + Vector3(1.4, 1.0, -1.6)
+	Game.say("Playtest: [E] at the box listens (or chains it, with the car this close). Quiet or loud: your call.")
+
+
 ## Playtest shortcut (run with  -- --silo): mending parts and hay, you at the Hay Silo.
 func _playtest_silo() -> void:
 	for id in HaySilo.REPAIR:
@@ -698,7 +714,8 @@ func _process(delta: float) -> void:
 	_update_barks(delta)
 	var busted := false
 	var off_world := space != null and space.away()
-	if not off_world and _police and _police.update_police(delta, player.global_position, Game.heat, player.crouching, Game.time_of_day, player.in_cover):
+	var on_foot_catch: bool = not off_world and _police != null and _police.update_police(delta, player.global_position, Game.heat, player.crouching, Game.time_of_day, player.in_cover)
+	if on_foot_catch and Police.can_grab(player.vehicle.speed if player.vehicle != null else 0.0):
 		busted = true
 	if not off_world and _police_car and _police_car.update_chase(delta, player.global_position, Game.heat, player.vehicle != null):
 		busted = true
@@ -718,6 +735,7 @@ func _process(delta: float) -> void:
 	if busted:
 		player.exit_car()
 		player.exit_soapbox(false)
+		get_tree().call_group("strongbox", "confiscate")
 		var r := Game.arrest()
 		player.global_position = Vector3(0, 2, 8)
 		Game.say("Busted! Fined $%d and %d stolen item(s) confiscated. Heat: %s" % [r["fine"], r["loot"], Game.heat_name()])
@@ -729,6 +747,9 @@ func _update_witnesses(delta: float) -> void:
 	for c in get_tree().get_nodes_in_group("lootbox"):
 		if c.state == "picking":
 			crime = true
+	var safe := get_node_or_null("Strongbox") as Strongbox
+	if safe != null and safe.cracking:
+		crime = true
 	Game.crime_suspicion = 0.0
 	var sneaking: bool = crime or player.crouching
 	for n in _npcs:
@@ -1452,7 +1473,7 @@ func _build_trees() -> void:
 			continue
 		if Vector2(pos.x - MineCave.ENTRANCE.x, pos.z - MineCave.ENTRANCE.z).length() < 7.0:
 			continue   # mine mouth
-		if RiverRaft.in_yard(pos.x, pos.z, 1.0) or GoatDrill.in_yard(pos.x, pos.z, 1.0) or ThunderHammer.in_yard(pos.x, pos.z) or ButterChurn.in_yard(pos.x, pos.z) or on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or CowHerd.in_yard(pos.x, pos.z, 1.0) or TreasureHunt.near_site(pos.x, pos.z):
+		if Strongbox.in_yard(pos.x, pos.z, 1.0) or RiverRaft.in_yard(pos.x, pos.z, 1.0) or GoatDrill.in_yard(pos.x, pos.z, 1.0) or ThunderHammer.in_yard(pos.x, pos.z) or ButterChurn.in_yard(pos.x, pos.z) or on_rockfall_run(pos.x, pos.z) or Sawmill.in_yard(pos.x, pos.z) or FlourMill.in_yard(pos.x, pos.z) or PickleKeg.in_yard(pos.x, pos.z) or JarShelf.in_yard(pos.x, pos.z) or StewPot.in_yard(pos.x, pos.z) or CheesePress.in_yard(pos.x, pos.z) or HaySilo.in_yard(pos.x, pos.z) or BreadOven.in_yard(pos.x, pos.z) or CowHerd.in_yard(pos.x, pos.z, 1.0) or TreasureHunt.near_site(pos.x, pos.z):
 			continue
 		var rock: String = ["rock_single_A.gltf", "rock_single_B.gltf", "rock_single_C.gltf", "rock_single_E.gltf"][k % 4]
 		Models.solid(trees, Models.MED + rock, pos, rng.randf_range(3.0, 5.0), rng.randf() * TAU)
@@ -1606,7 +1627,7 @@ func _build_flowers() -> void:
 			continue
 		if c.x > -17 and c.x < -8 and c.z > -6 and c.z < 3:
 			continue
-		if RiverRaft.in_yard(c.x, c.z, 1.5) or GoatDrill.in_yard(c.x, c.z, 1.5) or ThunderHammer.in_yard(c.x, c.z) or ButterChurn.in_yard(c.x, c.z) or Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z) or CowHerd.in_yard(c.x, c.z, 1.5):
+		if Strongbox.in_yard(c.x, c.z, 1.5) or RiverRaft.in_yard(c.x, c.z, 1.5) or GoatDrill.in_yard(c.x, c.z, 1.5) or ThunderHammer.in_yard(c.x, c.z) or ButterChurn.in_yard(c.x, c.z) or Terrain.height_at(c.x, c.z) < -0.4 or on_rockfall_run(c.x, c.z) or Sawmill.in_yard(c.x, c.z) or FlourMill.in_yard(c.x, c.z) or PickleKeg.in_yard(c.x, c.z) or JarShelf.in_yard(c.x, c.z) or StewPot.in_yard(c.x, c.z) or CheesePress.in_yard(c.x, c.z) or HaySilo.in_yard(c.x, c.z) or BreadOven.in_yard(c.x, c.z) or SoapGarage.in_yard(c.x, c.z) or Windmill.in_yard(c.x, c.z) or CowHerd.in_yard(c.x, c.z, 1.5):
 			continue
 		centers.append(c)
 	for c in centers:

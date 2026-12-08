@@ -14,6 +14,7 @@ const SPAWN_DIST := 38.0
 var active := false
 var speed := 0.0
 var heading := 0.0
+var behind := Vector3.ZERO   ## if set, the next call-out arrives from behind someone travelling this way
 
 
 ## Pure: is a squad car needed? Heat maxed, player driving and not hidden indoors.
@@ -47,6 +48,14 @@ func deactivate() -> void:
 	speed = 0.0
 
 
+## Pure: where a call-out appears. Normally down the road; "behind" when given a direction.
+static func spawn_point(player_pos: Vector3, travel: Vector3, side: float) -> Vector3:
+	if travel == Vector3.ZERO:
+		return Vector3(clampf(player_pos.x + side * SPAWN_DIST, -50.0, 50.0), 0.1, 16.0)
+	var p := player_pos - travel * SPAWN_DIST
+	return Vector3(clampf(p.x, -62.0, 62.0), 0.1, clampf(p.z, 13.0, 19.0))
+
+
 ## Returns true on the tick the player is caught.
 func update_chase(delta: float, player_pos: Vector3, heat: float, driving: bool) -> bool:
 	if not should_chase(heat, driving, Police.is_hidden(player_pos)):
@@ -59,7 +68,8 @@ func update_chase(delta: float, player_pos: Vector3, heat: float, driving: bool)
 		active = true
 		visible = true
 		var side := 1.0 if player_pos.x < 0.0 else -1.0
-		global_position = Vector3(clampf(player_pos.x + side * SPAWN_DIST, -50.0, 50.0), 0.1, 16.0)
+		global_position = spawn_point(player_pos, behind, side)
+		behind = Vector3.ZERO
 		heading = atan2(to.x, to.z)
 		to = player_pos - global_position
 		to.y = 0.0

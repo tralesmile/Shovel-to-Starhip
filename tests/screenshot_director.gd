@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=s1"):
+		await _safe_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=s2"):
+		await _safe_play(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=i1"):
 		await _deep_shots(p)
 		get_tree().quit()
@@ -5214,3 +5222,90 @@ func _deep_play(p: Player) -> void:
 	await _tap_action("interact")
 	await _wait(30)
 	print("back in the mine: ", p.global_position.distance_to(MineCave.ORIGIN) < 20.0)
+
+
+## The Mayor's Strongbox: the shed, then the listening dial.
+func _safe_shots(p: Player) -> void:
+	var box := main.get_node("Strongbox") as Strongbox
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	p.global_position = Strongbox.SPOT + Vector3(1.5, 0.4, -0.6)
+	_free_cam(Strongbox.SPOT + Vector3(-2.4, 2.4, -5.8), Strongbox.SPOT + Vector3(0, 1.5, 0), 60.0)
+	await _wait(40)
+	await _now("s1_shed.png")
+	Game.add_item("stethoscope", 1)
+	box.start_cracking()
+	box.found = 1
+	await _wait(6)
+	box.dial = fposmod(float(box.combo[1]) + 0.01, 1.0)
+	await _now("s1_dial.png")
+	box.found = 0
+	for i in 3:
+		box.dial = float(box.combo[i])
+		box.press(Game)
+	p.global_position = Strongbox.SPOT + Vector3(7.0, 0.4, 1.0)
+	await _wait(90)
+	print("pickups=", get_tree().get_nodes_in_group("pickup").filter(func(n): return n.item_id in ["mayor_coins", "golden_dentures"]).map(func(n): return n.global_position - Strongbox.SPOT))
+	await _now("s1_cracked.png")
+
+
+## Chain it to a car and drive it down the verge until it bursts.
+func _safe_play(p: Player) -> void:
+	var box := main.get_node("Strongbox") as Strongbox
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	Game.car_owned = true
+	Game.car_pos = [Strongbox.SPOT.x - 0.3, 0.0, Strongbox.SPOT.z - 5.2, -PI * 0.5]
+	main._spawn_player_car()
+	for tc in main.get_node("Town").get_children().filter(func(n): return n is TrafficCar):
+		tc.queue_free()   # keep the scripted drive from rear-ending the traffic
+	await _wait(10)
+	var car := get_tree().get_first_node_in_group("car") as Car
+	box.hook(car)
+	box.add_dents(40.0)   # part-dented already, so it bursts in the middle of town
+	p.enter_car(car)
+	var cam := _free_cam(Strongbox.SPOT + Vector3(-9.0, 4.0, -11.0), Strongbox.SPOT + Vector3(-3.0, 0.5, -2.0), 62.0)
+	var shot := 0
+	var t := 0.0
+	var money := Game.money
+	Input.action_press("move_forward")
+	while t < 14.0 and not box.open:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		# Head west, then weave up and down the road.
+		var want := -PI * 0.5
+		var x := car.global_position.x
+		if x < -55.0:
+			want = PI * 0.5
+		var z_goal := 16.1
+		if x > 30.0:
+			z_goal = 17.0
+		want += clampf((z_goal - car.global_position.z) * 0.4, -0.9, 0.9) * (1.0 if want < 0.0 else -1.0)
+		var err := wrapf(want - car.heading, -PI, PI)
+		Input.action_release("move_left")
+		Input.action_release("move_right")
+		if err > 0.08:
+			Input.action_press("move_left")
+		elif err < -0.08:
+			Input.action_press("move_right")
+		if int(t * 60.0) % 60 == 0:
+			var sq := main.get_node("SquadCar") as PoliceCar
+			print("  t=%.0f car=%s v=%.1f dents=%.0f heat=%.1f hooked=%s squad=%s %s" % [t, car.global_position, car.speed, box.dents, Game.heat, box.car != null, sq.active, sq.global_position])
+		var b := box.box.global_position
+		cam.global_position = b + Vector3(1.0, 6.5, -6.0)
+		cam.look_at(b + Vector3(-2.5, 0.2, 0))
+		if (shot == 0 and t > 0.7) or (shot == 1 and t > 2.4) or (shot == 2 and box.dents > 85.0):
+			print("t=%.1f dents=%.0f car=%s box=%s speed=%.1f hooked=%s heat=%.1f" % [t, box.dents, car.global_position, b, car.speed, box.car != null, Game.heat])
+			await _now("s2_drag%d.png" % shot)
+			shot += 1
+	Input.action_release("move_forward")
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	print("burst=%s after %.1fs dents=%.0f box=%s heat=%.1f" % [box.open, t, box.dents, box.box.global_position, Game.heat])
+	cam.global_position = box.box.global_position + Vector3(2.0, 5.5, -6.0)
+	cam.look_at(box.box.global_position + Vector3(0, 0.6, 0))
+	await _wait(14)
+	await _now("s2_burst.png")
+	await _wait(50)
+	await _now("s2_coins.png")
+	print("money gained so far=", Game.money - money)

@@ -28,6 +28,14 @@ const NIGHT_SIGHT_MULT := 0.5  ## darkness halves it again
 const COVER_SIGHT_MULT := 0.4  ## crouched in tall grass he mostly sees grass
 
 
+const GRAB_SPEED := 6.0   ## a car going faster than this simply leaves him in the dust
+
+
+## Pure: can a constable on foot actually get hold of you?
+static func can_grab(vehicle_speed: float) -> bool:
+	return absf(vehicle_speed) <= GRAB_SPEED
+
+
 ## Effective sight range for a player who may be crouching.
 static func sight_range(crouched: bool, tod: float = 0.5, cover: bool = false) -> float:
 	return SIGHT_RANGE * (CROUCH_SIGHT_MULT if crouched else 1.0) * (NIGHT_SIGHT_MULT if is_night(tod) else 1.0) * (COVER_SIGHT_MULT if cover else 1.0)

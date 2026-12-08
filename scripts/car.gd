@@ -56,6 +56,7 @@ const WHEEL_RADIUS := 0.32
 var _lamps: Array[SpotLight3D] = []
 var _dust: CPUParticles3D
 var parts: Array = []            ## installed upgrade ids (see PARTS)
+var tow_drag: float = 1.0        ## below 1 while something heavy is chained on the back
 var boost: float = 1.0           ## rocket booster fuel 0..1
 var boosting: bool = false
 var _flame: CPUParticles3D
@@ -526,7 +527,7 @@ func drive(delta: float, throttle: float, steer_input: float, handbrake: bool, w
 	if _flame:
 		_flame.emitting = boosting
 	var wear := CarPhysics.speed_mult(damage)
-	var top: float = st["max_speed"] * (st["boost"] if boosting else 1.0) * wear
+	var top: float = st["max_speed"] * (st["boost"] if boosting else 1.0) * wear * tow_drag
 	var acc: float = st["accel"] * (2.0 if boosting else 1.0) * lerpf(1.0, wear, 0.5)
 	if turbo_time > 0.0:
 		turbo_time = maxf(0.0, turbo_time - delta)
@@ -598,6 +599,13 @@ func release_drift() -> int:
 		Sfx.play_on(self, "turbo", 1.0 if tier == 1 else 1.3)
 		return tier
 	return 0
+
+
+## The chain snapped tight: the back end dips and a little speed is stolen.
+func yank(jerk: float) -> void:
+	_heave.y -= clampf(jerk * 0.08, 0.0, 0.8)
+	_pitch.y += clampf(jerk * 0.1, 0.0, 1.0)
+	speed *= 1.0 - clampf(jerk * 0.012, 0.0, 0.14)
 
 
 ## Clip any cone, fence, mailbox, bale or crate in front of the bumper before we collide with it.
