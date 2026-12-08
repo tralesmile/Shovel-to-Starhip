@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_thunder_rules", "test_thunder_hammer", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -8239,4 +8239,123 @@ func test_bee_swarm() -> bool:
 	check(get_nodes_in_group("bees").size() == 1, "a hive bursts into one swarm")
 	check(holder.get_children().filter(func(n): return n is WoodLog and n.item_id == "honeycomb").size() == 2, "and leaves honeycomb")
 	holder.free()
+	return true
+
+
+func test_thunder_rules() -> bool:
+	var seen := {}
+	for i in 100:
+		seen[ThunderEgg.pick(i / 100.0)] = true
+	check(seen.size() == ThunderEgg.ORDER.size(), "all six specimens can turn up")
+	check(ThunderEgg.pick(0.0) == "plum_quartz" and ThunderEgg.pick(1.0) == "moon_tear", "common first, Moon Tear last")
+	for id in ThunderEgg.ORDER:
+		check(GameState.ITEMS.has(id) and int(GameState.ITEMS[id]["sell"]) > 0, "%s is a sellable item" % id)
+	check(ThunderEgg.drop_chance("cheese", true) == 0.0, "no eggs in cheese")
+	check(ThunderEgg.drop_chance("", true) > ThunderEgg.drop_chance("", false), "a clean break finds more")
+	check(ThunderHammer.need_for(1.0, 0.0) > ThunderHammer.need_for(0.0, 0.0) + 0.3, "big eggs want a high drop")
+	check(ThunderHammer.judge(0.2, 0.6) == "dull" and ThunderHammer.judge(0.62, 0.6) == "split" and ThunderHammer.judge(0.9, 0.6) == "smash", "too low, right, too high")
+	check(ThunderHammer.hint(0.45, 0.6) != ThunderHammer.hint(0.2, 0.6), "the egg says how close you were")
+	check(ThunderHammer.specimens_for(0) == 2 and ThunderHammer.specimens_for(1) == 1, "first-drop split is pristine")
+	return true
+
+
+func _drop_at(h: ThunderHammer, wanted_height: float) -> void:
+	h.start_winch()
+	for i in 600:
+		if h.height >= wanted_height:
+			break
+		h.step(0.01)
+	h.release()
+	for i in 600:
+		if h.state != "fall":
+			break
+		h.step(0.01)
+
+
+func test_thunder_hammer() -> bool:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var h := ThunderHammer.new()
+	h.game = game
+	holder.add_child(h)
+	game.inventory.clear()
+	game.stash.clear()
+	check(not h.repair(game), "no parts, no repair")
+	for id in ThunderHammer.REPAIR:
+		game.add_item(id, int(ThunderHammer.REPAIR[id]))
+	h.use(game)
+	check(h.repaired and game.count("plank") == 0, "mending spends the parts")
+	game.add_item("thunder_egg", 3)
+	h.use(game)
+	check(h.egg_size >= 0.0 and game.count("thunder_egg") == 2, "[E] sets an egg on the block")
+	# A just-right first drop: pristine, two specimens, on the shelf.
+	h.set_egg(0.5, 0.0)
+	var money_before: int = game.money
+	_drop_at(h, h.need)
+	check(h.egg_size < 0.0 and h.found.size() == 1 and h.cracked == 1, "the right height splits it")
+	var got := 0
+	for n in holder.get_children():
+		if n is WoodLog and n.item_id == h.found[0]:
+			got += 1
+	check(got == 2, "pristine split pops two specimens out (got %d)" % got)
+	check(game.money == money_before, "no prize for one find")
+	# Too gentle only cracks it, and loosens it.
+	h.set_egg(0.8, 0.0)
+	var wanted := h.need
+	_drop_at(h, 0.3)
+	check(h.egg_size >= 0.0 and h.drops == 1 and h.weaken > 0.0 and h.need - h.weaken < wanted, "a gentle tap only cracks it")
+	var saved := h.to_dict()
+	h.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	check(h.repaired and h.drops == 1 and h.egg_size >= 0.0 and h.found.size() == 1, "egg and shelf survive a save")
+	for i in ThunderHammer.MAX_DROPS - 1:
+		_drop_at(h, 0.05)
+	check(h.egg_size < 0.0 and h.cracked == 1, "too many taps crumble it")
+	# Far too high smashes.
+	h.set_egg(0.0, 0.0)
+	_drop_at(h, 1.0)
+	check(h.egg_size < 0.0 and h.cracked == 1, "too high smashes the crystals")
+	# Filling the shelf pays Gran's envelope once.
+	h.found = ["sky_agate", "honey_calcite", "ember_heart", "fossil_sock", "moon_tear", "plum_quartz"]
+	h.set_egg(0.5, 0.0)
+	money_before = game.money
+	_drop_at(h, h.need)
+	h.set_egg(0.5, 0.0)
+	_drop_at(h, h.need)
+	check(game.money == money_before + ThunderHammer.PRIZE, "full shelf pays once")
+	# A rock only coughs up eggs when there is a hammer to take them; the first one is certain.
+	h.cracked = 0
+	h.egg_size = -1.0
+	game.inventory.erase("thunder_egg")
+	var r := MineRock.new()
+	holder.add_child(r)
+	check(r._drop_thunder_egg(game, false, 0.99), "the very first egg is guaranteed")
+	check(not r._drop_thunder_egg(game, false, 0.99), "after that it is luck")
+	check(r._drop_thunder_egg(game, false, 0.0), "lucky roll drops one")
+	holder.free()
+	return true
+
+
+func test_crystal_chime() -> bool:
+	check(CrystalChime.ring_for(0.1) == 0.0 and CrystalChime.ring_for(3.0) > 0.5, "only a real knock rings")
+	var a := Vector2.ZERO
+	var v := Vector2(2.0, 0.0)
+	var peak := 0.0
+	for i in 600:
+		var r := CrystalChime.swing_step(a, v, Vector2.ZERO, 0.02)
+		a = r[0]
+		v = r[1]
+		peak = maxf(peak, a.length())
+	check(peak > 0.2 and a.length() < 0.05, "a knocked crystal swings, then settles")
+	var c := CrystalChime.new()
+	root.add_child(c)
+	c.knock(1, Vector2(2.0, 1.0))
+	c.knock(1, Vector2(2.0, 1.0))
+	check(c.rings == 1 and c.vel[1] != Vector2.ZERO, "rings once, not on every frame")
+	c.free()
+	check(BuildWorld.PIECES.has("crystal_chime") and BuildWorld.PIECE_ORDER.has("crystal_chime") and BuildWorld.is_furniture("crystal_chime"), "the chime is a build piece")
+	var p := BuildPiece.new()
+	p.piece_id = "crystal_chime"
+	root.add_child(p)
+	check(p.find_children("*", "", true, false).any(func(n): return n is CrystalChime), "placing it hangs the crystals")
+	p.free()
 	return true

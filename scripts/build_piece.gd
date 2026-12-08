@@ -37,6 +37,10 @@ func _ready() -> void:
 		# Only the posts are solid: you push through the swinging leaf.
 		for sx in [-0.82, 0.82]:
 			_add_box(Vector3(0.24, 1.0, 0.2), Transform3D(Basis(), Vector3(sx, 0.5, 0)))
+	elif style == "chime":
+		# Only the two posts are solid: walk through the strings and set them ringing.
+		for sx in [-0.72, 0.72]:
+			_add_box(Vector3(0.14, 2.0, 0.14), Transform3D(Basis(), Vector3(sx, 1.0, 0)))
 	elif style == "floor":
 		# Only ground floors need the bevel; upstairs it would snag people climbing the stairs.
 		if level == 0:
@@ -226,6 +230,8 @@ func _ready() -> void:
 		var lamp := CrystalLampSpot.new()
 		lamp.interact_radius = 1.5
 		add_child(lamp)
+	elif def["style"] == "chime":
+		_mesh.add_child(CrystalChime.new())
 	elif def["style"] == "lantern":
 		var post := Art.box(Vector3(0.1, 1.2, 0.1), c)
 		post.position.y = 0.6

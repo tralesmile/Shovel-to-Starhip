@@ -78,6 +78,12 @@ func _ready() -> void:
 	if item_id == "egg":
 		_build_egg()
 		return
+	if item_id == ThunderEgg.ID:
+		_build_thunder_egg()
+		return
+	if ThunderEgg.SPECIMENS.has(item_id):
+		_build_specimen()
+		return
 	if item_id == "flour":
 		_build_flour_sack()
 		return
@@ -727,6 +733,10 @@ func chop_into_planks() -> int:
 
 ## Pure (tested): chunk colour for a drop item (alpha 0 = plain log).
 static func drop_color(id: String) -> Color:
+	if ThunderEgg.SPECIMENS.has(id):
+		return ThunderEgg.SPECIMENS[id]["color"]
+	if id == ThunderEgg.ID:
+		return Color(0.5, 0.4, 0.32)
 	if id.begins_with("stew_"):
 		return StewPot.stew_color(id)
 	match id:
@@ -969,6 +979,35 @@ func _build_chunk() -> void:
 		glow.light_energy = 0.8
 		glow.omni_range = 2.5
 		add_child(glow)
+
+
+## A Thunder Egg: a heavy round knobbly stone that really rolls.
+func _build_thunder_egg() -> void:
+	mass = 3.0
+	angular_damp = 0.25
+	linear_damp = 0.1
+	var cs := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.2
+	cs.shape = ball
+	add_child(cs)
+	add_child(ThunderEgg.whole_model(0.22, 3 + randi() % 60))
+
+
+## A cracked-out specimen: its own crystals (or sock), a sparkle and a small light.
+func _build_specimen() -> void:
+	mass = 0.6
+	angular_damp = 2.0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3.ONE * 0.24
+	cs.shape = bx
+	add_child(cs)
+	add_child(ThunderEgg.specimen_model(item_id, 0.26))
+	var c: Color = ThunderEgg.SPECIMENS[item_id]["color"]
+	chunk_color = c
+	var sp := FX.emitter(self, c.lightened(0.5), 4, 0.9, 0.04, Vector3(0.14, 0.12, 0.14), Vector3(0, 0.4, 0), true, "sphere")
+	sp.emitting = true
 
 
 ## A holey wedge of Moon cheese.

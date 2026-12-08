@@ -472,6 +472,32 @@ func _spawn_chunks(game: GameState, bonus: Array = []) -> void:
 		var a := TAU * float(i) / float(drops.size())
 		c.global_position = global_position + Vector3(cos(a) * 0.6, 0.9 + i * 0.1, sin(a) * 0.6)
 		c.pop(Vector3(cos(a), 0, sin(a)) * 1.2)
+	_drop_thunder_egg(game, not bonus.is_empty(), randf())
+
+
+## Sometimes a Thunder Egg rolls out of the wreck (always the very first time there is a hammer
+## to crack it on). Returns true if one did.
+func _drop_thunder_egg(game: GameState, clean: bool, roll: float) -> bool:
+	if not is_inside_tree() or get_parent() == null:
+		return false
+	var hammer := get_tree().get_first_node_in_group("thunder_hammer") as ThunderHammer
+	var chance := ThunderEgg.drop_chance(kind, clean)
+	if hammer == null or chance <= 0.0:
+		return false
+	var first: bool = hammer.cracked == 0 and hammer.egg_size < 0.0 and game.count(ThunderEgg.ID) == 0 and get_tree().get_nodes_in_group("thunder_egg_loose").is_empty()
+	if not first and roll >= chance:
+		return false
+	var e := WoodLog.new()
+	e.game = game
+	e.item_id = ThunderEgg.ID
+	e.add_to_group("thunder_egg_loose")
+	get_parent().add_child(e)
+	e.global_position = global_position + Vector3(0, 1.4, 0)
+	e.pop(Vector3(0, 1.0, 1.4))
+	_shout("THUNDER EGG!")
+	if first:
+		game.say("A round, knobbly stone rolls out. Gran's Thunder Hammer, by the mine path, can crack it.")
+	return true
 
 
 ## A goat headbutt counts as two swings, pickaxe not required. Geodes just ring.

@@ -50,4 +50,6 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 
 (Run 72 note) Churn and gutters untested by hand: `-- --churn` (churn is just south of the cow paddock): mend, pour 2 milks, [E] each time the knob flashes gold; check the 0.55 s rhythm feels fair. `-- --eaves`: wall and roof a shed, stand a Rain Barrel in the cell beside an eave; check drips and the copper gutter look right.
 
+(Run 74 note) Thunder Eggs untested by hand: `-- --thunder` gives parts and 5 eggs at the hammer (by the mine path). [E] mends, sets an egg, winches, lets go. Bigger egg = higher drop; the white chalk tick shows your last try. Check the winch speed feels fair (about 2.4 s to the top) and that you can learn the heights. In normal play, break rocks until an egg rolls out. Place the Singing Chime (needs one each of Plum Quartz, Sky Agate, Honey Calcite + 2 planks) and walk through it: is the ringing pleasant?
+
 (Run 73 note) Tree shake untested by hand: `-- --shake` gives 2 Sap Taps by the farm trees. [E] hangs a tap; with any tool but the axe [E] shoves the tree: press again when the prompt says SHOVE NOW. Check the sway is visible, 3 timed shoves feel fair, and the bee chase is funny rather than annoying (sprint with Shift to lose them).

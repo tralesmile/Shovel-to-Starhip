@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=q1")):
+		await _thunder_shots(p)
+		get_tree().quit()
+		return
 	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=t1")):
 		await _tree_shots(p)
 		get_tree().quit()
@@ -4450,6 +4454,62 @@ func _churn_shots(p: Player) -> void:
 	cam.look_at(base + Vector3(0.9, 1.3, 0))
 	await _game_wait(4.0)
 	await _snap("u1_eaves.png")
+
+
+## Gran's Thunder Hammer (wreck, winched, cracked, split, full shelf) and the Singing Chime.
+func _thunder_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	p.visible = false
+	Game.time_of_day = 0.42
+	var h := main.get_node("ThunderHammer") as ThunderHammer
+	var at := h.global_position
+	var fwd := Vector3(0, 0, 1).rotated(Vector3.UP, h.rotation.y)
+	var cam := _free_cam(at + fwd * 5.0 + Vector3(0.3, 2.6, 0), at + Vector3(-0.3, 1.35, 0), 50.0)
+	p.global_position = at + fwd * 2.0
+	await _wait(20)
+	await _shot("q1_a_wreck.png")
+	h.repaired = true
+	h.set_egg(0.75, 0.0)
+	h.drops = 2
+	h._build_egg()
+	h._refresh()
+	h.start_winch()
+	await _game_wait(1.6)
+	await _snap("q1_b_winch.png")
+	h.release()
+	await _game_wait(1.2)
+	cam.global_position = at + fwd * 2.4 + Vector3(0, 1.9, 0)
+	cam.look_at(at + Vector3(0, 0.8, 0))
+	h.found = ["plum_quartz", "sky_agate", "honey_calcite", "ember_heart", "fossil_sock", "moon_tear"]
+	h._show_halves("plum_quartz", ThunderHammer.radius_for(0.7))
+	h.egg_size = -1.0
+	h._build_egg()
+	h.cracked = 6
+	h._refresh()
+	await _game_wait(1.0)
+	await _snap("q1_c_split.png")
+	cam.global_position = at + fwd * 3.0 + Vector3(-1.4, 1.6, 0)
+	cam.look_at(at + Vector3(-1.2, 0.7, 0))
+	await _game_wait(0.3)
+	await _snap("q1_d_shelf.png")
+	var egg := WoodLog.new()
+	egg.item_id = "thunder_egg"
+	egg.game = Game
+	main.add_child(egg)
+	egg.global_position = at + fwd * 1.6 + Vector3(0.6, 0.5, 0)
+	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	Game.add_item("crystal_chime", 1)
+	var base := Vector3(-14, 0, 2)
+	bw.place("crystal_chime", base, 0, Game)
+	p.global_position = base + Vector3(3.0, 0.5, 3.0)
+	cam.global_position = base + Vector3(1.2, 1.7, 3.2)
+	cam.look_at(base + Vector3(0, 1.2, 0))
+	await _game_wait(1.5)
+	await _snap("q1_e_chime.png")
+	Game.time_of_day = 0.9
+	await _game_wait(1.0)
+	await _snap("q1_f_chime_night.png")
 
 
 func _tree_shots(p: Player) -> void:
