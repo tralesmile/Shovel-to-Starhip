@@ -62,3 +62,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 
 
 (Run 78 note) Raft fishing untested by hand: `-- --whiskers` puts you afloat above Old Whiskers' hole with a wobbler. Hold left click (RB) to cast the way you are looking, click on the "!", hold to reel while he rests, let go when he runs, hold S to dig in. Check: is the ride fun or too long, can you read the strain bar, and does the camera swinging after the fish feel good or queasy? Craft the Bragging Board and walk up to it.
+
+(Run 79 note) Deep Line untested by hand: `-- --deepline` puts you beside Gran's cart in the Old Mine with the parts. [E] mends, [E] again rides. A/D lean, S brake, C duck, Space hop, E or left click swings. Check: is it fair at the hairpin, can you read the DUCK/HOP warnings in time, are the seams easy enough to spot and hit, and does the camera roll feel good or queasy? (On a pad, check duck and swing are comfortable.)

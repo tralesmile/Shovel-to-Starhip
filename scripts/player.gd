@@ -671,7 +671,7 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
-	if zipping() or sail_mill != null or swing != null or wheel != null or raft != null:
+	if zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
 		return false
 	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
@@ -832,7 +832,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not captured:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 				get_viewport().set_input_as_handled()
-			elif soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null:
+			elif deep != null:
+				deep.swing()
+			elif soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
 				pass   # no accidental bail-outs
 			elif mount != null:
 				headbutt()
@@ -846,7 +848,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use()
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif zipping() or sail_mill != null or swing != null or wheel != null or raft != null:
+	elif zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
 		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
 		if mount != null and _cart() != null and _cart().saddle_action(Game, mount):
@@ -1577,6 +1579,9 @@ func _use() -> void:
 	if raft != null:
 		leave_raft()
 		return
+	if deep != null:
+		deep.swing()   # no getting out of a moving cart
+		return
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
 		return
@@ -1984,6 +1989,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if raft != null:
 		_ride_raft(delta)
+		return
+	if deep != null:
+		_ride_cart(delta)
 		return
 	if vehicle != null:
 		_drive(delta)
@@ -3133,3 +3141,84 @@ func raft_tick(helm: Vector2, dig: bool, delta: float) -> void:
 	if _anim.current_animation != "Idle":
 		_anim.play("Idle", 0.2)
 	face_yaw = yaw
+
+
+var deep: MineRun = null   ## Gran's mine cart you are riding
+
+
+func board_cart(line: MineRun) -> bool:
+	if deep != null or not _hang_ready():
+		return false
+	end_belly_slide(false)
+	cancel_draw()
+	flying = false
+	_blast_time = 0.0
+	deep = line
+	line.set_rider(self)
+	_hang_pose(true)
+	velocity = Vector3.ZERO
+	_yaw = line.heading() + PI
+	_pitch = -0.36
+	_zoom = clampf(_zoom, 6.0, 8.0)
+	global_position = line.seat()
+	_pivot.global_position = global_position + Vector3(0, 1.4, 0)
+	Sfx.play_on(self, "creak", 0.9)
+	return true
+
+
+## `place` is true at the bottom of the line; false when something else is moving us.
+func leave_cart(place: bool = true) -> void:
+	if deep == null:
+		return
+	var line := deep
+	deep = null
+	_hang_pose(false)
+	_model.basis = Basis(Vector3.UP, _model.rotation.y)
+	_model.position = Vector3.ZERO
+	_model.scale = Vector3.ONE
+	velocity = Vector3.ZERO
+	if is_instance_valid(line):
+		line.set_rider(null)
+		if place:
+			var side := Vector3(-cos(line.heading()), 0, sin(line.heading()))
+			global_position = line.seat() - side * 1.8 + Vector3(0, 0.1, 0)
+			_squash = 0.75
+	_was_floor = false
+
+
+func _ride_cart(delta: float) -> void:
+	if not is_instance_valid(deep) or global_position.distance_to(deep.seat()) > 6.0 or Game.in_closet:
+		leave_cart(false)
+		return
+	var free := not Game.map_open and not Game.talking
+	var helm := Vector2.ZERO
+	var duck := false
+	if free:
+		helm = Vector2(Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+			Input.get_action_strength("move_forward") - Input.get_action_strength("move_back"))
+		duck = Input.is_action_pressed("crouch")
+		if Input.is_action_just_pressed("jump"):
+			deep.jump()
+	cart_tick(helm, duck, delta)
+	if deep == null:
+		_update_camera(delta)
+		return
+	_yaw = lerp_angle(_yaw, deep.heading() + PI, minf(1.0, 3.5 * delta))
+	camera.fov = lerpf(camera.fov, 65.0 + clampf(deep.run.v - 4.0, 0.0, 12.0) * 2.2, 4.0 * delta)
+	_update_camera(delta)
+	camera.rotation.z += deep.run.lean * 0.07 + deep.run.tip * signf(CartRun.sample(deep.run.s)["curve"]) * 0.16
+
+
+## Ride along: stand in the tub, lean with it, tuck down for beams. Tests call this directly.
+func cart_tick(helm: Vector2, duck: bool, delta: float) -> void:
+	deep.helm = helm
+	deep.ducking = duck
+	deep.step(delta)
+	if deep == null:
+		return   # the bottom of the line put us off
+	global_position = deep.seat()
+	var yaw: float = deep.heading()
+	_model.rotation = Vector3(0.45 if duck else 0.0, yaw, -deep.run.lean * 0.4)
+	_model.scale.y = lerpf(_model.scale.y, 0.55 if duck else 1.0, minf(1.0, 18.0 * delta))
+	if _anim.current_animation != "Idle":
+		_anim.play("Idle", 0.15)

@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -8846,4 +8846,131 @@ func test_bragging_board() -> bool:
 	root.add_child(piece)
 	check(piece.get_child_count() >= 2, "the placed piece builds")
 	piece.free()
+	return true
+
+
+func test_cart_run_track() -> bool:
+	check(CartRun.length() > 200.0, "a decent length of line")
+	var top: Vector3 = CartRun.sample(0.0)["pos"]
+	var bottom: Vector3 = CartRun.sample(CartRun.length())["pos"]
+	check(top.y > 15.0 and bottom.y < 1.0 and bottom.y > 0.0, "starts high, ends low (%.2f)" % bottom.y)
+	var crossing := false
+	var a := 0.0
+	while a < CartRun.length():
+		var b := a + 14.0
+		while b < CartRun.length():
+			if (CartRun.sample(a)["pos"] as Vector3).distance_to(CartRun.sample(b)["pos"]) < 6.0:
+				crossing = true
+			b += 3.0
+		a += 3.0
+	check(not crossing, "the line never runs into itself")
+	var s := 0.0
+	var in_box := true
+	while s <= CartRun.length():
+		in_box = in_box and MineRun.inside(MineRun.rail_point(s)) and MineCave.inside(MineRun.rail_point(s))
+		s += 4.0
+	check(in_box, "all of it counts as underground")
+	check(not MineRun.inside(MineCave.ORIGIN) and not MineRun.inside(Vector3.ZERO), "the Deeps are their own place")
+	for i in CartRun.VEINS.size():
+		check(MineRun.rail_clearance(CartRun.vein_pos(i)) > 1.5, "seam %d stands clear of the rail" % i)
+	return true
+
+
+func _ride_line(r: CartRun, lean: bool, brake: bool, duck: bool, hop: bool) -> Array:
+	var kinds: Array = []
+	r.start()
+	var t := 0
+	while not r.done and t < 20000:
+		var curve: float = CartRun.sample(r.s)["curve"]
+		var helm := Vector2(signf(curve) if lean else 0.0, -1.0 if brake and r.v > 7.0 else 0.0)
+		var jump := hop and CartRun.GAP - r.s > 0.0 and CartRun.GAP - r.s < 2.0
+		for e in r.step(helm, jump, duck, 1.0 / 60.0):
+			kinds.append(e["kind"])
+		t += 1
+	return kinds
+
+
+func test_cart_run_rules() -> bool:
+	var r := CartRun.new()
+	var good := _ride_line(r, true, false, true, true)
+	check(r.done and "end" in good and r.spills == 0, "lean, duck and hop: a clean run %s" % str(good))
+	check("gap_clear" in good and good.count("beam_clear") == CartRun.BEAMS.size(), "hopped the gap, ducked the beams")
+	var lazy := _ride_line(r, false, false, true, true)
+	check("derail" in lazy, "no leaning throws her off the hairpin")
+	check(not "derail" in _ride_line(r, false, true, true, true), "braking saves it too")
+	var upright := _ride_line(r, true, false, false, false)
+	check(upright.count("beam") == CartRun.BEAMS.size() and "gap" in upright, "no duck, no hop: bonk and clank")
+	check(CartRun.hold_limit(1.0, 0.1, false) > CartRun.hold_limit(0.0, 0.1, false), "leaning in helps")
+	check(CartRun.hold_limit(-1.0, 0.1, false) < CartRun.hold_limit(0.0, 0.1, false), "leaning out hurts")
+	check(CartRun.hold_limit(0.0, 0.1, true) > CartRun.hold_limit(0.0, 0.1, false), "the Sprung Axle helps")
+	check(CartRun.strike_quality(0.2, false) == 3 and CartRun.strike_quality(2.0, false) == 1 and CartRun.strike_quality(5.0, false) == 0, "dead on, clipped, missed")
+	check(CartRun.strike_quality(1.2, true) == 3 and CartRun.strike_quality(1.2, false) == 1, "the Ore Scoop is forgiving")
+	r.start()
+	r.refill()
+	r.s = CartRun.VEINS[0][0]
+	var hit := r.swing()
+	check(hit["quality"] == 3 and hit["n"] == 3 and r.load_count() == 3, "a dead-on swing loads three")
+	check(r.swing().is_empty(), "the pick needs to come back first")
+	r.swing_wait = 0.0
+	check(r.swing()["vein"] == -1 and r.swing_wait == CartRun.WHIFF_WAIT, "a mined seam gives air, and a long recovery")
+	r.iron_pick = true
+	r.swing_wait = 0.0
+	r.s = CartRun.VEINS[1][0]
+	check(r.swing()["n"] == 4, "the Iron Pickaxe shakes out one more")
+	var lost := r.spill(0.5)
+	check(int(lost["iron_ore"]) == 4 and r.load_count() == 3, "a spill takes half")
+	return true
+
+
+func test_mine_run() -> bool:
+	var g := game
+	g.inventory.clear()
+	g.stash.clear()
+	var line := MineRun.new()
+	line.game = g
+	root.add_child(line)
+	check(not line.repaired and not line.repair(g), "can't mend with empty pockets")
+	for id in MineRun.COST:
+		g.add_item(id, int(MineRun.COST[id]))
+	check(line.repair(g) and g.count("plank") == 0, "mended, parts spent")
+	check(line._mended.visible and line.get_node("Lift").get_parent() == line, "the cart shows it, the lift still answers")
+	var rider := Node3D.new()
+	root.add_child(rider)
+	line.set_rider(rider)
+	check(line.run.s == 0.0 and line.wait > 0.0 and line.step(0.5).is_empty() and line.run.s == 0.0, "a breath before she goes")
+	line.wait = 0.0
+	line.run.s = CartRun.VEINS[0][0]
+	check(line.swing()["quality"] == 3, "strikes the seam beside you")
+	line.run.s = CartRun.length() - 0.05
+	line.run.v = 6.0
+	line.step(0.1)
+	check(line.rider == null and line.best == 3, "the bottom of the line puts you off and notes the load")
+	check(line._pour.size() == 3, "the load queues up to pour out")
+	for i in 3:
+		line._pour_one()
+	check(line.get_children().filter(func(n): return n is WoodLog and n.item_id == "iron_ore").size() == 3, "three real pick-ups")
+	var data := line.to_dict()
+	var line2 := MineRun.new()
+	line2.game = g
+	root.add_child(line2)
+	line2.from_dict(JSON.parse_string(JSON.stringify(data)))
+	check(line2.repaired and line2.best == 3 and line2.run.taken.has(0), "saved: mended, record, spent seams")
+	line2.on_new_day(g)
+	check(line2.run.taken.is_empty(), "the seams are back in the morning")
+	line.free()
+	line2.free()
+	rider.free()
+	return true
+
+
+func test_iron_tier() -> bool:
+	for id in ["iron_ingot", "iron_pickaxe", "cart_spring", "cart_scoop"]:
+		check(GameState.RECIPES.any(func(r): return r["id"] == id) and GameState.ITEMS.has(id), "craftable: " + id)
+	check(GameState.SMELTABLE["iron_ore"]["out"] == "iron_ingot", "the furnace smelts iron")
+	check(WoodLog.is_mineral("iron_ore"), "iron drops as a nugget")
+	game.inventory.clear()
+	check(MineRock.heavy_head_bonus(game, "", false).is_empty(), "no bonus without the pick")
+	game.add_item("iron_pickaxe", 1)
+	check(MineRock.heavy_head_bonus(game, "rich", true)[0]["item"] == "copper_ore", "one extra piece with it")
+	check(MineRock.heavy_head_bonus(game, "cheese", false).is_empty(), "the Moon is unimpressed")
 	return true

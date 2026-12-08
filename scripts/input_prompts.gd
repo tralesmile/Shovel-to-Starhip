@@ -26,6 +26,7 @@ Sleep in the bed (inside your house) to skip the night.
 Chop trees with the Axe for wood. Craft pieces, then [6] Builder: {craft_next} turn,
 {build_level} storey. A roofed, walled bedroom with furniture leaves you well rested.
 Gran's Old Mine is north-west of the farm. {throw_bomb}  throw a Boom Turnip.
+Her old mine cart still runs: mend it and ride the Deep Line for iron.
 
 Cut tall grass with the Hoe (craft a Scythe!) for hay. Crouch in it to hide.
 Felled trees leave a trunk: buck it with the Axe. Catch meadow critters (craft a Bug Net!).

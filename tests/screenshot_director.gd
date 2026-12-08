@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=i1"):
+		await _deep_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=i2"):
+		await _deep_play(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=y5"):
 		var c := Vector3(RiverAngler.pool().x, Terrain.WATER_LEVEL, RiverAngler.pool().y)
 		Game.time_of_day = 0.42
@@ -5113,3 +5121,96 @@ func _now(file: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join(file))
 	print("saved ", file)
+
+
+## Gran's Deep Line: her cart in the mine, the cavern from above, then the ride itself.
+func _deep_shots(p: Player) -> void:
+	var line := main.get_node("MineRun") as MineRun
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	for id in MineRun.COST:
+		Game.add_item(id, int(MineRun.COST[id]))
+	p.global_position = MineCave.ORIGIN + MineRun.CART_AT + Vector3(2.0, 0.4, 1.6)
+	p._yaw = 0.5
+	p._pitch = -0.4
+	p._zoom = 6.0
+	await _wait(60)
+	await _now("i1_wreck.png")
+	line.repair(Game)
+	p.global_position = MineRun.ORIGIN + MineRun.station_centre() + Vector3(0, 1.0, 0)
+	var cam := _free_cam(MineRun.ORIGIN + Vector3(-34, 24, -6), MineRun.ORIGIN + Vector3(8, 0, 56), 75.0)
+	await _wait(30)
+	await _now("i1_cavern.png")
+	cam.queue_free()
+	p.camera.current = true
+	p.board_cart(line)
+	line.wait = 0.0
+	# Freeze the physics at chosen places along the line.
+	for spot in [["i1_vein.png", 17.0, 6.0], ["i1_beam.png", 68.0, 9.0], ["i1_hairpin.png", 126.0, 12.0], ["i1_gap.png", 142.0, 10.0]]:
+		line.run.s = spot[1]
+		line.run.v = spot[2]
+		p.set_physics_process(false)
+		line._place(0.0)
+		p.global_position = line.seat()
+		p._yaw = line.heading() + PI
+		p._pivot.global_position = p.global_position + Vector3(0, 1.4, 0)
+		p._update_camera(1.0)
+		await _wait(30)
+		await _now(spot[0])
+	line.run.s = 19.5
+	line.swing()
+	await _wait(5)
+	await _now("i1_strike.png")
+
+
+## The ride played with real key presses: lean, duck, hop, swing, tip out, collect, lift home.
+func _deep_play(p: Player) -> void:
+	var line := main.get_node("MineRun") as MineRun
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	for id in MineRun.COST:
+		Game.add_item(id, int(MineRun.COST[id]))
+	p.global_position = MineCave.ORIGIN + MineRun.CART_AT + Vector3(1.8, 0.4, -0.9)
+	await _wait(40)
+	print("prompt: ", p.target.get_prompt(Game) if p.target != null else "none")
+	await _tap_action("interact")
+	await _wait(10)
+	print("repaired: ", line.repaired)
+	await _tap_action("interact")
+	await _wait(5)
+	print("aboard: ", p.deep != null)
+	var shot_at := [40.0, 133.0]
+	var frames := 0
+	while p.deep != null and frames < 6000:
+		var s := line.run.s
+		var curve: float = CartRun.sample(s)["curve"]
+		_press("move_right", curve > 0.001)
+		_press("move_left", curve < -0.001)
+		_press("crouch", CartRun.BEAMS.any(func(b): return b - s < 6.0 and b - s > -1.5))
+		if CartRun.GAP - s < 2.5 and CartRun.GAP - s > 0.0 and line.run.hop <= 0.0:
+			await _tap_action("jump")
+		var i := line.run.vein_in_reach()
+		if i >= 0 and absf(float(CartRun.VEINS[i][0]) - s) < 0.8 and line.run.swing_wait <= 0.0:
+			await _tap_action("interact")
+		if not shot_at.is_empty() and s > shot_at[0]:
+			shot_at.pop_front()
+			await _now("i2_ride_%d.png" % int(s))
+		await _wait(1)
+		frames += 1
+	for a in ["move_right", "move_left", "crouch"]:
+		_press(a, false)
+	print("ride over after ", frames, " frames, spills ", line.run.spills, " hits ", line.run.hits, " load ", line.run.cargo)
+	await _wait(25)
+	await _now("i2_tipout.png")
+	await _wait(150)
+	print("iron in pockets: ", Game.count("iron_ore"), " gem ", Game.count("gem"), " player at ", p.global_position - MineRun.ORIGIN)
+	for n in line.get_children():
+		if n is WoodLog:
+			print("  loose ", n.item_id, " at ", n.global_position - MineRun.ORIGIN - MineRun.station_centre())
+	await _now("i2_platform.png")
+	p.global_position = MineRun.ORIGIN + MineRun.station_centre() + Vector3(0, 0.4, -4.0)
+	await _wait(30)
+	print("prompt: ", p.target.get_prompt(Game) if p.target != null else "none")
+	await _tap_action("interact")
+	await _wait(30)
+	print("back in the mine: ", p.global_position.distance_to(MineCave.ORIGIN) < 20.0)

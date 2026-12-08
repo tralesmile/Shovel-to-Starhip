@@ -88,6 +88,13 @@ static func clean_break_bonus(rock_kind: String, rich: bool) -> Dictionary:
 	return {"item": "copper_ore" if rich else "stone", "amount": 1}
 
 
+## Pure (tested): the Iron Pickaxe's heavy head shakes one extra piece out of any Earth rock.
+static func heavy_head_bonus(game: GameState, rock_kind: String, rich: bool) -> Array:
+	if game.count("iron_pickaxe") <= 0 or rock_kind == "cheese":
+		return []
+	return [clean_break_bonus(rock_kind, rich)]
+
+
 ## Pure (tested): geodes are too hard for the starter pickaxe (Terraria/Core Keeper tool gates).
 static func can_mine(rock_kind: String, copper: bool, gem: bool) -> bool:
 	return rock_kind != "geode" or copper or gem
@@ -461,6 +468,7 @@ func _spawn_chunks(game: GameState, bonus: Array = []) -> void:
 	FX.burst(self, global_position + Vector3(0, 0.4, 0), Color(0.7, 0.68, 0.62), 14, 0.2, 2.0, -2.0, "sphere")   # dust cloud
 	var drops := geode_drops(randf()) if kind == "geode" else (cheese_drops(randf()) if kind == "cheese" else drops_for(ore_rich, randf(), randf()))
 	drops.append_array(bonus)
+	drops.append_array(heavy_head_bonus(game, kind, ore_rich))
 	for i in drops.size():
 		var d: Dictionary = drops[i]
 		var c := WoodLog.new()

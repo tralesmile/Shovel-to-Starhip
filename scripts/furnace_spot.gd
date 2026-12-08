@@ -61,7 +61,7 @@ func get_prompt(game: GameState) -> String:
 		return "[E] Smelt %s (+1 %s) -> %s" % [GameState.ITEMS[ore]["name"], GameState.ITEMS[fuel_pick(game.inventory, int(GameState.SMELTABLE[ore]["fuel"]))]["name"], GameState.ITEMS[GameState.SMELTABLE[ore]["out"]]["name"]]
 	if _queue.size() > 0:
 		return "Roaring... (%d smelting)" % _queue.size()
-	return "Stone Furnace. Bring Copper Ore and Wood or Firewood for fuel."
+	return "Stone Furnace. Bring Copper or Iron Ore, and Wood or Firewood for fuel."
 
 
 func interact(game: GameState) -> void:

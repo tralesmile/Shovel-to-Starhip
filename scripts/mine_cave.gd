@@ -27,7 +27,7 @@ var _drip_t := 2.0
 
 ## Pure (tested): is a world position down in the mine?
 static func inside(p: Vector3) -> bool:
-	return p.x > ORIGIN.x - 30.0 and p.x < ORIGIN.x + 30.0 and absf(p.z - ORIGIN.z) < 20.0
+	return (p.x > ORIGIN.x - 30.0 and p.x < ORIGIN.x + 30.0 and absf(p.z - ORIGIN.z) < 20.0) or MineRun.inside(p)
 
 
 ## Pure (tested): seconds between water drips; r in 0..1.
@@ -227,7 +227,7 @@ func _build_props(rng: RandomNumberGenerator) -> void:
 		rail.position = Vector3(rx, 0.12, 0.5)
 		add_child(rail)
 	var cart := _make_cart(rng)
-	cart.position = Vector3(0, 0.0, -5.2)
+	cart.position = MineRun.CART_AT
 	add_child(cart)
 	wall_body(self, Vector3(1.3, 1.1, 1.7), Vector3(0, 0.55, -5.2))
 	var sign := Art.label("GRAN'S OLD MINE\nshe was digging for rocket fuel", 48, Color(1.0, 0.9, 0.65))

@@ -55,6 +55,11 @@ const ITEMS := {
 	"crystal_chime": {"name": "Singing Chime", "buy": 0, "sell": 0},
 	"gem_bit": {"name": "Gem Drill Bit", "buy": 0, "sell": 0},
 	"raft_sail": {"name": "Quilt Sail", "buy": 0, "sell": 0},
+	"iron_ore": {"name": "Iron Ore", "buy": 0, "sell": 26},
+	"iron_ingot": {"name": "Iron Ingot", "buy": 0, "sell": 75},
+	"iron_pickaxe": {"name": "Iron Pickaxe", "buy": 0, "sell": 0},
+	"cart_spring": {"name": "Sprung Axle", "buy": 0, "sell": 0},
+	"cart_scoop": {"name": "Ore Scoop", "buy": 0, "sell": 0},
 	"firewood": {"name": "Firewood", "buy": 0, "sell": 4},
 	"compost": {"name": "Compost", "buy": 0, "sell": 2},
 	"squeaky_chicken": {"name": "Squeaky Chicken", "buy": 0, "sell": 0},
@@ -326,12 +331,16 @@ const RECIPES := [
 	{"id": "crystal_chime", "name": "Singing Chime", "in": {"plum_quartz": 1, "sky_agate": 1, "honey_calcite": 1, "plank": 2}, "out": {"crystal_chime": 1}},
 	{"id": "gem_bit", "name": "Gem Drill Bit (for the Goat Drill)", "in": {"gem": 2, "copper_ingot": 2}, "out": {"gem_bit": 1}, "once": true},
 	{"id": "raft_sail", "name": "Quilt Sail (for Gran's Raft)", "in": {"plank": 2, "hay": 6}, "out": {"raft_sail": 1}, "once": true},
+	{"id": "iron_ingot", "name": "Iron Ingot", "in": {"iron_ore": 2, "wood": 1}, "out": {"iron_ingot": 1}},
+	{"id": "iron_pickaxe", "name": "Iron Pickaxe (more ore)", "in": {"iron_ingot": 3, "plank": 2}, "out": {"iron_pickaxe": 1}, "once": true},
+	{"id": "cart_spring", "name": "Sprung Axle (for the mine cart)", "in": {"iron_ingot": 2, "copper_ingot": 1}, "out": {"cart_spring": 1}, "once": true},
+	{"id": "cart_scoop", "name": "Ore Scoop (for the mine cart)", "in": {"iron_ingot": 2, "plank": 3}, "out": {"cart_scoop": 1}, "once": true},
 	{"id": "whisker_wobbler", "name": "Whisker Wobbler (river lure)", "in": {"copper_ingot": 1, "wood": 1}, "out": {"whisker_wobbler": 1}, "once": true},
 	{"id": "bragging_board", "name": "Gran's Bragging Board", "in": {"plank": 3, "wood": 1}, "out": {"bragging_board": 1}},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -365,7 +374,7 @@ const MAGNET_GLOVES := 5.4
 const MAGNET_VACUUM := 11.0
 const JUMP_BASE := 5.0
 const JUMP_BOOTS := 6.6
-const SMELTABLE := {"copper_ore": {"out": "copper_ingot", "ore": 1, "fuel": 1}}
+const SMELTABLE := {"copper_ore": {"out": "copper_ingot", "ore": 1, "fuel": 1}, "iron_ore": {"out": "iron_ingot", "ore": 1, "fuel": 1}}
 const SMELT_TIME := 4.0
 
 const CARRY_LIMIT := 4   ## max stolen items in your pockets
@@ -642,7 +651,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge", "cow_milk", "butter", "buttermilk", "buttered_bread"]
+const DROPPABLE := ["wood", "plank", "stone", "iron_ore", "iron_ingot", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge", "cow_milk", "butter", "buttermilk", "buttered_bread"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).
@@ -662,7 +671,7 @@ func drop_candidate() -> String:
 
 
 ## Items that stay in your pockets: tools, mounts, car parts and stolen loot (the law can find a chest).
-const NO_STASH := ["copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell"]
+const NO_STASH := ["iron_pickaxe", "cart_spring", "cart_scoop", "copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell"]
 
 
 ## Pure (tested): can this item go in a chest?

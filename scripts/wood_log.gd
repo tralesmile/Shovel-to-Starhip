@@ -775,6 +775,7 @@ static func drop_color(id: String) -> Color:
 		"cooked_meat", "rabbit_stew": return Color(0.6, 0.32, 0.18)
 		"carrot": return Color(1.0, 0.55, 0.1)
 		"copper_ore": return Color(0.85, 0.5, 0.28)
+		"iron_ore": return Color(0.74, 0.4, 0.26)
 		"gem": return Color(0.4, 0.9, 1.0)
 		"glow_crystal": return Color(0.55, 0.95, 0.9)
 		"copper_ingot": return Color(0.95, 0.62, 0.32)
@@ -914,7 +915,7 @@ func _build_roast_veg() -> void:
 
 ## Pure (tested): things that come out of a rock and look like it.
 static func is_mineral(id: String) -> bool:
-	return id in ["stone", "copper_ore", "gem", "glow_crystal", "moon_rock"]
+	return id in ["stone", "iron_ore", "copper_ore", "gem", "glow_crystal", "moon_rock"]
 
 
 ## What lies on the ground: a faceted stone, a nugget streaked with ore, or a little crystal cluster.
@@ -935,6 +936,11 @@ static func nugget(id: String, color: Color, size: float) -> Node3D:
 		m.set_shader_parameter("albedo_color", Color(0.46, 0.37, 0.34))
 		m.set_shader_parameter("veins", 1.0)
 		m.set_shader_parameter("glint", 1.0)
+	elif id == "iron_ore":
+		m.set_shader_parameter("albedo_color", Color(0.3, 0.27, 0.32))
+		m.set_shader_parameter("veins", 1.0)
+		m.set_shader_parameter("vein_color", color)
+		m.set_shader_parameter("glint", 0.8)
 	elif id == "moon_rock":
 		m.set_shader_parameter("albedo_color", color)
 	mi.material_override = m

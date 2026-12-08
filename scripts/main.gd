@@ -55,6 +55,9 @@ func _ready() -> void:
 	_build_trees()
 	_build_rocks()
 	_build_mine()
+	var deep_line := MineRun.new()
+	deep_line.game = Game
+	add_child(deep_line)
 	_build_rockfall()
 	_build_sawmill()
 	_build_flour_mill()
@@ -228,6 +231,8 @@ func _ready() -> void:
 		_playtest_shake()
 	if OS.get_cmdline_user_args().has("--pig"):
 		_playtest_pig()
+	if OS.get_cmdline_user_args().has("--deepline"):
+		_playtest_deepline()
 	if OS.get_cmdline_user_args().has("--thunder"):
 		_playtest_thunder()
 	if OS.get_cmdline_user_args().has("--drill"):
@@ -495,6 +500,14 @@ func _playtest_pig() -> void:
 	Game.add_item("carrot", 3)
 	player.position = TrufflePig.HOME + Vector3(2.0, 1.0, 3.0)
 	Game.say("Playtest: offer Pigsley three veg with [E], then follow her snuffling to the truffle.")
+
+
+## Playtest shortcut (run with  -- --deepline): mending parts beside Gran's cart in the Old Mine.
+func _playtest_deepline() -> void:
+	for id in MineRun.COST:
+		Game.add_item(id, int(MineRun.COST[id]))
+	player.position = MineCave.ORIGIN + MineRun.CART_AT + Vector3(1.8, 0.4, -0.9)
+	Game.say("Playtest: [E] mends the cart, [E] again rides. Lean, brake, duck, hop, swing at the rusty seams.")
 
 
 ## Playtest shortcut (run with  -- --raft): timber, hay and a quilt sail at Gran's Landing.
@@ -776,6 +789,8 @@ func _update_daylight() -> void:
 	var underground := player != null and MineCave.inside(player.global_position)
 	if underground:
 		MineCave.apply_light(env, sun)
+		if MineRun.inside(player.global_position):
+			MineRun.apply_light(env)
 	if player != null:
 		player.set_helmet(Game.count("miner_helmet") > 0, underground or dark > 0.35)
 	Toon.set_night(dark)
