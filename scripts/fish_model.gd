@@ -9,6 +9,9 @@ const COLORS := {
 	"carp": [Color(0.72, 0.46, 0.24), Color(0.95, 0.76, 0.46)],
 	"trout": [Color(0.36, 0.56, 0.42), Color(0.95, 0.6, 0.62)],
 	"golden_carp": [Color(1.0, 0.74, 0.1), Color(1.0, 0.92, 0.45)],
+	"river_perch": [Color(0.5, 0.62, 0.22), Color(0.96, 0.82, 0.36)],
+	"pike": [Color(0.25, 0.42, 0.24), Color(0.82, 0.86, 0.6)],
+	"old_whiskers": [Color(0.3, 0.27, 0.34), Color(0.78, 0.68, 0.6)],
 }
 
 
@@ -43,6 +46,28 @@ static func build(id: String) -> Node3D:
 	for s in [-1.0, 1.0]:
 		_part(root, Art.sphere(0.045, Color.WHITE, 4, 7), Vector3(0.18, 0.04, 0.083 * s), Vector3.ONE)
 		_part(root, Art.sphere(0.022, Color(0.05, 0.05, 0.08), 3, 6), Vector3(0.2, 0.04, 0.12 * s), Vector3.ONE)
+	if id == "river_perch":
+		for i in 3:
+			_part(root, Art.box(Vector3(0.035, 0.26, 0.215), cols[0].darkened(0.45)), Vector3(-0.12 + 0.11 * i, 0.01, 0), Vector3.ONE)
+	if id == "pike":
+		body.scale = Vector3(1.85, 0.62, 0.48)
+		belly.scale = Vector3(1.8, 0.45, 0.5)
+		_part(root, Art.box(Vector3(0.2, 0.06, 0.1), cols[0]), Vector3(0.36, -0.01, 0), Vector3.ONE)
+		for i in 5:
+			for s in [-1.0, 1.0]:
+				_part(root, Art.box(Vector3(0.045, 0.02, 0.008), cols[1]), Vector3(-0.2 + 0.09 * i, 0.03 * (i % 2), 0.093 * s), Vector3.ONE)
+	if id == "old_whiskers":
+		body.scale = Vector3(1.6, 0.9, 0.8)
+		belly.scale = Vector3(1.55, 0.7, 0.85)
+		for s in [-1.0, 1.0]:
+			for k in 2:
+				var w := _part(root, Art.cylinder(0.004, 0.012, 0.3, cols[0].darkened(0.3), 4), Vector3(0.33 - 0.04 * k, -0.04 - 0.05 * k, 0.17 * s), Vector3.ONE)
+				w.rotation = Vector3(1.15 * s, 0, -0.5 - 0.4 * k)
+			# Bushy old-man eyebrows.
+			var brow := _part(root, Art.box(Vector3(0.11, 0.03, 0.05), Color(0.9, 0.9, 0.92)), Vector3(0.2, 0.12, 0.13 * s), Vector3.ONE)
+			brow.rotation.z = -0.35
+			_part(root, Art.sphere(0.045, Color.WHITE, 4, 7), Vector3(0.2, 0.05, 0.14 * s), Vector3.ONE)
+			_part(root, Art.sphere(0.022, Color(0.05, 0.05, 0.08), 3, 6), Vector3(0.22, 0.045, 0.175 * s), Vector3.ONE)
 	if id == "trout":
 		for i in 4:
 			for s in [-1.0, 1.0]:

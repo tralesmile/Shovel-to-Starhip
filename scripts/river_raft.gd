@@ -28,7 +28,9 @@ var salvage: Array = []            ## {node, pos, kind, item, n, spin, t, from}
 var voyage := 0.0
 var best := 0.0
 var rng := RandomNumberGenerator.new()
+var fishing: RiverFishing
 
+var _last_bump := 0.0
 var _hull: Node3D
 var _deck: Node3D
 var _paddle: Node3D
@@ -86,6 +88,9 @@ func _ready() -> void:
 	rng.seed = 515
 	_build_landing()
 	_build_raft()
+	fishing = RiverFishing.new()
+	fishing.raft = self
+	add_child(fishing)
 	_refresh()
 	_place(0.0)
 
@@ -128,7 +133,7 @@ func use(g: GameState, landing: bool) -> void:
 		return
 	var pl := get_tree().get_first_node_in_group("player") as Node3D if is_inside_tree() else null
 	if pl != null and pl.has_method("board_raft") and pl.call("board_raft", self):
-		g.say("[W]/[S] paddle, [A]/[D] steer, [Shift] dig deep, [E] step ashore." + (" [Space] sail." if has_sail() else ""))
+		g.say("[W]/[S] paddle, [A]/[D] steer, [Shift] dig deep, hold [Click] to fish, [E] step ashore." + (" [Space] sail." if has_sail() else ""))
 
 
 func build(g: GameState) -> bool:
@@ -183,6 +188,8 @@ func set_rider(r: Node3D) -> void:
 		boat["vel"] = Vector2.ZERO
 		boat["yaw_rate"] = 0.0
 		boat["stroke"] = -1.0
+		_last_bump = 0.0
+		fishing.reset()
 	elif r != null:
 		voyage = 0.0
 		_roll.y = 0.9      # she dips as you step on
@@ -244,8 +251,10 @@ func step(delta: float) -> Dictionary:
 		return {}
 	var wind := Wind.dir_for(game.day) if game != null else Vector2(1, 0)
 	var was: Vector2 = boat["pos"]
+	fishing.step(delta, helm.y < -0.2, _last_bump)
 	var ev := RaftRules.step(boat, helm, hard, 1.0 if sail_up and has_sail() else 0.0, wind, delta)
 	voyage += was.distance_to(boat["pos"])
+	_last_bump = float(ev["bump"])
 	if ev["stroke"]:
 		_roll.y += -float(boat["side"]) * (0.55 if hard else 0.32)
 		_pitch.y += 0.18 * float(boat["dir"])
@@ -371,11 +380,13 @@ func _splash(at: Vector2, size: float) -> void:
 
 func on_new_day(_g: GameState) -> void:
 	spawned = salvage.size()
+	fishing.angler.bites = 0
 
 
 func to_dict() -> Dictionary:
 	var p: Vector2 = boat["pos"]
-	return {"built": built, "x": p.x, "z": p.y, "h": boat["heading"], "spawned": spawned - salvage.size(), "best": best}
+	return {"built": built, "x": p.x, "z": p.y, "h": boat["heading"], "spawned": spawned - salvage.size(), "best": best,
+		"bites": fishing.angler.bites, "whiskers_day": fishing.legend_day}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -392,6 +403,10 @@ func from_dict(d: Dictionary) -> void:
 	salvage.clear()
 	spawned = clampi(int(d.get("spawned", 0)), 0, DAILY)
 	best = maxf(0.0, float(d.get("best", 0.0)))
+	fishing.reset()
+	fishing.angler.shadows.clear()
+	fishing.angler.bites = clampi(int(d.get("bites", 0)), 0, RiverAngler.DAILY)
+	fishing.legend_day = maxi(0, int(d.get("whiskers_day", 0)))
 	_refresh()
 	_place(0.0)
 

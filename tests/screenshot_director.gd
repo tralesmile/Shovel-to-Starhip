@@ -48,6 +48,23 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=y5"):
+		var c := Vector3(RiverAngler.pool().x, Terrain.WATER_LEVEL, RiverAngler.pool().y)
+		Game.time_of_day = 0.42
+		p.global_position = c + Vector3(12.0, 1.5, 8.0)
+		_free_cam(c + Vector3(4.0, 5.5, 13.0), c + Vector3(-9.0, 0.5, -1.0), 60.0)
+		await _wait(30)
+		await _now("y5_pool.png")
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=y3"):
+		await _whisker_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=y4"):
+		await _whisker_play(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=y1"):
 		await _raft_shots(p)
 		get_tree().quit()
@@ -4963,3 +4980,136 @@ func _raft_play(p: Player) -> void:
 	print("ashore=", p.raft == null, " pos=", p.global_position, " floor=", p.is_on_floor(), " voyage best=", r.best)
 	await _shot("y2_ashore.png")
 
+
+
+## Old Whiskers' hole, the shadows, a fight and the Bragging Board (--only=y3).
+func _whisker_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var r := main.get_node("RiverRaft") as RiverRaft
+	var pool := RiverAngler.pool()
+	var at := Vector3(pool.x, Terrain.WATER_LEVEL, pool.y)
+	p.global_position = at + Vector3(10.0, 1.5, 6.0)
+	var cam := _free_cam(at + Vector3(4.0, 5.5, 13.0), at + Vector3(-9.0, 0.5, -1.0), 60.0)
+	await _wait(40)
+	print("pool=", pool, " children=", r.fishing.get_children().filter(func(c): return c is Label3D or c.get_class() == "Node3D").map(func(c): return c.position))
+	await _shot("y3_pool.png")
+	cam.global_position = at + Vector3(0.5, 9.0, 4.0)
+	cam.look_at(at)
+	await _wait(4)
+	await _shot("y3_above.png")
+	r.built = true
+	r._refresh()
+	Game.add_item(RiverFishing.WOBBLER_ID, 1)
+	r.boat = RaftRules.new_boat(pool + Vector2(0, 9.0), PI)
+	r._place(0.0)
+	p.global_position = r.seat()
+	p.board_raft(r)
+	p.camera.make_current()
+	p._yaw = 0.0
+	await _wait(20)
+	await _now("y3_aboard.png")
+	var a := r.fishing.angler
+	Input.action_press("interact_click")
+	await _wait(14)
+	Input.action_release("interact_click")
+	for i in 400:
+		await get_tree().process_frame
+		if a.phase == RiverAngler.Phase.WAITING:
+			break
+	await _now("y3_cast.png")
+	for i in 600:
+		await get_tree().process_frame
+		if a.phase == RiverAngler.Phase.BITE:
+			break
+	await _now("y3_bite.png")
+	Input.action_press("interact_click")
+	await _wait(6)
+	await _now("y3_fight.png")
+	Input.action_release("interact_click")
+	for i in 200:
+		await get_tree().process_frame
+		if a.on_line() and a.fight.surging:
+			break
+	await _wait(12)
+	await _now("y3_run.png")
+	print("phase=", a.phase, " boat=", r.boat["pos"])
+	if a.on_line():
+		a.fight.progress = 0.999
+		a.fight.surging = false
+		a.fight._phase_left = 9.0
+		Input.action_press("interact_click")
+		await _wait(10)
+		Input.action_release("interact_click")
+		await _now("y3_leap.png")
+	p.leave_raft(false)
+	# The board, by the farm, with a record to show off.
+	var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld
+	var bb := BraggingBoard.new()
+	bb.game = Game
+	main.add_child(bb)
+	bb.global_position = Vector3(-40.0, Terrain.height_at(-40.0, 16.0), 16.0)
+	p.global_position = bb.global_position + Vector3(2.0, 0.5, 4.0)
+	cam.global_position = bb.global_position + Vector3(0.8, 2.0, 3.4)
+	cam.look_at(bb.global_position + Vector3(0, 1.2, 0))
+	cam.make_current()
+	Game.fish_log["pike"] = {"n": 1, "best": 91}
+	await _wait(80)
+	await _shot("y3_board.png")
+
+
+## Real-input playthrough: board, cast at the legend, fight him as a player would (--only=y4).
+func _whisker_play(p: Player) -> void:
+	var r := main.get_node("RiverRaft") as RiverRaft
+	r.built = true
+	r._refresh()
+	Game.add_item(RiverFishing.WOBBLER_ID, 1)
+	r.boat = RaftRules.new_boat(RiverAngler.pool() + Vector2(0, 9.0), PI)
+	r._place(0.0)
+	p.global_position = r.seat()
+	p.board_raft(r)
+	await _wait(10)
+	var a := r.fishing.angler
+	var money := Game.money
+	for attempt in 4:
+		p._yaw = 0.0
+		Input.action_press("interact_click")
+		await _wait(12)
+		Input.action_release("interact_click")
+		await _wait(4)
+		print("attempt ", attempt, " phase=", a.phase, " lure=", a.lure, " boat=", r.boat["pos"])
+		for i in 1500:
+			await get_tree().process_frame
+			if a.phase == RiverAngler.Phase.BITE or a.phase == RiverAngler.Phase.IDLE:
+				break
+		if a.phase != RiverAngler.Phase.BITE:
+			print("no bite, phase=", a.phase)
+			a.cancel()
+			continue
+		print("bite from ", a._suitor["species"])
+		Input.action_press("interact_click")
+		await _wait(3)
+		var start: Vector2 = r.boat["pos"]
+		var frames := 0
+		while a.on_line() and frames < 6000:
+			frames += 1
+			if a.fight.surging or a.fight.tension > 0.85:
+				Input.action_release("interact_click")
+				Input.action_press("move_back")
+			else:
+				Input.action_release("move_back")
+				Input.action_press("interact_click")
+			await get_tree().process_frame
+		Input.action_release("interact_click")
+		Input.action_release("move_back")
+		print("fight over after ", frames, " frames: ", a.fight.result if a.fight else "-", " towed ", start.distance_to(r.boat["pos"]), " m; money +", Game.money - money, " journal=", Game.fish_log.keys(), " shown=", p._rod_out)
+		await _wait(30)
+	await _shot("y4_end.png")
+
+
+## A screenshot of this very moment (no settling frames; for things that move on).
+func _now(file: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join(file))
+	print("saved ", file)

@@ -60,3 +60,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 
 (Run 77 note) River raft untested by hand: `-- --raft` puts you at Gran's Landing (far west of the farm) with parts and a sail. [E] builds, [E] boards; W/S paddle, A/D steer, Shift digs deep, Space sail, [E] ashore near a bank. Check: is paddling upstream satisfying or a chore, do the bank bumps feel fair, is the salvage easy enough to scoop, and does the camera behave beside the hills?
 
+
+(Run 78 note) Raft fishing untested by hand: `-- --whiskers` puts you afloat above Old Whiskers' hole with a wobbler. Hold left click (RB) to cast the way you are looking, click on the "!", hold to reel while he rests, let go when he runs, hold S to dig in. Check: is the ride fun or too long, can you read the strain bar, and does the camera swinging after the fish feel good or queasy? Craft the Bragging Board and walk up to it.

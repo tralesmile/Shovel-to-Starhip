@@ -452,7 +452,10 @@ func _process(delta: float) -> void:
 	elif player and player.held_pet != null:
 		_prompt.text = InputPrompts.format("[{interact}] Throw chicken ({crouch} + {interact} sets it down)  |  hold {jump} to float", InputPrompts.use_pad)
 	elif player and player.raft != null:
-		_prompt.text = InputPrompts.format("[{move_forward}]/[{move_back}] paddle  |  [{move_left}]/[{move_right}] steer  |  [{sprint}] dig deep  |  [{interact}] ashore\n" + player.raft.status_text(), InputPrompts.use_pad)
+		var line: String = player.raft.fishing.hud_text()
+		if line == "":
+			line = "[{move_forward}]/[{move_back}] paddle  |  [{move_left}]/[{move_right}] steer  |  [{sprint}] dig deep  |  hold [{interact_click}] fish  |  [{interact}] ashore\n" + player.raft.status_text()
+		_prompt.text = InputPrompts.format(line, InputPrompts.use_pad)
 	elif player and player.wheel != null:
 		_prompt.text = InputPrompts.format("[{move_forward}] run  |  [{sprint}] leg it  |  [{move_back}] brake  |  {jump} hop out    " + player.wheel.pace_text(), InputPrompts.use_pad)
 	elif player and player.swing != null:

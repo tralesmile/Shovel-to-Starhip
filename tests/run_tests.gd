@@ -98,6 +98,10 @@ func _run() -> void:
 	check(await test_soapbox_on_real_ground() == true, "test_soapbox_on_real_ground ran to the end (no script error)")
 	game.free()
 	_fresh_game()
+	check(test_river_angler() == true, "test_river_angler ran to the end (no script error)")
+	_fresh_game()
+	check(test_bragging_board() == true, "test_bragging_board ran to the end (no script error)")
+	_fresh_game()
 	check(await test_derby_on_real_ground() == true, "test_derby_on_real_ground ran to the end (no script error)")
 	game.free()
 	print("\n%d checks passed, %d failed" % [passes, failures.size()])
@@ -247,7 +251,7 @@ func test_fish_log_and_models() -> bool:
 	check(spot.baited and game.count("sunmint_bait") == bait - 1, "each cast uses one bait")
 	check(spot.get_prompt(game) == "Wheee...", "prompt follows the cast")
 	spot.phase = FishingSpot.Phase.IDLE
-	check(spot.get_prompt(game).contains("Fish Journal 1/6"), "idle prompt shows journal progress")
+	check(spot.get_prompt(game).contains("Fish Journal 1/%d" % Fishing.SIZES.size()), "idle prompt shows journal progress")
 	spot.free()
 	return true
 
@@ -8668,4 +8672,178 @@ func test_river_raft() -> bool:
 	r.free()
 	r2.free()
 	rider.free()
+	return true
+
+
+## A sensible angler: reels while the fish rests, lets go and digs in when it runs.
+func _ride_out(a: RiverAngler, b: Dictionary, careful: bool, braces: bool) -> Dictionary:
+	var out := {"result": "", "towed": 0.0, "steps": 0, "wet": true}
+	for i in 5000:
+		var hold := true
+		var brace := false
+		if careful:
+			hold = not a.fight.surging and a.fight.tension < 0.85
+			brace = braces and a.fight.surging
+		var ev := a.step(b, hold, Vector2(0, -1), brace, 0.0, 0.02)
+		var was: Vector2 = b["pos"]
+		RaftRules.step(b, Vector2.ZERO, false, 0.0, Vector2(1, 0), 0.02)
+		out["towed"] = float(out["towed"]) + was.distance_to(b["pos"])
+		out["steps"] = i + 1
+		out["wet"] = out["wet"] and RaftRules.floats(a.fish_pos) and RaftRules.floats(b["pos"])
+		for e in ["landed", "snapped", "escaped"]:
+			if ev.has(e):
+				out["result"] = e
+				return out
+	return out
+
+
+## Cast at a waiting shadow and press when it bites.
+func _hook_up(a: RiverAngler, b: Dictionary, species: String) -> bool:
+	a.bites = 0
+	a.cancel()
+	a.shadows.clear()
+	a._spawn_in = 999.0
+	var at: Vector2 = b["pos"]
+	a.add_shadow(at + Vector2(0, -8.0), species, Fishing.size_for(species, 0.5))
+	a.step(b, true, Vector2(0, -1), false, 0.0, 0.5)
+	a.step(b, true, Vector2(0, -1), false, 0.0, 0.2)
+	a.step(b, false, Vector2(0, -1), false, 0.0, 0.02)
+	for i in 900:
+		var ev := a.step(b, false, Vector2(0, -1), false, 0.0, 0.02)
+		if ev.has("bite"):
+			return a.step(b, true, Vector2(0, -1), false, 0.0, 0.02).has("hooked")
+	return false
+
+
+func test_river_angler() -> bool:
+	for species in ["river_perch", "pike", "old_whiskers"]:
+		check(FishFight.SPECIES.has(species) and Fishing.SIZES.has(species) and GameState.ITEMS.has(species) and FishModel.has_model(species), "river fish is complete: " + species)
+		FishModel.build(species).free()
+	check(RaftRules.floats(RiverAngler.pool()), "Old Whiskers' hole is in the river")
+	for z in [0.0, 30.0, -80.0]:
+		var at := Vector2(RaftRules.centre_x(z), z)
+		for k in 8:
+			check(RaftRules.floats(RiverAngler.landing(at, Vector2.from_angle(TAU * k / 8.0), 1.0)), "casts always land in water")
+	check(RiverAngler.cast_distance(1.0) > RiverAngler.cast_distance(0.0), "a long hold casts further")
+	check(RiverAngler.roll_species(0.3, true) == "pike" and RiverAngler.roll_species(0.3, false) != "pike", "the wobbler turns up pike")
+	check(RiverAngler.legend_back(1, 0) and not RiverAngler.legend_back(5, 4) and RiverAngler.legend_back(7, 4), "the legend sulks, then returns")
+	var start := Vector2(RaftRules.centre_x(0.0), 0.0)
+	for species in ["river_perch", "pike", "old_whiskers"]:
+		for s in 4:
+			var a := RiverAngler.new()
+			a.rng.seed = 100 + s
+			a.wobbler = true
+			a.legend_ready = false
+			var b := RaftRules.new_boat(start, PI)
+			check(_hook_up(a, b, species), "cast, bite, hook: " + species)
+			var r := _ride_out(a, b, true, s % 2 == 0)
+			check(r["result"] == "landed", "careful angler lands %s from the raft (%s)" % [species, r["result"]])
+			check(r["wet"], "fish and raft stay in the river")
+			if species == "old_whiskers":
+				check(float(r["towed"]) > 8.0, "Old Whiskers takes you for a ride (%.1f m)" % r["towed"])
+	var a := RiverAngler.new()
+	var b := RaftRules.new_boat(start, PI)
+	a.legend_ready = false
+	check(_hook_up(a, b, "pike"), "hooked a pike")
+	var haul := _ride_out(a, b, false, false)
+	check(haul["result"] == "snapped", "hauling blindly on a pike snaps the line (%s)" % haul["result"])
+	check(_hook_up(a, b, "pike"), "hooked again")
+	var strain: float = a.fight.tension
+	check(a.step(b, false, Vector2(0, -1), false, 2.0, 0.02).has("jerk") and a.fight.tension > strain + 0.2, "hitting a rock jerks the line")
+	a.cancel()
+	check(not a.busy() and a.fight == null, "stepping ashore winds in")
+	# Paddling hard scatters the fish.
+	a.shadows.clear()
+	a._spawn_in = 999.0
+	var s: Dictionary = a.add_shadow(b["pos"] + Vector2(1.0, -2.0), "river_perch", 25)
+	b["vel"] = Vector2(0, -3.0)
+	a.step(b, false, Vector2(0, -1), false, 0.0, 0.02)
+	check(float(s["spook"]) > 0.0, "splashing about spooks them")
+	# No wobbler, no legend.
+	a.shadows.clear()
+	a.wobbler = false
+	b = RaftRules.new_boat(RiverAngler.pool() + Vector2(0, 8.0), PI)
+	a.legend_ready = true
+	a.cancel()
+	a.step(b, true, Vector2(0, -1), false, 0.0, 0.8)
+	a.step(b, true, Vector2(0, -1), false, 0.0, 0.4)
+	var snubbed := false
+	var bit := false
+	for i in 800:
+		var ev := a.step(b, false, Vector2(0, -1), false, 0.0, 0.02)
+		snubbed = snubbed or ev.has("snub")
+		bit = bit or (ev.has("bite") and a._suitor["species"] == "old_whiskers")
+	check(a.has_legend() and snubbed and not bit, "he ignores a plain hook")
+	a.shadows.clear()
+	a.legend_ready = false
+	a._spawn_in = 999.0
+	a.cancel()
+	a.phase = RiverAngler.Phase.WAITING
+	a.lure = start
+	b["pos"] = start
+	a.step(b, false, Vector2(0, -1), false, 0.0, 1.0)
+	check(a.lure.y < start.y - 0.8, "the lure drifts downstream with the raft")
+	# Through the real raft: gear, journal, prize, daily limit and save.
+	var g := game
+	var raft := RiverRaft.new()
+	raft.game = g
+	root.add_child(raft)
+	raft.built = true
+	var rider := Node3D.new()
+	root.add_child(rider)
+	raft.set_rider(rider)
+	var f := raft.fishing
+	var money := g.money
+	g.add_item(RiverFishing.WOBBLER_ID, 1)
+	f._sync_gear()
+	check(f.angler.wobbler, "wobbler noticed")
+	f.angler.fight = FishFight.new("old_whiskers")
+	f.angler.hooked = {"species": "old_whiskers", "cm": 180}
+	f._land()
+	check(g.money == money + RiverAngler.LEGEND_PRIZE and g.count("old_whiskers") == 0 and g.fish_log.has("old_whiskers"), "photographed, paid and released")
+	f._sync_gear()
+	check(not f.angler.legend_ready, "he is sulking today")
+	f.angler.fight = FishFight.new("pike")
+	f.angler.hooked = {"species": "pike", "cm": 77}
+	f._land()
+	check(g.count("pike") == 1 and int(g.fish_log["pike"]["best"]) == 77, "pike goes in the pockets and the journal")
+	f.angler.bites = 3
+	var data := raft.to_dict()
+	var raft2 := RiverRaft.new()
+	raft2.game = g
+	root.add_child(raft2)
+	raft2.from_dict(data)
+	check(raft2.fishing.angler.bites == 3 and raft2.fishing.legend_day == f.legend_day, "bites and sulk are saved")
+	raft2.on_new_day(g)
+	check(raft2.fishing.angler.bites == 0, "new day, hungry fish")
+	for id in [RiverFishing.WOBBLER_ID, "bragging_board"]:
+		check(GameState.RECIPES.any(func(r): return r["id"] == id) and GameState.ITEMS.has(id), "craftable: " + id)
+	raft.free()
+	raft2.free()
+	rider.free()
+	return true
+
+
+func test_bragging_board() -> bool:
+	check(BraggingBoard.best_catch({}) == ["", 0], "empty journal")
+	var book := {"minnow": {"n": 1, "best": 9}, "pike": {"n": 2, "best": 80}, "boot": {"n": 1, "best": 200}}
+	check(BraggingBoard.best_catch(book) == ["pike", 80], "longest fish, boots do not count")
+	check(BraggingBoard.mount_scale(180) > BraggingBoard.mount_scale(40), "longer records look longer")
+	check(BuildWorld.PIECES.has("bragging_board") and "bragging_board" in BuildWorld.PIECE_ORDER, "it is a build piece")
+	var b := BraggingBoard.new()
+	b.game = game
+	root.add_child(b)
+	check(b._fish == null and b._label.text.contains("NOTHING"), "bare board")
+	game.fish_log = book
+	b.refresh()
+	check(b._fish != null and b._label.text.contains("80 cm"), "mounts the record")
+	b.slap()
+	b.slap()
+	check(b.slaps == 1, "one slap, then a rest")
+	b.free()
+	var piece := BuildPiece.new()
+	piece.piece_id = "bragging_board"
+	root.add_child(piece)
+	check(piece.get_child_count() >= 2, "the placed piece builds")
+	piece.free()
 	return true

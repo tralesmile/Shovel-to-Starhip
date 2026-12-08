@@ -234,6 +234,8 @@ func _ready() -> void:
 		_playtest_drill()
 	if OS.get_cmdline_user_args().has("--raft"):
 		_playtest_raft()
+	if OS.get_cmdline_user_args().has("--whiskers"):
+		_playtest_whiskers()
 	if OS.get_cmdline_user_args().has("--chop"):
 		_playtest_chop()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -502,6 +504,20 @@ func _playtest_raft() -> void:
 	Game.add_item(RiverRaft.SAIL_ID, 1)
 	player.position = Vector3(RaftRules.SPOT.x + 0.5, 0.6, RaftRules.SPOT.y)
 	Game.say("Playtest: lash the raft together with [E], step aboard, paddle off.")
+
+
+## Playtest shortcut (run with  -- --whiskers): afloat above Old Whiskers' hole with a wobbler.
+func _playtest_whiskers() -> void:
+	_playtest_raft()
+	var r := get_node("RiverRaft") as RiverRaft
+	r.build(Game)
+	Game.add_item(RiverFishing.WOBBLER_ID, 1)
+	for id in ["plank", "wood"]:
+		Game.add_item(id, 3)
+	r.boat = RaftRules.new_boat(RiverAngler.pool() + Vector2(0, 9.0), PI)
+	player.position = r.seat()
+	player.board_raft.call_deferred(r)
+	Game.say("Playtest: hold [Click] to cast at the big shadow. Let go when he runs, hold [S] to dig in.")
 
 
 ## Playtest shortcut (run with  -- --drill): mending parts and a friendly goat beside the Goat Drill.

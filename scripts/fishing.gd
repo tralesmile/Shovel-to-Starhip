@@ -15,6 +15,7 @@ const CAST_ROD_BONUS := 3.0
 const SIZES := {
 	"boot": [26, 34], "minnow": [5, 12], "carp": [28, 62], "trout": [24, 55],
 	"golden_carp": [35, 80], "old_wizard_hat": [30, 48],
+	"river_perch": [16, 38], "pike": [45, 96], "old_whiskers": [150, 198],
 }
 const JUNK := ["boot", "old_wizard_hat"]
 

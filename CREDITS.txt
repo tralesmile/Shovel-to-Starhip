@@ -25,3 +25,4 @@ Run 48 (2026-12-01): Goat Cart model, folk-art cart_paint shader, harness and be
 
 Run 60: Stew Pot uses only code-built meshes and an original shader (no external assets).
 Run 77 (2026-12-08): Gran's River Raft, salvage models, wake and quilt-sail shaders and river foam are original code-built work; sounds reuse the procedural synth. No third-party assets added.
+Run 78 (2026-12-08): raft fishing, Old Whiskers and river fish models, river fish-shadow and lily-pad shaders, dead tree, sign and Bragging Board are original code-built work; sounds reuse the procedural synth. No third-party assets added.

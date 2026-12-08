@@ -232,6 +232,8 @@ func _ready() -> void:
 		add_child(lamp)
 	elif def["style"] == "chime":
 		_mesh.add_child(CrystalChime.new())
+	elif def["style"] == "trophy":
+		_mesh.add_child(BraggingBoard.new())
 	elif def["style"] == "lantern":
 		var post := Art.box(Vector3(0.1, 1.2, 0.1), c)
 		post.position.y = 0.6

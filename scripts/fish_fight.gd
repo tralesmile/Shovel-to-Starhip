@@ -20,6 +20,9 @@ const SPECIES := {
 	"carp": {"strength": 0.75, "reel": 0.34, "calm": 1.5, "surge": 0.9},
 	"trout": {"strength": 1.0, "reel": 0.3, "calm": 1.2, "surge": 0.9},
 	"golden_carp": {"strength": 1.3, "reel": 0.25, "calm": 1.1, "surge": 1.2},
+	"river_perch": {"strength": 0.55, "reel": 0.42, "calm": 1.4, "surge": 0.8},
+	"pike": {"strength": 1.15, "reel": 0.27, "calm": 1.2, "surge": 1.1},
+	"old_whiskers": {"strength": 1.3, "reel": 0.24, "calm": 1.5, "surge": 1.5},
 }
 
 var species := "minnow"

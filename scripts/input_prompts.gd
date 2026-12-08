@@ -33,7 +33,7 @@ Feed veg to chickens or the goat to befriend them, then pet daily.
 Cows (north meadow): walk at them to herd into the paddock; sneak or stand to milk. Craft a Cowbell (R).
 Friendly hens can be carried (hold {jump} to float) and thrown.
 Hen House: ring a Nest Box with fences + a Pen Gate, put hens in; leave 2 eggs overnight to hatch.
-River (far west): build the raft at Gran's Landing; scoop salvage; craft a Quilt Sail.
+River (far west): build the raft; scoop salvage; hold Click to fish. Old Whiskers waits downstream.
 Treasure: bottle at the pond, [M] map, tool 1 twice = Shovel.
 {world_map}  Gran's map (click to pin). Old Whirligig: grab a sail; craft Zip Posts.
 Bow: craft it; tool 7 twice. Hold {use}, release to shoot. Follow hoofprints.

@@ -3057,6 +3057,8 @@ func leave_raft(place: bool = true) -> bool:
 		Game.say("Too far to jump. Paddle nearer the bank.")
 		return false
 	raft = null
+	if is_instance_valid(r):
+		r.fishing.reset()
 	_hang_pose(false)
 	_model.basis = Basis(Vector3.UP, _model.rotation.y)
 	_model.position = Vector3.ZERO
@@ -3084,9 +3086,16 @@ func _ride_raft(delta: float) -> void:
 		dig = Input.is_action_pressed("sprint")
 		if Input.is_action_just_pressed("jump"):
 			raft.toggle_sail()
+	raft.fishing.held = free and Input.is_action_pressed("interact_click")
+	raft.fishing.look = Vector2(-sin(_yaw), -cos(_yaw))
 	raft_tick(helm, dig, delta)
-	# The camera drifts round behind you while you are under way.
-	if raft.speed() > 0.6 and helm != Vector2.ZERO or raft.sail_up:
+	# The camera drifts round behind you while you are under way, or swings to follow a hooked fish.
+	if raft.fishing.angler.on_line():
+		var to: Vector2 = raft.fishing.angler.fish_pos - (raft.boat["pos"] as Vector2)
+		_yaw = lerp_angle(_yaw, atan2(-to.x, -to.y), minf(1.0, 1.3 * delta))
+	elif raft.fishing.angler.busy():
+		pass
+	elif raft.speed() > 0.6 and helm != Vector2.ZERO or raft.sail_up:
 		_yaw = lerp_angle(_yaw, float(raft.boat["heading"]) + PI, minf(1.0, 1.1 * delta))
 	camera.fov = lerpf(camera.fov, 65.0 + clampf(raft.speed() - 1.5, 0.0, 4.0) * 3.0, 3.0 * delta)
 	_update_camera(delta)
@@ -3110,6 +3119,13 @@ func raft_tick(helm: Vector2, dig: bool, delta: float) -> void:
 		var u := t / RaftRules.stroke_len(raft.boat["hard"])
 		lean = sin(clampf(u / 0.65, 0.0, 1.0) * PI) * (0.32 if raft.boat["hard"] else 0.18)
 		twist = float(raft.boat["side"]) * lerpf(0.5, -0.25, clampf(u / 0.65, 0.0, 1.0))
+	var a := raft.fishing.angler
+	if a.busy():
+		var aim: Vector2 = (a.fish_pos if a.on_line() else a.lure) - (raft.boat["pos"] as Vector2)
+		if a.phase == RiverAngler.Phase.CHARGING:
+			aim = raft.fishing.look
+		twist = atan2(aim.x, aim.y) - yaw
+		lean = -0.25 * a.fight.tension if a.on_line() else 0.0     # lean back against the pull
 	_model.basis = Basis(Vector3.UP, yaw + twist) * Basis(Vector3.RIGHT, lean)
 	_model.position = Vector3.ZERO
 	_model.scale = Vector3(1.0, _squash, 1.0)
