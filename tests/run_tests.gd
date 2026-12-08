@@ -16,7 +16,7 @@ func _run() -> void:
 		"test_economy", "test_sell_all", "test_farm_cycle", "test_dry_crop_does_not_grow",
 		"test_no_seeds", "test_tree_chop_and_regrow", "test_mining", "test_feel_and_grading", "test_shop_station", "test_clock_text",
 		"test_save_roundtrip", "test_door_enter_exit", "test_npc_schedule", "test_npc_routine_movement",
-		"test_lockpick", "test_loot_container", "test_carry_limit", "test_witness_cone", "test_witness_meter", "test_heat", "test_fence_reputation", "test_police", "test_car", "test_fishing", "test_delivery", "test_crops", "test_traffic", "test_police_car", "test_audio_settings", "test_sfx", "test_steps", "test_settings_menu", "test_tutorial", "test_gamepad", "test_engine_sfx", "test_music", "test_music_fade", "test_main_menu", "test_input_prompts", "test_closet", "test_fence_cap", "test_shop_rep", "test_npc_barks", "test_crafting", "test_jump_step", "test_stamina", "test_pickaxe_upgrade", "test_axe_combo", "test_build_mode", "test_carry_weight", "test_props_furniture", "test_hunting", "test_drop_items", "test_campfire_taming", "test_riding", "test_car_parts", "test_timber_chest", "test_gem_pickaxe_cracks", "test_story", "test_furnace", "test_anvil", "test_invention", "test_glider_chips", "test_slingshot_weather", "test_lightning_vacuum", "test_mine", "test_rock_mesh", "test_sweet_spot", "test_rock_breaking", "test_crystal_lamp", "test_boom_turnip", "test_meadow", "test_momentum_bounce", "test_felled_trunk", "test_bugs", "test_fish_fight", "test_pond_life", "test_fish_log_and_models", "test_car_physics", "test_car_damage_parts", "test_street_props", "test_harvest_regrow_compost", "test_crop_models", "test_giant_crops", "test_sprinkler",
+		"test_lockpick", "test_loot_container", "test_carry_limit", "test_witness_cone", "test_witness_meter", "test_heat", "test_fence_reputation", "test_police", "test_car", "test_fishing", "test_delivery", "test_crops", "test_traffic", "test_police_car", "test_audio_settings", "test_sfx", "test_steps", "test_settings_menu", "test_tutorial", "test_gamepad", "test_engine_sfx", "test_music", "test_music_fade", "test_main_menu", "test_input_prompts", "test_closet", "test_fence_cap", "test_shop_rep", "test_npc_barks", "test_crafting", "test_book_rules", "test_book_screen", "test_craft_show", "test_tree_notch", "test_sign_declutter", "test_jump_step", "test_stamina", "test_pickaxe_upgrade", "test_axe_combo", "test_build_mode", "test_carry_weight", "test_props_furniture", "test_hunting", "test_drop_items", "test_campfire_taming", "test_riding", "test_car_parts", "test_timber_chest", "test_gem_pickaxe_cracks", "test_story", "test_furnace", "test_anvil", "test_invention", "test_glider_chips", "test_slingshot_weather", "test_lightning_vacuum", "test_mine", "test_rock_mesh", "test_sweet_spot", "test_rock_breaking", "test_crystal_lamp", "test_boom_turnip", "test_meadow", "test_momentum_bounce", "test_felled_trunk", "test_bugs", "test_fish_fight", "test_pond_life", "test_fish_log_and_models", "test_car_physics", "test_car_damage_parts", "test_street_props", "test_harvest_regrow_compost", "test_crop_models", "test_giant_crops", "test_sprinkler",
 		"test_stealth_gaze", "test_stealth_marker_and_hearing", "test_vision_cone_clip", "test_velvet_picks", "test_abandon_lock", "test_decoy_logic", "test_npc_distraction", "test_lock_meter", "test_heist_art", "test_door_swing", "test_room_dressing",
 		"test_edge_snapping", "test_support_and_collapse", "test_roof_shapes", "test_build_aim", "test_door_cutaway_comfort", "test_build_models",
 		"test_pet_friendship", "test_animal_rig", "test_chicken_flight_and_jobs_logic", "test_goat_ram", "test_mount_steer", "test_pet_gear_and_save",
@@ -1639,6 +1639,169 @@ func test_crafting() -> bool:
 	check(wb.get_prompt(game).begins_with("[E] Craft"), "craft prompt")
 	wb.interact(game)
 	check(game.count("plank") == 3, "workbench interact crafts")
+	return true
+
+
+func test_book_rules() -> bool:
+	for i in GameState.RECIPES.size():
+		check(BookRules.chapter_of(i) in BookRules.CHAPTERS and BookRules.chapter_of(i) != "All", "chaptered: " + str(GameState.RECIPES[i]["id"]))
+		for id in GameState.RECIPES[i]["in"]:
+			check(BookRules.source_hint(id) != "keep exploring", "Gran knows where to find " + str(id))
+	for list in [BookRules.BASICS, BookRules.TOOLS, BookRules.KITCHEN, BookRules.FARM, BookRules.WHEELS]:
+		for id in list:
+			check(PinCard.pinned_index(id) >= 0, "chapter list names a real recipe: " + str(id))
+	game.inventory.clear()
+	check(BookRules.listing(game, "All", true).is_empty(), "nothing ready with empty pockets")
+	check(BookRules.listing(game, "All", false).size() == GameState.RECIPES.size(), "the whole book is listed")
+	game.add_item("wood", 7)
+	var page := BookRules.listing(game, "Basics", false)
+	check(page[0] == 0, "what you can make comes first")
+	check(BookRules.max_makes(game, 0) == 3, "7 wood = planks three times")
+	var rows := BookRules.needs(game, 0)
+	check(rows.size() == 1 and rows[0]["have"] == 7 and rows[0]["need"] == 2 and rows[0]["ok"], "ingredient row")
+	var axe := PinCard.pinned_index("copper_axe")
+	check(BookRules.max_makes(game, axe) == 0 and BookRules.pin_lines(game, axe).size() == 4, "pin card lists the parts and a hint")
+	check("(" in BookRules.pin_lines(game, axe)[3], "with where to find the missing one")
+	game.add_item("copper_ingot", 4)
+	game.add_item("plank", 4)
+	check(BookRules.max_makes(game, axe) == 1, "one-off upgrades make once")
+	check("READY" in BookRules.pin_lines(game, axe)[3], "pin card says when it is ready")
+	game.craft(axe)
+	check(BookRules.owned(game, axe) and BookRules.listing(game, "Tools", false)[-1] != -1, "owned")
+	check(axe in BookRules.listing(game, "Tools", false).slice(-1) or BookRules.listing(game, "Tools", false).find(axe) > 0, "owned sinks down the page")
+	check(BookRules.recipe_for("plank") == 0 and BookRules.recipe_for("wood") == -1, "what makes what")
+	game.pinned_recipe = "saddle"
+	var data := game.to_dict()
+	game.pinned_recipe = ""
+	game.from_dict(JSON.parse_string(JSON.stringify(data)))
+	check(game.pinned_recipe == "saddle", "the pin is saved")
+	return true
+
+
+func test_book_screen() -> bool:
+	for i in GameState.RECIPES.size():
+		var id := BookRules.out_id(i)
+		var m := CraftModel.build(id)
+		root.add_child(m)
+		check(CraftModel.bounds(m).size.length() > 0.1, "preview model for " + id)
+		m.free()
+	for id in CraftModel.POPS:
+		check(BookRules.recipe_for(id) >= 0, "pop-out list names a craftable: " + str(id))
+	check(CraftModel.pops_out("plank") and CraftModel.pops_out("wood_wall") and not CraftModel.pops_out("copper_axe"), "materials pop out, tools fly to you")
+	var wb := Station.new()
+	wb.kind = Station.Kind.WORKBENCH
+	root.add_child(wb)
+	var book := PatternBook.new()
+	root.add_child(book)
+	game.inventory.clear()
+	game.add_item("wood", 12)
+	check(wb.get_prompt(game).begins_with("[E] Open Gran's Pattern Book (1 ready)"), "bench offers the book")
+	wb.interact(game)
+	check(book.is_open and game.map_open, "book opens and holds the farmer still")
+	check(game.count("plank") == 0, "opening makes nothing")
+	book.set_chapter("Basics")
+	check(book.selected == 0, "the ready one is selected")
+	book.move(1)
+	check(book.selected != 0, "down moves")
+	book.move(-1)
+	check(book.make(1) == 1 and not book.is_open and not game.map_open, "make shuts the book")
+	check(game.count("plank") == 3, "planks made")
+	check(wb.quick_make(game) and game.count("plank") == 6, "Q repeats")
+	book.open(game, wb)
+	check(book.make(5) == 4 and game.count("wood") == 0 and game.count("plank") == 18, "make five stops at what you can")
+	book.open(game, wb)
+	check(book.make(1) == 0 and book.is_open, "cannot make: book stays")
+	var axe := PinCard.pinned_index("copper_axe")
+	book.set_chapter("Tools")
+	book.select(axe)
+	book.toggle_pin()
+	check(game.pinned_recipe == "copper_axe", "pinned")
+	check(book.jump_to("copper_ingot") and book.selected == PinCard.pinned_index("copper_ingot"), "jump to the missing part")
+	check(not book.jump_to("wood"), "raw things have no page")
+	book.toggle_ready()
+	check(book.only_ready and book.page.all(func(i): return game.can_craft(i)), "filter shows only makeable")
+	book.close()
+	game.add_item("copper_ingot", 2)
+	check(wb.make(game, axe, 3) and game.count("copper_axe") == 1 and game.pinned_recipe == "", "one axe; the pin comes off")
+	game.add_item("wood", 2)
+	game.current_tool = GameState.Tool.BUILD
+	var q := InputEventAction.new()
+	q.action = "craft_next"
+	q.pressed = true
+	var planks := game.count("plank")
+	wb._unhandled_input(q)
+	check(game.count("plank") == planks, "Q in Builder mode spends nothing")
+	book.free()
+	wb.free()
+	return true
+
+
+func test_craft_show() -> bool:
+	check(CraftShow.hammer_angle(-0.1) == 0.0 and CraftShow.hammer_angle(9.0) == 0.0, "hammer rests")
+	check(CraftShow.hammer_angle(CraftShow.STRIKE * 0.69) < -1.2, "hammer lifts")
+	check(absf(CraftShow.hammer_angle(CraftShow.STRIKE * 0.999)) < 0.05, "and lands")
+	check(CraftShow.blows_by(0.0) == 0 and CraftShow.blows_by(CraftShow.STRIKE) == 1 and CraftShow.blows_by(5.0) == CraftShow.STRIKES, "three blows")
+	var host := Node3D.new()
+	root.add_child(host)
+	var bench := WorkbenchModel.new()
+	host.add_child(bench)
+	game.inventory.clear()
+	game.add_item("wood", 4)
+	game.craft(0)
+	game.craft(0)
+	var show := CraftShow.new()
+	show.start(game, bench, 0, 2, Vector3(0, 0, 1.5))
+	host.add_child(show)
+	show.step(0.2)
+	check(game.count("plank") == 6 and show.struck == 0, "items are safe in your pockets during the show")
+	for k in 40:
+		show.step(0.05)
+	check(show.done and show.struck == CraftShow.STRIKES, "show ran")
+	var pops := host.get_children().filter(func(n): return n is WoodLog and n.item_id == "plank")
+	check(pops.size() == 6 and game.count("plank") == 0, "six real planks spring off the bench")
+	pops[0].set_physics_process(false)
+	pops[0]._physics_process(9.0)
+	check(game.count("plank") == 1, "a plank left lying pockets itself")
+	for p in pops:
+		p.collect()
+	check(game.count("plank") == 6, "and back into your pockets")
+	host.free()
+	return true
+
+
+func test_tree_notch() -> bool:
+	check(TreeNotch.progress(0, 3) == 0.0 and TreeNotch.progress(1, 3) == 0.5 and TreeNotch.progress(2, 3) == 1.0, "notch progress")
+	check(TreeNotch.shape(1.0).x > TreeNotch.shape(0.0).x and TreeNotch.shape(1.0).y > TreeNotch.shape(0.0).y, "wider and deeper")
+	check(ChoppableTree.creak_angle(0.0) == 0.0 and absf(ChoppableTree.creak_angle(1.0) - 0.075) < 0.001, "the creak leans a little")
+	for v in ["A", "B"]:
+		var top := 0.228 if v == "A" else 0.137
+		check(absf(-0.1 + (top + 0.1) * ChoppableTree.base_stretch(v) - top - ChoppableTree.trunk_lift(v)) < 0.001, "the longer trunk reaches the raised branches " + v)
+		check(TreeNotch.height_for(4.0, v) + TreeNotch.shape(1.0).y * 0.5 < 4.0 * (0.137 if v == "B" else 0.19) + 4.0 * ChoppableTree.trunk_lift(v), "the cut stays below the branches " + v)
+	var tree := ChoppableTree.new()
+	root.add_child(tree)
+	game.current_tool = GameState.Tool.AXE
+	check(tree._notch == null, "no wound on a fresh tree")
+	tree.interact(game)
+	check(tree.hits == 1 and tree._notch != null, "first swing cuts a notch")
+	var data := tree.to_dict()
+	check(data.has("notch"), "the notch side is saved")
+	tree.from_dict(data)
+	check(tree._notch != null, "and comes back")
+	tree.interact(game)
+	tree.interact(game)
+	check(tree.felled and tree.hits == 0, "third swing fells it")
+	tree.free()
+	return true
+
+
+func test_sign_declutter() -> bool:
+	check(SignDeclutter.is_sign("WORKBENCH\ncraft stuff") and SignDeclutter.is_sign("STARSHIP WORKSHOP"), "place signs")
+	check(SignDeclutter.is_sign("GRAN'S OVEN\n(cracked: 6 Stone, 2 Plank)"), "signs with parts lists")
+	check(not SignDeclutter.is_sign("!!") and not SignDeclutter.is_sign("Gem") and not SignDeclutter.is_sign("sniff sniff!") and not SignDeclutter.is_sign("MOO"), "shouts and tags are left alone")
+	var rects := [Rect2(0, 0, 100, 40), Rect2(50, 20, 100, 40), Rect2(300, 0, 80, 30)]
+	check(SignDeclutter.keep(rects) == [true, false, true], "the nearer sign wins an overlap")
+	check(SignDeclutter.distance_alpha(5.0) == 1.0 and SignDeclutter.distance_alpha(40.0) == 0.0, "far signs fade")
+	check(SignDeclutter.distance_alpha(1.0) == 0.0, "a sign against the lens gets out of the way")
 	return true
 
 

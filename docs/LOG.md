@@ -158,3 +158,12 @@ Weakest part vs Stardew: gifts had fixed lists, so crafted food never mattered t
 - Tests: 5961 passed, 0 failed.
 - Research: quiet-vs-loud heist approaches (GTA V), safecracking by ear.
 - Next: tow other things with the chain, a roadblock during the drag, owner feedback.
+
+## 2026-12-08 run 81 - Gran's Pattern Book, the working bench, and a real axe notch
+- Make things: the workbench now opens a crafting book. Eight chapters, what you can make listed first, a turning 3D preview (chalk drawing until you have the parts), have/need rows with where to find what is missing (click a craftable part to jump to it), Make, Make 5, filter, and Pin: a card on screen counts the parts as you gather and chimes when ready (saved). [Q] at the bench repeats the last item. Mouse, keyboard and pad.
+- Feel: making is physical. Ingredients hop from you onto the bench, the hammer lands three times (clang, sparks, bench jolt, shake), materials and build pieces spring off as pick-ups (they pocket themselves after 8 s if left), tools and upgrades rise off the bench and fly to you. Trees now creak and lean for half a second before they topple.
+- Graphics: a code-built workbench (plank top, vise, tool board, shavings, hammer), blueprint-paper and chalk shaders, an axe notch with a fresh-cut wood shader that widens each swing and leaves chips, pines raised on visible trunks so the notch shows, and floating signs that no longer print over each other.
+- Playtest: `-- --book`. Screenshots/playthrough `--only=b1` (real key presses: open, chapter, pin, close, make) and `--only=b2` (notch, fall).
+- Tests: 6515 passed, 0 failed; smoke boot OK.
+- Research: PC Gamer on crafting and tree chopping, recipe pinning requests (links in PLAN).
+- Next: the same book for furnace/anvil/invention bench, "new pattern" tags, crafting timing bonus, tree house, calves.

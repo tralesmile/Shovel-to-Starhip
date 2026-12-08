@@ -150,6 +150,10 @@ func _ready() -> void:
 	root.add_child(_help)
 	_place(_help, 0, 0, 0, 0, 24, 100, 444, 400)
 
+	var pin := PinCard.new()
+	root.add_child(pin)
+	_place(pin, 1, 0, 1, 0, -344, 196, -24, 196)
+
 	_map = TreasureMapView.new()
 	root.add_child(_map)
 	_map.visible = false

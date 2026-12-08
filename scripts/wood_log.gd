@@ -19,6 +19,7 @@ var _collected := false
 var carried := false       ## a helpful chicken has it: no physics, no collecting
 var _magnet := false
 var barrow_cd := 0.0     ## just tipped out of the wheelbarrow: it will not hop back in yet
+var tidy_after := 0.0    ## > 0: yours already (fresh off the workbench); pockets itself after this long
 var _prev_vy := 0.0
 static var combo := 0
 static var last_pick := -10.0
@@ -1134,6 +1135,9 @@ func _physics_process(delta: float) -> void:
 	if _collected or carried:
 		return
 	age += delta
+	if tidy_after > 0.0 and age >= tidy_after:
+		collect()
+		return
 	if age > LIFETIME:
 		queue_free()
 		return

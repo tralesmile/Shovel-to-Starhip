@@ -37,6 +37,10 @@ var _drop: MeshInstance3D
 var _drip_t := 0.0
 var species := "pine"        ## home-grown trees may be round "apple" trees
 var swing: RopeSwing
+var notch_yaw := 0.0         ## which side the axe has been biting
+var _lift := 0.0             ## pines stand on a longer trunk, so you can see where the axe bites
+var _notch: Node3D
+const CREAK := 0.5           ## the held breath before it goes over
 
 
 func _ready() -> void:
@@ -64,12 +68,19 @@ func _ready() -> void:
 		_stump = OrchardArt.stump(size)
 		add_child(_stump)
 	else:
-		Models.put(_trunk, Models.MED + "tree_single_%s.gltf" % variant, Vector3.ZERO, size, randf() * TAU)
+		var yaw := randf() * TAU
+		_lift = size * trunk_lift(variant)
+		# The extra trunk is the tree's own stump model stretched upwards from its foot.
+		var base := Models.put(_trunk, Models.MED + "tree_single_%s_cut.gltf" % variant, Vector3.ZERO, size, yaw)
+		var stretch := base_stretch(variant)
+		base.scale.y = size * stretch
+		base.position.y = 0.1 * size * (stretch - 1.0)
+		Models.put(_trunk, Models.MED + "tree_single_%s.gltf" % variant, Vector3(0, _lift, 0), size, yaw)
 		_stump = Models.put(self, Models.MED + "tree_single_%s_cut.gltf" % variant, Vector3.ZERO, size)
 	_size = size
 	_variant = variant
 	_leaves = FX.emitter(self, Color(0.45, 0.62, 0.25), 3, 7.0, 0.12, Vector3(1.2, 0.6, 1.2), Vector3(0.3, -0.35, 0.1))
-	_leaves.position.y = size * 0.75
+	_leaves.position.y = size * 0.75 + _lift
 	_hung = Node3D.new()
 	_trunk.add_child(_hung)
 	var g := get_node_or_null("/root/Game") as GameState
@@ -136,6 +147,9 @@ func interact(game: GameState) -> void:
 		else:
 			shove(game, -pl_dir_to_player())
 		return
+	if hits == 0 and is_inside_tree():
+		var side := pl_dir_to_player()
+		notch_yaw = atan2(side.x, side.z)
 	hits += 1
 	var need := hits_needed(game.count("copper_axe") > 0)
 	_wobble = 1.0
@@ -270,7 +284,7 @@ func _canopy_spot(k: int) -> Vector3:
 	if species == "apple":
 		h = 0.52 + 0.05 * (k % 3)
 	var r := _size * (TreeGoods.canopy_radius(_variant, h) + 0.012)
-	return Vector3(cos(a) * r, _size * h, sin(a) * r)
+	return Vector3(cos(a) * r, _size * h + _lift, sin(a) * r)
 
 
 ## Show today's apples, pinecones or hive in the branches, so you know what you are shaking.
@@ -517,8 +531,17 @@ func _fall(game: GameState, forced_dir: Vector3 = Vector3.ZERO) -> void:
 	if pl != null and FX.in_fall_zone(global_position, dir, pl.global_position):
 		game.say("TIMBER!! Move your feet!")
 		Sfx.play_on(self, "thud", 0.7)
+	# A last, enormous notch while it makes up its mind.
+	var last := TreeNotch.build(_size, atan2(-dir.x, -dir.z) if forced_dir == Vector3.ZERO else notch_yaw, 3, 3, _variant)
+	_trunk.add_child(last)
+	Sfx.play_on(self, "crack", 0.7)
+	Sfx.play_on(self, "creak", 0.55)
 	var tw := create_tween()
-	tw.tween_method(func(a: float): _trunk.basis = Basis(axis, a), 0.0, PI * 0.5, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(a: float): _trunk.basis = Basis(axis, creak_angle(a)), 0.0, 1.0, CREAK)
+	tw.tween_callback(func():
+		Sfx.play_on(self, "creak", 0.8)
+		_leaf_fall(18))
+	tw.tween_method(func(a: float): _trunk.basis = Basis(axis, a), creak_angle(1.0), PI * 0.5, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
 		game.shake.emit(FX.fall_shake(dist))
 		_crush(game, dir)
@@ -533,9 +556,28 @@ func _fall(game: GameState, forced_dir: Vector3 = Vector3.ZERO) -> void:
 	# The standing model hands over to a physical trunk that stays until you buck it.
 	tw.tween_callback(func():
 		_falling = false
+		last.queue_free()
 		_trunk.basis = Basis.IDENTITY
 		_spawn_trunk(game, dir)
 		_refresh())
+
+
+## Pure (tested): how far (fraction of tree size) a pine's branches are raised off the ground.
+static func trunk_lift(variant: String) -> float:
+	return float({"A": 0.09, "B": 0.13}.get(variant, 0.0))
+
+
+## Pure (tested): how much the stump model is stretched to reach up into the raised branches.
+## The models' trunks run from -0.1 to 0.228 (A) or 0.137 (B) of their height.
+static func base_stretch(variant: String) -> float:
+	var top := 0.228 if variant == "A" else 0.137
+	return (top + 0.1 + trunk_lift(variant)) / (top + 0.1)
+
+
+## Pure (tested): the lean while the last fibres crack: a slow tip with a shudder in it.
+static func creak_angle(u: float) -> float:
+	var k := clampf(u, 0.0, 1.0)
+	return 0.075 * k * k + sin(k * 38.0) * 0.012 * (1.0 - k)
 
 
 func _spawn_trunk(game: GameState, dir: Vector3) -> void:
@@ -561,6 +603,8 @@ func on_new_day(game: GameState) -> void:
 
 func to_dict() -> Dictionary:
 	var d := {"hits": hits, "felled": felled, "days_felled": days_felled, "shaken": _shaken_day}
+	if hits > 0:
+		d["notch"] = notch_yaw
 	if tapped:
 		d["tap"] = [sap, tap_yaw]
 	if swing != null:
@@ -574,6 +618,7 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	hits = int(d.get("hits", 0))
+	notch_yaw = float(d.get("notch", 0.0))
 	felled = bool(d.get("felled", false))
 	days_felled = int(d.get("days_felled", 0))
 	_shaken_day = int(d.get("shaken", -1))
@@ -604,9 +649,23 @@ func from_dict(d: Dictionary) -> void:
 	_refresh()
 
 
+## Show (or heal) the axe wound to match the hits so far.
+func _show_notch() -> void:
+	if _notch != null:
+		_notch.queue_free()
+		_notch = null
+	if hits <= 0 or felled or _trunk == null:
+		return
+	var g := get_node_or_null("/root/Game") as GameState
+	var need := hits_needed(g != null and g.count("copper_axe") > 0)
+	_notch = TreeNotch.build(_size, notch_yaw, hits, need, _variant)
+	_trunk.add_child(_notch)
+
+
 func _refresh() -> void:
 	if _trunk == null:
 		return
+	_show_notch()
 	_trunk.visible = not felled or _falling
 	_stump.visible = felled
 	_leaves.emitting = not felled

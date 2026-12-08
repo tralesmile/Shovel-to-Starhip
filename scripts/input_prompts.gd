@@ -23,7 +23,7 @@ const HELP_TEMPLATE := """SHOVEL TO STARSHIP  —  prototype 0.3
 Goal: till, plant, water, sleep, harvest, sell.
 Seeds at the General Store. Sell at the red bin.
 Sleep in the bed (inside your house) to skip the night.
-Chop trees with the Axe for wood. Craft pieces, then [6] Builder: {craft_next} turn,
+Chop trees (Axe). Craft from the workbench's Pattern Book ({craft_next} repeats). [6] Builder: {craft_next} turn,
 {build_level} storey. A roofed, walled bedroom with furniture leaves you well rested.
 Gran's Old Mine is north-west of the farm. {throw_bomb}  throw a Boom Turnip.
 Her old mine cart still runs: mend it and ride the Deep Line for iron.

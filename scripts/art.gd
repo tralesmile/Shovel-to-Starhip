@@ -70,6 +70,7 @@ static func label(text: String, size: int = 64, color: Color = Color.WHITE) -> L
 	l.pixel_size = 0.01
 	l.font = preload("res://assets/fonts/lilita_one_regular.ttf")
 	l.visibility_range_end = 30.0
+	l.add_to_group("world_label")
 	return l
 
 

@@ -168,6 +168,12 @@ func _ready() -> void:
 	hud.player = player
 	add_child(hud)
 
+	var pattern_book := PatternBook.new()
+	pattern_book.name = "PatternBook"
+	add_child(pattern_book)
+	var declutter := SignDeclutter.new()
+	declutter.name = "SignDeclutter"
+	add_child(declutter)
 	var world_map := WorldMap.new()
 	world_map.game = Game
 	world_map.player = player
@@ -246,6 +252,12 @@ func _ready() -> void:
 		_playtest_whiskers()
 	if OS.get_cmdline_user_args().has("--chop"):
 		_playtest_chop()
+	if OS.get_cmdline_user_args().has("--book"):
+		for pair in [["wood", 14], ["plank", 8], ["stone", 6], ["copper_ingot", 3], ["hay", 7], ["gem", 1]]:
+			Game.add_item(pair[0], pair[1])
+		player.global_position = Vector3(4.4, 0.2, 7.2)
+		player._model.rotation.y = PI
+		Game.say("Playtest: [E] at the workbench opens Gran's Pattern Book. [Q] there repeats the last thing.")
 	if OS.get_cmdline_user_args().has("--safe"):
 		_playtest_safe()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -1245,7 +1257,17 @@ func _build_workbench() -> void:
 	wb.position = Vector3(4.4, 0, 6.2)
 	wb.interact_radius = 1.8
 	add_child(wb)
-	Models.solid(wb, Models.MED + "crate_B_small.gltf", Vector3.ZERO, 5.0)
+	var top := WorkbenchModel.new()
+	wb.add_child(top)
+	wb.bench = top
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(1.7, WorkbenchModel.TOP_Y, 0.9)
+	shape.shape = slab
+	shape.position.y = WorkbenchModel.TOP_Y * 0.5
+	body.add_child(shape)
+	wb.add_child(body)
 	var lamp := OmniLight3D.new()   # warm workshop glow
 	lamp.light_color = Color(1.0, 0.7, 0.4)
 	lamp.light_energy = 1.2
@@ -1255,7 +1277,7 @@ func _build_workbench() -> void:
 	var embers := FX.emitter(wb, Color(1.0, 0.65, 0.2), 4, 2.0, 0.05, Vector3(0.3, 0.1, 0.3), Vector3(0, 0.5, 0), true, "sphere")
 	embers.position.y = 1.0
 	var l := Art.label("WORKBENCH\ncraft stuff", 44, Color(1, 0.9, 0.7))
-	l.position.y = 2.2
+	l.position.y = 2.35
 	wb.add_child(l)
 
 

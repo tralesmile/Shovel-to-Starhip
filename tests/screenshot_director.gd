@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=b2"):
+		await _notch_shots(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=b1"):
+		await _book_play(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=s1"):
 		await _safe_shots(p)
 		get_tree().quit()
@@ -5309,3 +5317,149 @@ func _safe_play(p: Player) -> void:
 	await _wait(50)
 	await _now("s2_coins.png")
 	print("money gained so far=", Game.money - money)
+
+
+func _near_tree(from: Vector3) -> ChoppableTree:
+	var best: ChoppableTree = null
+	for n in get_tree().get_nodes_in_group("choppable"):
+		var t := n as ChoppableTree
+		if t != null and not t.felled and (best == null or t.global_position.distance_to(from) < best.global_position.distance_to(from)):
+			best = t
+	return best
+
+
+func _tap_key(code: Key) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = code
+		ev.keycode = code
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await _wait(3)
+
+
+## Run 81: open the Pattern Book with real key presses, pin, make, watch the bench, notch a tree.
+func _book_play(p: Player) -> void:
+	for pair in [["wood", 14], ["plank", 8], ["stone", 6], ["copper_ingot", 1], ["hay", 7]]:
+		Game.add_item(pair[0], pair[1])
+	var hud := get_tree().get_first_node_in_group("hud")
+	hud.set_help_visible(false)
+	var book := get_tree().get_first_node_in_group("pattern_book") as PatternBook
+	var wb := main.get_node("Workbench") as Station
+	p._model.rotation.y = PI   # facing the bench
+	await _view(p, 0.42, Vector3(3.6, 0.15, 7.15), 0.5, -0.5, 4.0, "b1_bench.png")
+	for i in 10:
+		await get_tree().physics_frame
+	await _wait(5)
+	print("prompt: ", wb.get_prompt(Game))
+	await _tap_key(KEY_E)
+	print("book open after [E]: ", book.is_open, " ready listed: ", BookRules.listing(Game, "All", true).size())
+	await _now("b1_book.png")
+	await _tap_key(KEY_D)
+	await _tap_key(KEY_D)
+	print("chapter: ", book.chapter, " selected ", GameState.RECIPES[book.selected]["id"])
+	await _now("b1_tools.png")
+	book.select(PinCard.pinned_index("copper_axe"))
+	await _tap_key(KEY_Q)
+	await _now("b1_holo.png")
+	await _tap_key(KEY_ESCAPE)
+	print("open after Esc: ", book.is_open, " pinned: ", Game.pinned_recipe)
+	await _wait(10)
+	await _now("b1_pin.png")
+	await _tap_key(KEY_E)
+	book.set_chapter("Build")
+	book.select(PinCard.pinned_index("wood_chair"))
+	await _wait(8)
+	await _now("b1_chair.png")
+	book.set_chapter("Basics")
+	book.select(0)
+	var before := Game.count("plank")
+	book.close()
+	var player_cam := get_viewport().get_camera_3d()
+	_free_cam(wb.global_position + Vector3(2.6, 2.3, 3.0), wb.global_position + Vector3(0, 0.95, 0), 48.0)
+	await _wait(30)
+	wb.make(Game, 0, 1)
+	var show: CraftShow = null
+	for c in wb.get_children():
+		if c is CraftShow:
+			show = c
+	show.set_process(false)
+	show.step(CraftShow.FLY * 0.6)
+	await _now("b1_fly.png")
+	show.step(CraftShow.FLY * 0.4 + CraftShow.STRIKE * 0.65)
+	await _now("b1_raise.png")
+	show.step(CraftShow.STRIKE * 1.36)
+	await _now("b1_strike.png")
+	show.step(CraftShow.duration())
+	for i in 8:
+		await get_tree().physics_frame
+	await _now("b1_pop.png")
+	for i in 150:
+		await get_tree().physics_frame
+	print("planks before ", before, " after ", Game.count("plank"))
+	player_cam.make_current()
+	# Tree notch.
+	Game.current_tool = GameState.Tool.AXE
+	var tree := _near_tree(p.global_position)
+	var at := tree.global_position
+	p.global_position = at + Vector3(0, 0.2, 1.4)
+	for i in 10:
+		await get_tree().physics_frame
+	_free_cam(at + Vector3(1.3, 1.3, 2.3), at + Vector3(0, 0.55, 0), 48.0)
+	tree.interact(Game)
+	await _wait(25)
+	await _now("b1_notch1.png")
+	tree.interact(Game)
+	await _wait(25)
+	await _now("b1_notch2.png")
+	# A one-off tool rises off the bench instead of popping out.
+	Game.add_item("copper_ingot", 3)
+	p.global_position = Vector3(3.4, 0.2, 7.2)
+	_free_cam(wb.global_position + Vector3(2.4, 2.2, 3.0), wb.global_position + Vector3(0, 1.3, 0), 48.0)
+	wb.make(Game, PinCard.pinned_index("copper_axe"), 1)
+	for c in wb.get_children():
+		if c is CraftShow:
+			show = c
+	show.set_process(false)
+	show.step(CraftShow.duration() + 0.01)
+	await _wait(3)
+	await _now("b1_trophy.png")
+	print("pin after making it: '", Game.pinned_recipe, "' axes ", Game.count("copper_axe"))
+
+
+## Run 81: the deepening axe notch, with the farmer out of the way.
+func _notch_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	Game.current_tool = GameState.Tool.AXE
+	var tree := _near_tree(Vector3(4, 0, -6))
+	var at := tree.global_position
+	p.global_position = at + Vector3(0, 0.2, 1.4)
+	for i in 10:
+		await get_tree().physics_frame
+	tree.interact(Game)
+	p.global_position = at + Vector3(0, 0.2, 9.0)
+	p.set_model_shown(false)
+	_free_cam(at + Vector3(0.9, 1.35, 3.0), at + Vector3(0, 0.55, 0), 45.0)
+	await _wait(40)
+	await _now("b2_notch1.png")
+	tree.interact(Game)
+	await _wait(40)
+	await _now("b2_notch2.png")
+	p.global_position = at + Vector3(0, 0.2, 1.5)
+	p.set_model_shown(true)
+	p._model.rotation.y = PI
+	p._yaw = -0.25
+	p._pitch = -0.22
+	p._zoom = 3.4
+	p._pivot.global_position = p.global_position + Vector3(0, 1.4, 0)
+	get_viewport().get_camera_3d().current = false
+	p.find_children("*", "Camera3D", true, false)[0].make_current()
+	await _wait(40)
+	await _now("b2_play.png")
+	p.global_position = at + Vector3(0, 0.2, 9.0)
+	print("tree ", tree.name, " size ", tree._size, " variant ", tree._variant)
+	tree.interact(Game)
+	_free_cam(at + Vector3(7.0, 3.0, 3.0), at + Vector3(0, 1.4, -1.0), 55.0)
+	await _wait(6)
+	await _now("b2_fall.png")

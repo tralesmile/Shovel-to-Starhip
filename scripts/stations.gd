@@ -6,6 +6,9 @@ enum Kind { SHOP, SELL_BIN, BED, ROCKET, FENCE, CAR_DEALER, WORKBENCH }
 
 @export var kind: int = Kind.SHOP
 
+var bench: WorkbenchModel   ## workbench only: where the making happens
+var last_made := -1         ## workbench only: what [Q] repeats
+
 signal car_bought
 
 const SEED_PACK := 5     ## seeds bought per press
@@ -19,9 +22,51 @@ func _unhandled_input(event: InputEvent) -> void:
 	var game := get_node_or_null("/root/Game") as GameState
 	if pl == null or game == null or pl.global_position.distance_to(global_position) > interact_radius + 0.8:
 		return
+	if game.map_open or game.talking or game.current_tool == GameState.Tool.BUILD:
+		return   # in Builder mode [Q] turns the piece: never spend materials by accident
+	if _book() != null:
+		quick_make(game)
+		return
 	var i := game.cycle_recipe(1)
 	Sfx.play_on(self, "blip", 1.2)
 	game.say("Blueprint: %s." % GameState.RECIPES[i]["name"])
+
+
+func _book() -> PatternBook:
+	return get_tree().get_first_node_in_group("pattern_book") as PatternBook if is_inside_tree() else null
+
+
+## [Q] at the bench: make the last thing again without opening the book.
+func quick_make(game: GameState) -> bool:
+	if last_made < 0:
+		game.say("Nothing to repeat yet. [E] opens the Pattern Book.")
+		return false
+	if not make(game, last_made, 1):
+		game.say("The workbench wobbles: %s." % game.recipe_missing(last_made))
+		return false
+	return true
+
+
+## Make recipe `idx` up to `times` over, with the show at the bench. True if anything was made.
+func make(game: GameState, idx: int, times: int) -> bool:
+	var made := 0
+	for k in times:
+		if not game.craft(idx):
+			break
+		made += 1
+	if made == 0:
+		return false
+	last_made = idx
+	if game.pinned_recipe == GameState.RECIPES[idx]["id"]:
+		game.pinned_recipe = ""
+		game.inventory_changed.emit()
+	game.say("Clunk! Made %s%s. It is mostly straight." % [BookRules.short_name(idx), " x%d" % made if made > 1 else ""])
+	if bench != null and is_inside_tree():
+		var show := CraftShow.new()
+		var pl := get_tree().get_first_node_in_group("player") as Node3D
+		show.start(game, bench, idx, made, pl.global_position if pl != null else global_position + Vector3.BACK)
+		add_child(show)
+	return true
 
 
 func get_prompt(game: GameState) -> String:
@@ -44,6 +89,10 @@ func get_prompt(game: GameState) -> String:
 				return "Honest Hank: \"She's parked by the road. Treat her kindly.\""
 			return "[E] Buy a used sedan ($%d)  - you have $%d" % [Car.PRICE, game.money]
 		Kind.WORKBENCH:
+			if _book() != null:
+				var again := "   [Q] another %s" % BookRules.short_name(last_made) if last_made >= 0 and game.can_craft(last_made) else ""
+				var n := BookRules.listing(game, "All", true).size()
+				return "[E] Open Gran's Pattern Book (%d ready)%s" % [n, again]
 			var i: int = game.selected_recipe
 			if game.owned_once_recipes().has(i):
 				i = game.cycle_recipe(1)
@@ -93,6 +142,9 @@ func interact(game: GameState) -> void:
 			else:
 				game.say("Honest Hank: \"That's $%d. You have... lint.\"" % Car.PRICE)
 		Kind.WORKBENCH:
+			if _book() != null:
+				_book().open(game, self)
+				return
 			var i: int = game.selected_recipe
 			if game.craft(i):
 				game.say("Clunk! Made %s. It is mostly straight." % GameState.RECIPES[i]["name"])

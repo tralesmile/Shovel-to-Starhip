@@ -404,6 +404,7 @@ var time_of_day: float = START_TIME
 var current_tool: int = Tool.HOE
 var best_swing_leap := 0.0   ## furthest jump off a rope swing (m)
 var selected_recipe: int = 0         ## workbench picker choice (not saved)
+var pinned_recipe := ""              ## recipe id pinned to the HUD from the Pattern Book (saved)
 var selected_crop: String = "turnip"   ## which seed the Seeds tool plants
 var clock_running: bool = true
 var total_earned: int = 0
@@ -1119,6 +1120,7 @@ func to_dict() -> Dictionary:
 		world[str(node.name)] = node.to_dict()
 	return {
 		"version": 1,
+		"pinned_recipe": pinned_recipe,
 		"money": money,
 		"inventory": inventory,
 		"built": built.duplicate(true),
@@ -1260,6 +1262,7 @@ func from_dict(data: Dictionary) -> void:
 			parcels.append({"from": str(pc["from"]), "items": got})
 	talking = false
 	map_open = false
+	pinned_recipe = str(data.get("pinned_recipe", ""))
 	map_seen = MapRules.decode(str(data.get("map_seen", "")))
 	map_found = []
 	for id in data.get("map_found", []):
