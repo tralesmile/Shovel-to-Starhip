@@ -24,6 +24,7 @@ var _warned := false
 var cosy_meter := 0.0   ## 0..1, fills beside a lit smoke-free hearth; full = the Cosy buff
 var cosy_comfort := 0   ## comfort of the room you are warming up in
 var _cosy_pulse := 0.0
+var cats := {}          ## fire slot key -> HearthCat curled on the rug by that fire
 
 
 func _process(delta: float) -> void:
@@ -51,6 +52,7 @@ func tick(delta: float, pl: Node3D) -> void:
 			if HearthRules.chokes(r["level"], head):
 				worst = maxf(worst, r["level"])
 	_cough(delta, pl, worst)
+	_house_cats()
 	_cosy(delta, pl)
 	_warm_rugs(delta)
 	_update_plumes()
@@ -89,7 +91,7 @@ func _survey(items: Dictionary) -> void:
 		var old: Dictionary = rooms.get(key, {})
 		var entry := {"piece": piece, "spot": spot, "level": float(old.get("level", 0.0)), "cells": room["cells"], "leak": room["leak"],
 			"flued": HearthRules.flued(items, it["x"], it["z"], it["l"]), "y": piece.position.y, "l": int(it["l"]), "sheets": old.get("sheets", []),
-			"comfort": CosyRules.comfort(_styles_near(items, it))}
+			"comfort": CosyRules.comfort(_styles_near(items, it)), "rug": _rug_near(items, it)}
 		if old.get("cells", []) != entry["cells"]:
 			_free_sheets(entry)
 		spot.flue_draws = entry["flued"]
@@ -330,7 +332,8 @@ func _cosy(delta: float, pl: Node3D) -> void:
 			best = r
 	var warm_now := not best.is_empty() and pl.get("vehicle") == null
 	if warm_now:
-		cosy_comfort = int(best["comfort"])
+		var key_of = rooms.find_key(best)
+		cosy_comfort = HearthCat.comfort_with_cat(int(best["comfort"]), cats.has(key_of) and is_instance_valid(cats[key_of]))
 	var raining := Weather.is_wet(game.weather())
 	var rate := CosyRules.fill_rate(cosy_comfort, raining, pl.get("crouching") == true)
 	var before := cosy_meter
@@ -370,3 +373,43 @@ func _warm_rugs(delta: float) -> void:
 		var top := piece.find_child("RugTop", true, false) as MeshInstance3D
 		if top != null and top.material_override is ShaderMaterial:
 			(top.material_override as ShaderMaterial).set_shader_parameter("warmth", best)
+
+
+## The nearest rug on the fire's storey within reach of it (a Node3D) or null.
+func _rug_near(items: Dictionary, fire: Dictionary) -> Node3D:
+	var best: Node3D = null
+	var bd := CosyRules.REACH
+	for key in items:
+		var it: Dictionary = items[key]
+		if int(it["l"]) != int(fire["l"]) or str(it.get("style", "")) != "rug" or not world.pieces.has(key):
+			continue
+		var d := Vector2(it["x"] - fire["x"], it["z"] - fire["z"]).length()
+		if d <= bd and is_instance_valid(world.pieces[key]):
+			bd = d
+			best = world.pieces[key]
+	return best
+
+
+## Gran's tabby moves onto the rug of any lit hearth and leaves when the fire dies or the rug goes.
+func _house_cats() -> void:
+	for key in rooms:
+		var r: Dictionary = rooms[key]
+		var rug = r.get("rug")
+		var want: bool = is_instance_valid(r["spot"]) and rug != null and is_instance_valid(rug) and HearthCat.lives_here(r["spot"].is_lit(), true)
+		var cat = cats.get(key)
+		if want and (cat == null or not is_instance_valid(cat)):
+			cat = HearthCat.new()
+			cat.name = "HearthCat"
+			add_child(cat)
+			cat.global_position = (rug as Node3D).global_position + Vector3(0.15, 0.12, 0.0)
+			cat.rotation.y = 0.6
+			cats[key] = cat
+		elif not want and cat != null:
+			if is_instance_valid(cat):
+				cat.queue_free()
+			cats.erase(key)
+	for key2 in cats.keys():
+		if not rooms.has(key2):
+			if is_instance_valid(cats[key2]):
+				cats[key2].queue_free()
+			cats.erase(key2)

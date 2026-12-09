@@ -426,6 +426,8 @@ func _free_log() -> void:
 	var side := ax.cross(Vector3.UP).normalized()
 	lg.global_transform = Transform3D(Basis(side, PI * 0.5), tip + Vector3(0, 0.25, 0))   # lies along the trunk
 	lg.pop(ax * 1.4)
+	FX.float_text(self, tip + Vector3(0, 1.4, 0), "+1 %s" % game.item_name("wood"))
+	FX.shock_ring(self, tip, Color(0.62, 0.52, 0.38), 2.2, 0.45)
 	FX.burst(self, tip - ax * SECTION * 0.5, Color(0.9, 0.78, 0.5), 16, 0.06, 2.6, -5.0, "sphere", 120.0)
 	sections -= 1
 	if sections <= 0:

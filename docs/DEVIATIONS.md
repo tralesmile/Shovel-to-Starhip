@@ -163,3 +163,4 @@ Format: `- YYYY-MM-DD HH:MM | what happened | what was done instead | follow-up 
 
 - 2026-12-09 (run 85): no "make things" item this run (time spent on Godot setup and the global wind shader uniform); pets-on-rug stays unchecked in the PLAN backlog. Also added a [shader_globals] section to project.godot for wind_dir.
 - 2026-12-09 | run 86: both WebSearches returned links only. Screenshot `--only=r1` collided with the racing block, so the new shot is `--only=rg`; two framings failed to show the ring clearly (tree in the way), left unverified by eye. No make-things item this run (pets-on-rug deferred a third time) because screenshot hangs cost the time.
+- 2026-12-09 | run 87: both WebSearches returned links only. Godot re-downloaded with curl. The haze ring shader compiles and runs but `--only=rg` framing (trees in the way) again shows no ring by eye, so its look is unverified. Pets-on-rug was done with a new cat (no pet existed).

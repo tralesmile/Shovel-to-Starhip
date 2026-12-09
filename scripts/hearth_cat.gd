@@ -1,0 +1,152 @@
+class_name HearthCat
+extends Node3D
+## Gran's old tabby, who turns up the moment there is a lit hearth with a rug in front of it.
+## She curls on the rug and breathes; walk close and she lifts her head, stretches and purrs, then
+## flops back down once you leave her be. A purring cat is worth one more comfort in the room.
+
+const WAKE_DIST := 1.7
+const SETTLE_SECS := 4.0
+const STRETCH_SECS := 1.6
+const CAT_COMFORT := 1
+const FUR := Color(0.86, 0.55, 0.28)
+const STRIPE := Color(0.55, 0.3, 0.14)
+const BELLY := Color(0.96, 0.9, 0.8)
+
+enum Mode { CURLED, STRETCH, SITTING }
+
+var mode: int = Mode.CURLED
+var mode_t := 0.0
+var _body: Node3D
+var _head: Node3D
+var _tail: Node3D
+var _zzz_t := 2.0
+var _t := 0.0
+
+
+## Pure (tested): she lives where a lit fire has a rug within reach.
+static func lives_here(lit: bool, rug_near: bool) -> bool:
+	return lit and rug_near
+
+
+## Pure (tested): the next mode from this one, the time spent in it and how far the farmer is.
+static func next_mode(mode_now: int, t_in: float, dist: float) -> int:
+	if dist < WAKE_DIST:
+		return Mode.STRETCH if mode_now == Mode.CURLED else (Mode.SITTING if mode_now == Mode.STRETCH and t_in > STRETCH_SECS else mode_now)
+	if mode_now == Mode.STRETCH:
+		return Mode.SITTING if t_in > STRETCH_SECS else Mode.STRETCH
+	if mode_now == Mode.SITTING and t_in > SETTLE_SECS:
+		return Mode.CURLED
+	return mode_now
+
+
+## Pure (tested): comfort of a room once the cat is counted in.
+static func comfort_with_cat(base: int, has_cat: bool) -> int:
+	return mini(base + (CAT_COMFORT if has_cat else 0), CosyRules.MAX_COMFORT)
+
+
+## Pure (tested): breathing scale (a slow rise and fall, quicker when awake).
+static func breath(t: float, awake: bool) -> float:
+	return 1.0 + (0.045 if not awake else 0.025) * sin(t * (2.2 if not awake else 3.4))
+
+
+func _ready() -> void:
+	_build()
+
+
+func _mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.95
+	return m
+
+
+func _blob(parent: Node3D, mesh: Mesh, c: Color, pos: Vector3, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(c)
+	mi.position = pos
+	mi.scale = scl
+	parent.add_child(mi)
+	return mi
+
+
+func _build() -> void:
+	_body = Node3D.new()
+	add_child(_body)
+	var s := SphereMesh.new()
+	s.radius = 0.5
+	s.height = 1.0
+	s.radial_segments = 14
+	s.rings = 8
+	_blob(_body, s, FUR, Vector3(0, 0.16, 0), Vector3(0.46, 0.3, 0.58))
+	_blob(_body, s, BELLY, Vector3(0.0, 0.1, 0.12), Vector3(0.3, 0.14, 0.34))
+	for i in 3:
+		_blob(_body, s, STRIPE, Vector3(0, 0.3 - i * 0.002, -0.12 + i * 0.12), Vector3(0.36, 0.03, 0.07))
+	_head = Node3D.new()
+	_head.position = Vector3(0.0, 0.2, 0.3)
+	_body.add_child(_head)
+	_blob(_head, s, FUR, Vector3.ZERO, Vector3(0.28, 0.25, 0.26))
+	var ear := CylinderMesh.new()
+	ear.top_radius = 0.0
+	ear.bottom_radius = 0.06
+	ear.height = 0.12
+	ear.radial_segments = 4
+	for sgn in [-1.0, 1.0]:
+		_blob(_head, ear, FUR, Vector3(0.09 * sgn, 0.13, -0.02))
+		var eye := _blob(_head, s, Color(0.1, 0.1, 0.1), Vector3(0.065 * sgn, 0.03, 0.115), Vector3(0.05, 0.02, 0.03))
+		eye.name = "Eye"
+	_blob(_head, s, Color(0.95, 0.6, 0.62), Vector3(0, -0.02, 0.13), Vector3(0.04, 0.03, 0.03))
+	_tail = Node3D.new()
+	_tail.position = Vector3(0.0, 0.12, -0.26)
+	_body.add_child(_tail)
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.045
+	cap.height = 0.5
+	var tl := _blob(_tail, cap, FUR, Vector3(0.14, 0.0, 0.0))
+	tl.rotation = Vector3(0, 0, PI * 0.5)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	mode_t += delta
+	var pl := get_tree().get_first_node_in_group("player") as Node3D if is_inside_tree() else null
+	var d := global_position.distance_to(pl.global_position) if pl != null else 99.0
+	var nm := next_mode(mode, mode_t, d)
+	if nm != mode:
+		mode = nm
+		mode_t = 0.0
+		if mode == Mode.STRETCH:
+			Sfx.play_on(self, "blip", 1.7)
+	pose(delta, d, pl)
+
+
+func pose(delta: float, dist: float, pl: Node3D) -> void:
+	var awake := mode != Mode.CURLED
+	var k := 1.0 - exp(-8.0 * delta)
+	var br := breath(_t, awake)
+	var stretch := 0.0
+	if mode == Mode.STRETCH:
+		stretch = sin(clampf(mode_t / STRETCH_SECS, 0.0, 1.0) * PI)   # arches up and back
+	var target_sc := Vector3(1.0 - 0.1 * stretch, br, 1.0 + 0.3 * stretch)
+	if mode == Mode.SITTING:
+		target_sc = Vector3(0.9, 1.5 * br, 0.95)
+	_body.scale = _body.scale.lerp(target_sc, k)
+	var head_up := 0.0 if mode == Mode.CURLED else (0.14 if mode == Mode.SITTING else 0.1)
+	_head.position.y = lerpf(_head.position.y, 0.2 + head_up, k)
+	if pl != null and awake:
+		var to := pl.global_position - global_position
+		var yaw := atan2(to.x, to.z) - global_rotation.y
+		_head.rotation.y = lerp_angle(_head.rotation.y, clampf(wrapf(yaw, -PI, PI), -1.0, 1.0), k)
+	else:
+		_head.rotation.y = lerp_angle(_head.rotation.y, 0.0, k)
+	_tail.rotation.y = sin(_t * (4.0 if awake else 0.9)) * (0.5 if awake else 0.12)
+	for e in _head.get_children():
+		if e.name.begins_with("Eye"):
+			(e as Node3D).scale.y = 0.2 if mode == Mode.CURLED else 1.0   # eyes shut while curled
+	if mode == Mode.CURLED:
+		_zzz_t -= delta
+		if _zzz_t <= 0.0:
+			_zzz_t = 3.2
+			FX.float_text(self, global_position + Vector3(0, 0.7, 0), "z z", Color(0.8, 0.85, 1.0))
+	elif mode == Mode.SITTING and fmod(_t, 2.6) < delta:
+		FX.float_text(self, global_position + Vector3(0, 0.9, 0), "mrrp", Color(1.0, 0.9, 0.7))

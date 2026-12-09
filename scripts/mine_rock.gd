@@ -448,16 +448,7 @@ func _burst_apart(toward: Vector3, punch: float) -> void:
 func _shout(text: String) -> void:
 	if not is_inside_tree():
 		return
-	var l := Art.label(text, 70, Color(1.0, 0.85, 0.3))
-	l.no_depth_test = true
-	get_parent().add_child(l)
-	l.global_position = global_position + Vector3(0, 1.9, 0)
-	l.scale = Vector3.ONE * 0.3
-	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(l, "global_position", l.global_position + Vector3(0, 0.8, 0), 0.7)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN)
-	tw.tween_callback(l.queue_free)
+	FX.float_text(self, global_position + Vector3(0, 1.9, 0), text)
 
 
 func _spawn_chunks(game: GameState, bonus: Array = []) -> void:

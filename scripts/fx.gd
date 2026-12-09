@@ -596,31 +596,54 @@ static func bounce_voice(item_id: String, impact: float) -> Dictionary:
 	return {"ring": ringing, "pitch": base + clampf(impact, 0.0, 12.0) * 0.015, "gain": clampf(impact / 6.0, 0.25, 1.0)}
 
 
-## A flat ring of dust and light that spreads along the ground from an impact (rock break, tree thud).
+## Pure (tested): how far along (0..1) a ring is, for the shader's `t`.
+static func ring_progress(age: float, life: float) -> float:
+	return clampf(age / maxf(life, 0.01), 0.0, 1.0)
+
+
+## A word that pops over a spot and floats off (loot tallies for rocks and trees).
+static func float_text(parent: Node, pos: Vector3, text: String, color: Color = Color(1.0, 0.85, 0.3)) -> void:
+	if parent == null or not parent.is_inside_tree() or text == "":
+		return
+	var host: Node = parent.get_tree().current_scene
+	if host == null:
+		return
+	var l := Art.label(text, 70, color)
+	l.no_depth_test = true
+	host.add_child(l)
+	l.global_position = pos
+	l.scale = Vector3.ONE * 0.3
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "global_position", pos + Vector3(0, 0.8, 0), 0.7)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN)
+	tw.tween_callback(l.queue_free)
+
+
+const SHOCK_SHADER := preload("res://scripts/shaders/shock_ring.gdshader")
+
+
+## A flat ring that spreads along the ground from an impact (rock break, tree thud): a refracting
+## shader band (the ground behind it ripples like heat haze) over a faint dust tint.
 static func shock_ring(parent: Node, pos: Vector3, color: Color, radius: float = 3.0, life: float = 0.5) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
 	var host: Node = parent.get_tree().current_scene
 	if host == null:
 		return
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(color.r, color.g, color.b, 0.55)
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := ShaderMaterial.new()
+	m.shader = SHOCK_SHADER
+	m.set_shader_parameter("tint", color)
 	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.42
-	tm.outer_radius = 0.5
-	tm.rings = 16
-	tm.ring_segments = 4
-	tm.material = m
-	ring.mesh = tm
-	ring.scale = Vector3(0.3, 0.25, 0.3)
+	var q := QuadMesh.new()
+	q.size = Vector2(2.0, 2.0)
+	q.orientation = PlaneMesh.FACE_Y
+	q.material = m
+	ring.mesh = q
+	ring.scale = Vector3(radius, 1.0, radius)
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	host.add_child(ring)
-	ring.global_position = Vector3(pos.x, pos.y + 0.06, pos.z)
-	var tw := ring.create_tween().set_parallel(true)
-	tw.tween_property(ring, "scale", Vector3(radius, 0.6, radius), life).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.tween_property(m, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(ring.queue_free)
+	ring.global_position = Vector3(pos.x, pos.y + 0.08, pos.z)
+	var tw := ring.create_tween()
+	tw.tween_method(func(a: float): m.set_shader_parameter("t", a), 0.0, 1.0, life)
+	tw.tween_callback(ring.queue_free)
