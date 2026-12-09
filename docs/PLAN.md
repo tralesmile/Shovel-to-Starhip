@@ -669,3 +669,8 @@ Weakest part vs Valheim/Terraria: fires ignored the weather, so shelter never ma
 - Weakest part vs Core Keeper/Stardew/Palworld: every animal was a still thing you press [E] on or that follows you; none had to be handled. Herding games (Herdling, Shepherd Tales) make your position the controller.
 - [x] APPLIED run 71: position-based herding (flight zone, bolt on sprint, panic spreads, cohesion toward mates), funnel paddock, Core Keeper-style penned cattle that produce more. Sources: https://store.epicgames.com/news/herdling-earn-your-herding-license-with-our-beginner-s-guide | https://jwho303.itch.io/shepherd-tales | https://www.gameskinny.com/tips/core-keeper-how-to-move-and-feed-cattle/ | https://gamedeveloper.com/design/creating-realistic-swarms---boid-movement | https://en.bioerrorlog.work/entry/boids-flocking-godot
 - [ ] Calves bred from two well-fed cows, cows in the Hay Silo's feed routine, a herding dog, butter churn you pump by hand (instead of the workbench), cow gifts/friendship hearts, a stampede through the market stalls.
+
+### Research backlog 2026-12-09 (run 88; links only)
+Weakest part vs Valheim/Core Keeper: a felled tree did not say what it would give. Sources: https://pcgamer.com/uk/chopping-down-trees-in-survival-games-ranked-from-worst-to-least-worst | https://docs.godotengine.org/en/4.4/tutorials/3d/particles/collision.html | https://godotshaders.com/shader/wind-driven-falling-particles-leaves-petals-feathers/
+- [x] APPLIED run 88: TIMBER tally on whole-tree fell, stump splinters, hearth cat follows you.
+- [ ] Particle-collision leaf litter that settles on the ground, cat sits on the bed, painted rugs.

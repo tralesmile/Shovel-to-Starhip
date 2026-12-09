@@ -536,6 +536,8 @@ func _fall(game: GameState, forced_dir: Vector3 = Vector3.ZERO) -> void:
 	_trunk.add_child(last)
 	Sfx.play_on(self, "crack", 0.7)
 	Sfx.play_on(self, "creak", 0.55)
+	# Splinters spit out of the stump as the last fibres give.
+	FX.burst(self, global_position + Vector3(0, 0.5, 0), Color(0.72, 0.52, 0.3), FX.crack_splinters(_size), 0.07, 3.2, -9.0, "box")
 	var tw := create_tween()
 	tw.tween_method(func(a: float): _trunk.basis = Basis(axis, creak_angle(a)), 0.0, 1.0, CREAK)
 	tw.tween_callback(func():
@@ -546,6 +548,7 @@ func _fall(game: GameState, forced_dir: Vector3 = Vector3.ZERO) -> void:
 		game.shake.emit(FX.fall_shake(dist))
 		_crush(game, dir)
 		_knock_neighbours(game, dir)
+		FX.float_text(self, global_position + dir * 2.0 + Vector3(0, 1.6, 0), FX.fell_tally(WOOD_DROP, game.item_name("wood")))
 		FX.shock_ring(self, global_position + dir * 2.8, Color(0.62, 0.55, 0.4), 4.0 + _size, 0.6)
 		FX.burst(self, global_position + dir * 2.5 + Vector3(0, 0.3, 0), Color(0.45, 0.62, 0.25), 24, 0.16, 4.0, -6.0)
 		FX.burst(self, global_position + dir * 2.5 + Vector3(0, 0.2, 0), Color(0.75, 0.68, 0.55), 16, 0.2, 2.0, -2.0, "sphere")

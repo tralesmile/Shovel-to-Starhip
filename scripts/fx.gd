@@ -588,6 +588,18 @@ static func drop_tally(drops: Array, names: Dictionary) -> String:
 	return "  ".join(parts)
 
 
+## Pure (tested): the word that pops when a whole tree hits the ground: how many logs it will give.
+static func fell_tally(logs: int, wood_name: String = "Log") -> String:
+	if logs <= 0:
+		return "TIMBER!"
+	return "TIMBER!  %d %s%s to cut" % [logs, wood_name, "" if logs == 1 else "s"]
+
+
+## Pure (tested): splinters thrown when the last fibres crack, more for a fatter tree. Returns count.
+static func crack_splinters(size: float) -> int:
+	return clampi(int(round(6.0 + size * 3.0)), 6, 24)
+
+
 ## Pure (tested): pitch for the bounce sound of a falling pick-up: hard stuff rings (ore, gems),
 ## soft stuff thuds, and each smaller bounce is a little higher and quieter. Returns pitch and volume scale.
 static func bounce_voice(item_id: String, impact: float) -> Dictionary:

@@ -8,6 +8,9 @@ const WAKE_DIST := 1.7
 const SETTLE_SECS := 4.0
 const STRETCH_SECS := 1.6
 const CAT_COMFORT := 1
+const FOLLOW_SEE := 7.0
+const FOLLOW_GAP := 1.3
+const LEASH := 4.5
 const FUR := Color(0.86, 0.55, 0.28)
 const STRIPE := Color(0.55, 0.3, 0.14)
 const BELLY := Color(0.96, 0.9, 0.8)
@@ -21,6 +24,8 @@ var _head: Node3D
 var _tail: Node3D
 var _zzz_t := 2.0
 var _t := 0.0
+var _home := Vector3.ZERO
+var walking := false
 
 
 ## Pure (tested): she lives where a lit fire has a rug within reach.
@@ -49,7 +54,32 @@ static func breath(t: float, awake: bool) -> float:
 	return 1.0 + (0.045 if not awake else 0.025) * sin(t * (2.2 if not awake else 3.4))
 
 
+## Pure (tested): where the cat trots to. Within her leash of the rug she pads after a farmer who
+## is close but not petting-close; farther away (or in reach) she heads home / stays put.
+## Stops FOLLOW_GAP short of the farmer so she never trips them.
+static func follow_target(home: Vector3, cat: Vector3, player: Vector3) -> Vector3:
+	var d_pl := cat.distance_to(player)
+	var d_home_pl := home.distance_to(player)
+	if d_home_pl > FOLLOW_SEE or d_home_pl > LEASH + FOLLOW_SEE * 0.5:
+		return home
+	if d_pl <= FOLLOW_GAP:
+		return cat
+	var want := cat + (player - cat).normalized() * (d_pl - FOLLOW_GAP)
+	var off := want - home
+	off.y = 0.0
+	if off.length() > LEASH:
+		want = home + off.normalized() * LEASH
+	want.y = home.y
+	return want
+
+
+## Pure (tested): pace of her walk, a trot while the farmer is moving off, a stroll near home.
+static func walk_speed(dist_to_target: float) -> float:
+	return clampf(0.6 + dist_to_target * 0.8, 0.6, 2.6)
+
+
 func _ready() -> void:
+	_home = global_position
 	_build()
 
 
@@ -117,7 +147,25 @@ func _process(delta: float) -> void:
 		mode_t = 0.0
 		if mode == Mode.STRETCH:
 			Sfx.play_on(self, "blip", 1.7)
+	_walk(delta, pl)
 	pose(delta, d, pl)
+
+
+func _walk(delta: float, pl: Node3D) -> void:
+	if mode == Mode.CURLED or mode == Mode.STRETCH or pl == null:
+		walking = false
+		return
+	# Only once she is up and sitting does she pad after you.
+	var tgt := follow_target(_home, global_position, pl.global_position)
+	var dv := tgt - global_position
+	dv.y = 0.0
+	walking = dv.length() > 0.08
+	if not walking:
+		return
+	mode_t = 0.0   # busy: she does not curl up mid-stroll
+	var step := minf(walk_speed(dv.length()) * delta, dv.length())
+	global_position += dv.normalized() * step
+	rotation.y = lerp_angle(rotation.y, atan2(dv.x, dv.z), 1.0 - exp(-8.0 * delta))
 
 
 func pose(delta: float, dist: float, pl: Node3D) -> void:
@@ -139,6 +187,10 @@ func pose(delta: float, dist: float, pl: Node3D) -> void:
 		_head.rotation.y = lerp_angle(_head.rotation.y, clampf(wrapf(yaw, -PI, PI), -1.0, 1.0), k)
 	else:
 		_head.rotation.y = lerp_angle(_head.rotation.y, 0.0, k)
+	if walking:   # trot: body bobs, tail up
+		_body.position.y = absf(sin(_t * 12.0)) * 0.03
+	else:
+		_body.position.y = lerpf(_body.position.y, 0.0, k)
 	_tail.rotation.y = sin(_t * (4.0 if awake else 0.9)) * (0.5 if awake else 0.12)
 	for e in _head.get_children():
 		if e.name.begins_with("Eye"):
