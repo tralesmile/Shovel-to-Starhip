@@ -1154,7 +1154,10 @@ func _physics_process(delta: float) -> void:
 	if pl == null:
 		return
 	var to := pl.global_position + Vector3(0, 0.8, 0) - global_position
-	var st := state_for(to.length(), age, GameState.magnet_range(game.count("magnet_gloves") > 0 if game != null else false, game.count("loot_vacuum") > 0 if game != null else false) * (FoodBuffs.magnet_mult(game.buffs) if game != null else 1.0))
+	var basket := pl.get("bike") as Bicycle   # duck-typed: no hard link to the player script
+	if basket != null and not basket.has_basket():
+		basket = null
+	var st := state_for(to.length(), age, GameState.magnet_range(game.count("magnet_gloves") > 0 if game != null else false, game.count("loot_vacuum") > 0 if game != null else false) * (FoodBuffs.magnet_mult(game.buffs) if game != null else 1.0) + (Bicycle.BASKET_REACH if basket != null else 0.0))
 	# Axe in hand: loose logs stay put so you can chop them into planks (walk over one to take it whole).
 	if st == "magnet" and wants_chop(item_id, game.current_tool if game != null else -1):
 		st = "idle"
@@ -1162,11 +1165,15 @@ func _physics_process(delta: float) -> void:
 		st = "idle"
 	match st:
 		"collect":
+			if basket != null:
+				basket.catch_in_basket(item_id, global_position)
 			collect()
 		"magnet":
 			_magnet = true
 			gravity_scale = 0.0
-			linear_velocity = linear_velocity.lerp(to.normalized() * 7.0, min(1.0, delta * 10.0))
+			# a basket has to chase a bicycle, so goods fly after it faster than you ride
+			var pull := 7.0 if basket == null else 7.0 + absf(float(pl.get("bike_speed")))
+			linear_velocity = linear_velocity.lerp(to.normalized() * pull, min(1.0, delta * 10.0))
 		_:
 			if _magnet:
 				_magnet = false

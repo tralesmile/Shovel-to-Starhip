@@ -39,7 +39,7 @@ Treasure: bottle at the pond, [M] map, tool 1 twice = Shovel.
 {world_map}  Gran's map (click to pin). Old Whirligig: grab a sail; craft Zip Posts.
 Bow: craft it; tool 7 twice. Hold {use}, release to shoot. Follow hoofprints.
 Deer: sneak up from downwind, move while heads are down. Craft turnip bait; crouch in the wallow for mud.
-Riding: {interact_click} headbutts. {whistle} blows the Goat Whistle.
+Riding: {interact_click} headbutts. {whistle} blows the Goat Whistle. Bicycle: hold + release {jump} hops, {crouch} wheelies.
 Heists: sneak to see sight cones. {throw_decoy} throws a Squeaky Chicken.
 Neighbours: {interact} chats; a daily gift and favour (see the roadside board) win hearts.
 

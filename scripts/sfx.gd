@@ -9,6 +9,7 @@ const KINDS := {
 	"buzz": [215.0, 245.0, 0.24, 0.22],
 	"jingle": [2350.0, 2290.0, 0.16, 0.03],
 	"coin": [880.0, 1320.0, 0.18, 0.0],
+	"tring": [2150.0, 2120.0, 0.5, 0.02],
 	"blip": [520.0, 640.0, 0.07, 0.0],
 	"thud": [120.0, 45.0, 0.22, 0.25],
 	"spend": [660.0, 330.0, 0.14, 0.0],
@@ -293,7 +294,7 @@ static func play_on(node: Node, kind: String, pitch_mult: float = 1.0) -> void:
 func _process(delta: float) -> void:
 	var pl := get_tree().get_first_node_in_group("player")
 	_update_engine(pl)
-	if pl == null or not (pl is CharacterBody3D) or pl.get("vehicle") != null or pl.get("soapbox") != null:
+	if pl == null or not (pl is CharacterBody3D) or pl.get("vehicle") != null or pl.get("soapbox") != null or pl.get("bike") != null:
 		return
 	var flat := Vector2(pl.velocity.x, pl.velocity.z).length()
 	if pl.is_on_floor() and flat > 1.0:
@@ -321,6 +322,9 @@ static func make(kind: String) -> AudioStreamWAV:
 		if kind == "honk":
 			tone = clampf(tone * 3.0 + 0.45 * sin(phase * 2.02) + 0.3 * sin(phase * 3.0), -1.0, 1.0)   # brassy and rude
 			env = minf(1.0, t * 25.0) * minf(1.0, (1.0 - t) * 6.0) * 0.75
+		if kind == "tring":
+			tone = tone * 0.7 + 0.3 * sin(phase * 1.5)
+			env *= 0.35 + 0.65 * absf(sin(t * 44.0))   # the hammer rattling round the bell
 		var s := (tone * (1.0 - float(p[3])) + rng.randf_range(-1, 1) * float(p[3])) * env * 0.6
 		data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 32767.0))
 	var w := AudioStreamWAV.new()

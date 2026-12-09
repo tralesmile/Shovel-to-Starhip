@@ -137,6 +137,11 @@ const ITEMS := {
 	"barrow_boards": {"name": "Barrow Sideboards", "buy": 0, "sell": 0},
 	"barrow_spring": {"name": "Sprung Barrow Wheel", "buy": 0, "sell": 0},
 	"goat_cart": {"name": "Goat Cart", "buy": 0, "sell": 0},
+	"bicycle": {"name": "Gran's Bone-Shaker", "buy": 0, "sell": 0},
+	"bike_basket": {"name": "Wicker Basket", "buy": 0, "sell": 0},
+	"bike_card": {"name": "Spoke Clacker Card", "buy": 0, "sell": 0},
+	"bike_wings": {"name": "Cardboard Wings", "buy": 0, "sell": 0},
+	"kicker_ramp": {"name": "Kicker Ramp", "buy": 0, "sell": 0},
 	"cart_rails": {"name": "Cart Harvest Rails", "buy": 0, "sell": 0},
 	"cart_net": {"name": "Cart Rope Net", "buy": 0, "sell": 0},
 	"crusher_jaws": {"name": "Muncher Iron Jaws", "buy": 0, "sell": 0},
@@ -307,6 +312,11 @@ const RECIPES := [
 	{"id": "goat_whistle", "name": "Goat Whistle", "in": {"wood": 3, "sunmint": 1}, "out": {"goat_whistle": 1}, "once": true},
 	{"id": "barrow_boards", "name": "Barrow Sideboards", "in": {"plank": 4, "hay": 2}, "out": {"barrow_boards": 1}, "once": true},
 	{"id": "barrow_spring", "name": "Sprung Barrow Wheel", "in": {"copper_ingot": 2, "hay": 3}, "out": {"barrow_spring": 1}, "once": true},
+	{"id": "bicycle", "name": "Gran's Bone-Shaker (a bicycle)", "in": {"plank": 3, "copper_ingot": 2, "hay": 2}, "out": {"bicycle": 1}, "once": true},
+	{"id": "bike_basket", "name": "Wicker Basket (bike scoops up goods)", "in": {"hay": 5, "plank": 1}, "out": {"bike_basket": 1}, "once": true},
+	{"id": "bike_card", "name": "Spoke Clacker Card (CLACK CLACK)", "in": {"plank": 1, "sunmint": 1}, "out": {"bike_card": 1}, "once": true},
+	{"id": "bike_wings", "name": "Cardboard Wings (hold hop to glide)", "in": {"plank": 4, "rabbit_pelt": 2}, "out": {"bike_wings": 1}, "once": true},
+	{"id": "kicker_ramp", "name": "Kicker Ramp", "in": {"plank": 3}, "out": {"kicker_ramp": 1}},
 	{"id": "goat_cart", "name": "Goat Cart", "in": {"plank": 6, "copper_ingot": 2, "hay": 3}, "out": {"goat_cart": 1}, "once": true},
 	{"id": "cart_rails", "name": "Cart Harvest Rails", "in": {"plank": 4, "copper_ingot": 1}, "out": {"cart_rails": 1}, "once": true},
 	{"id": "cart_net", "name": "Cart Rope Net", "in": {"hay": 6, "wood": 2}, "out": {"cart_net": 1}, "once": true},
@@ -346,7 +356,7 @@ const RECIPES := [
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -680,7 +690,7 @@ func drop_candidate() -> String:
 
 
 ## Items that stay in your pockets: tools, mounts, car parts and stolen loot (the law can find a chest).
-const NO_STASH := ["iron_pickaxe", "cart_spring", "cart_scoop", "copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell", "stethoscope", "tow_chain"]
+const NO_STASH := ["iron_pickaxe", "cart_spring", "cart_scoop", "copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell", "stethoscope", "tow_chain", "bicycle", "bike_basket", "bike_card", "bike_wings"]
 
 
 ## Pure (tested): can this item go in a chest?

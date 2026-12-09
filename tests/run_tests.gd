@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -54,6 +54,9 @@ func _run() -> void:
 	game.free()
 	_fresh_game()
 	check(await test_windmill_and_zip_ride() == true, "test_windmill_and_zip_ride ran to the end (no script error)")
+	game.free()
+	_fresh_game()
+	check(await test_bike_ride() == true, "test_bike_ride ran to the end (no script error)")
 	game.free()
 	_fresh_game()
 	check(await test_car_on_real_ground() == true, "test_car_on_real_ground ran to the end (no script error)")
@@ -9268,4 +9271,192 @@ func test_iron_tier() -> bool:
 	game.add_item("iron_pickaxe", 1)
 	check(MineRock.heavy_head_bonus(game, "rich", true)[0]["item"] == "copper_ore", "one extra piece with it")
 	check(MineRock.heavy_head_bonus(game, "cheese", false).is_empty(), "the Moon is unimpressed")
+	return true
+
+
+func test_bike_rules() -> bool:
+	var v := 0.0
+	for i in 600:
+		v = BikeRules.step_speed(v, 1.0, 0.0, false, 0.0, true, 0.0, 1.0, 1.0 / 60.0)
+	check(v > 6.0 and v <= BikeRules.CRUISE_TOP + 0.05, "seated pedalling cruises (%.1f)" % v)
+	var s := v
+	for i in 240:
+		s = BikeRules.step_speed(s, 1.0, 0.0, true, 0.0, true, 0.0, 1.0, 1.0 / 60.0)
+	check(s > v + 1.5, "standing on the pedals is quicker (%.1f)" % s)
+	var coast := s
+	for i in 60:
+		coast = BikeRules.step_speed(coast, 0.0, 0.0, false, 0.0, true, 0.0, 1.0, 1.0 / 60.0)
+	check(coast < s and coast > s - 2.5, "freewheeling keeps most of the speed")
+	var grass := BikeRules.step_speed(8.0, 0.0, 0.0, false, 0.0, false, 0.0, 1.0, 0.5)
+	check(grass < BikeRules.step_speed(8.0, 0.0, 0.0, false, 0.0, true, 0.0, 1.0, 0.5), "grass drags more than road")
+	check(BikeRules.step_speed(8.0, 0.0, 0.0, false, 0.0, false, 1.0, 1.0, 0.5) < grass, "mud drags more again")
+	check(BikeRules.step_speed(0.0, 0.0, 0.0, false, -0.3, true, 0.0, 1.0, 0.5) > 0.5, "rolls off down a hill")
+	check(BikeRules.step_speed(8.0, 1.0, 0.0, false, 0.3, true, 0.0, 1.0, 0.5) < 8.0, "a steep climb beats your legs")
+	check(BikeRules.step_speed(5.0, 0.0, 1.0, false, 0.0, true, 0.0, 1.0, 1.0) == 0.0, "brakes stop her")
+	check(BikeRules.step_speed(0.0, 0.0, 1.0, false, 0.0, true, 0.0, 1.0, 1.0) < -1.0, "then you can shuffle backwards")
+	check(BikeRules.turn_rate(1.0, 8.0) < 0.0 and BikeRules.turn_rate(-1.0, 8.0) > 0.0, "steers the right way")
+	check(absf(BikeRules.turn_rate(1.0, 0.0)) < 0.5 and absf(BikeRules.turn_rate(1.0, 15.0)) < absf(BikeRules.turn_rate(1.0, 4.0)), "wide arcs at speed, no spinning on the spot")
+	check(BikeRules.lean(BikeRules.turn_rate(1.0, 9.0), 9.0) > 0.2 and BikeRules.lean(0.0, 9.0) == 0.0, "leans into the bend")
+	check(BikeRules.hop_speed(1.0) > BikeRules.hop_speed(0.0), "a charged hop goes higher")
+	check(BikeRules.launch_speed(0.3) == 0.0 and BikeRules.launch_speed(2.5) > 3.0 and BikeRules.launch_speed(99.0) <= 7.5, "ramps launch, bumps do not")
+	var w := BikeRules.new_wheelie()
+	var res := ""
+	for i in 240:
+		res = BikeRules.wheelie_step(w, true, 0.0, 1.0 / 60.0)
+		if res == "over":
+			break
+	check(res == "up" and float(w["angle"]) > 0.4, "hands off the pedals she holds a wheelie")
+	for i in 120:
+		res = BikeRules.wheelie_step(w, true, 1.0, 1.0 / 60.0)
+		if res == "over":
+			break
+	check(res == "over", "greedy pedalling tips you off the back")
+	w = {"angle": 0.7, "vel": 0.0, "t": 1.0}
+	for i in 60:
+		res = BikeRules.wheelie_step(w, false, 0.0, 1.0 / 60.0)
+	check(res == "down" and float(w["angle"]) == 0.0, "let go and the front wheel lands")
+	check(BikeRules.daring_breath(0.2, 0.0) == 0.0 and BikeRules.daring_breath(1.0, 0.0) > 10.0 and BikeRules.daring_breath(0.0, 5.0) > 0.0, "showing off gets your breath back")
+	check(BikeRules.dynamo(0.0) == 0.0 and BikeRules.dynamo(20.0) == 1.0, "dynamo")
+	check(BikeRules.spoke_blur(0.5) == 0.0 and BikeRules.spoke_blur(12.0) == 1.0, "spokes blur with speed")
+	check(BikeRules.clack_interval(0.2) == 0.0 and BikeRules.clack_interval(8.0) < BikeRules.clack_interval(2.0), "card clacks faster")
+	var hip := Vector3(0, 0.52, 0)
+	var foot := Vector3(0, 0.25, 0.12)
+	var knee := BikeRules.bend_joint(hip, foot, 0.227, 0.149, Vector3(0, 0, 1))
+	check(absf(knee.distance_to(hip) - 0.227) < 0.001 and absf(knee.distance_to(foot) - 0.149) < 0.001 and knee.z > 0.06, "knee reaches the pedal, bent forward")
+	var far := BikeRules.bend_joint(hip, Vector3(0, -3, 0), 0.227, 0.149, Vector3(0, 0, 1))
+	check(absf(far.distance_to(hip) - 0.227) < 0.001, "an out of reach target just straightens the leg")
+	return true
+
+
+func test_bicycle() -> bool:
+	for id in ["bicycle", "bike_basket", "bike_card", "bike_wings", "kicker_ramp"]:
+		check(GameState.RECIPES.any(func(r): return r["id"] == id) and GameState.ITEMS.has(id), "craftable: " + id)
+		check(BookRules.chapter_of(BookRules.recipe_for(id)) == "Wheels", "in the Wheels chapter: " + id)
+	check(BuildWorld.PIECES.has("kicker_ramp") and BuildWorld.PIECE_ORDER.has("kicker_ramp"), "ramp is a build piece")
+	game.inventory.clear()
+	var b := Bicycle.new()
+	root.add_child(b)
+	b.refresh_owned(game)
+	check(not b.visible, "no bike until you build one")
+	game.add_item("bicycle", 1)
+	b.refresh_owned(game)
+	check(b.visible and not b.has_basket() and not b.has_wings(), "plain bike")
+	game.add_item("bike_basket", 1)
+	b.refresh_owned(game)
+	check(b.has_basket(), "basket bolts on")
+	for i in 9:
+		b.catch_in_basket("wood", Vector3.ZERO)
+	check(b.in_basket.size() == 6, "basket shows the last six")
+	check(b.ring() and not b.ring(), "bell, with a short breather")
+	b.best_wheelie = 12.0
+	b.park(Vector3(50, 0, 50), 1.0)
+	check(b.in_basket.is_empty(), "stepping off empties the show basket")
+	var data := b.to_dict()
+	var b2 := Bicycle.new()
+	root.add_child(b2)
+	b2.from_dict(JSON.parse_string(JSON.stringify(data)))
+	check(b2.position.distance_to(Vector3(50, 0, 50)) < 0.01 and b2.best_wheelie == 12.0, "parked spot and record saved")
+	b2.on_new_day(game)
+	check(b2.position.distance_to(Bicycle.HOME) < 0.01, "wheeled home overnight")
+	var piece := BuildPiece.new()
+	piece.piece_id = "kicker_ramp"
+	root.add_child(piece)
+	check(piece.get_children().any(func(n): return n is CollisionShape3D), "ramp is solid")
+	piece.free()
+	b.free()
+	b2.free()
+	return true
+
+
+## A real farmer on a real bike: E on, pedal with the keys, hop, take a ramp, catch a log, crash.
+func test_bike_ride() -> bool:
+	var autoload := root.get_node("Game") as GameState
+	autoload.new_game(false)
+	autoload.clock_running = false
+	var world := Node3D.new()
+	root.add_child(world)
+	var ground := StaticBody3D.new()
+	var gs := CollisionShape3D.new()
+	var gb := BoxShape3D.new()
+	gb.size = Vector3(200, 1, 200)
+	gs.shape = gb
+	gs.position = Vector3(0, -0.5, 0)
+	ground.add_child(gs)
+	world.add_child(ground)
+	for id in ["bicycle", "bike_basket", "bike_card"]:
+		autoload.add_item(id, 1)
+	var bike := Bicycle.new()
+	world.add_child(bike)
+	bike.refresh_owned(autoload)
+	bike.park(Vector3(0, 0, 0), 0.0)
+	var player = load("res://scripts/player.gd").new()
+	player.position = Vector3(0.7, 0.1, 0)
+	world.add_child(player)
+	for f in 20:
+		await physics_frame
+	check(player.mount_bike(bike) and player.bike == bike and not player.is_on_foot_and_free(), "hop on")
+	Input.action_press("move_forward")
+	for f in 120:
+		await physics_frame
+	check(player.global_position.z > 4.0 and player.bike_speed > 4.0, "W pedals away (%.1f m at %.1f)" % [player.global_position.z, player.bike_speed])
+	check(bike.global_position.distance_to(player.global_position) < 0.1, "the bike stays under you")
+	var sk: Skeleton3D = player._skeleton()
+	var knee := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("lowerleg.l")).origin)
+	check(knee.y > 0.3 and knee.y < 1.0, "knees are up on the pedals (%.2f)" % knee.y)
+	Input.action_press("jump")
+	for f in 40:
+		await physics_frame
+	Input.action_release("jump")
+	var top := 0.0
+	for f in 80:
+		await physics_frame
+		top = maxf(top, player.global_position.y)
+	check(top > 0.6 and top < 1.4 and player.is_on_floor(), "bunny hop, and down again (%.2f)" % top)
+	var log_ := WoodLog.new()
+	log_.item_id = "wood"
+	log_.game = autoload
+	world.add_child(log_)
+	log_.age = 5.0
+	log_.global_position = player.global_position + Vector3(2.5, 0.5, 3.0)
+	for f in 90:
+		await physics_frame
+		if not is_instance_valid(log_):
+			break
+	check(autoload.count("wood") == 1 and bike.in_basket == ["wood"], "a log beside the road flies into the basket (%s)" % str(bike.in_basket))
+	var ramp := BuildPiece.new()
+	ramp.piece_id = "kicker_ramp"
+	ramp.position = player.global_position + Vector3(0, 0, 8.0)
+	ramp.position.y = 0.0
+	world.add_child(ramp)
+	top = 0.0
+	for f in 150:
+		await physics_frame
+		top = maxf(top, player.global_position.y)
+	check(top > 0.85 and player.bike == bike, "the kicker ramp throws you above its lip (%.2f)" % top)
+	var wall := StaticBody3D.new()
+	var ws := CollisionShape3D.new()
+	var wb := BoxShape3D.new()
+	wb.size = Vector3(8, 3, 0.5)
+	ws.shape = wb
+	wall.add_child(ws)
+	wall.position = Vector3(player.global_position.x, 1.5, player.global_position.z + 9.0)
+	world.add_child(wall)
+	for f in 180:
+		await physics_frame
+		if player.bike == null:
+			break
+	check(player.bike == null and player.velocity.y > 0.0, "a wall at speed sends you over the bars")
+	check(bike.rider == null and bike.position.z < wall.position.z, "the bike stays where it stopped")
+	Input.action_release("move_forward")
+	for f in 90:
+		await physics_frame
+	check(player.is_on_floor() and player.is_on_foot_and_free(), "back on your feet")
+	player.global_position = bike.global_position + Vector3(0.7, 0.1, 0)
+	await physics_frame
+	player.mount_bike(bike)
+	player.global_position += Vector3(30, 0, 0)   # arrested, say
+	await physics_frame
+	await physics_frame
+	check(player.bike == null and bike.rider == null, "teleporting away leaves the bike behind")
+	world.free()
 	return true

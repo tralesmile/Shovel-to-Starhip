@@ -33,6 +33,11 @@ func _ready() -> void:
 		var slope := atan2(top, 2.0)
 		var basis := Basis(Vector3.RIGHT, -slope)
 		_add_box(Vector3(1.5, 0.12, Vector2(2.0, top).length()), Transform3D(basis, Vector3(0, top * 0.5, 0) - basis.y * 0.06))
+	elif style == "kicker":
+		# A thin tilted deck, low at the near end: ride up it and the lip throws you.
+		var slope := atan2(sz.y, sz.z)
+		var tilt := Basis(Vector3.RIGHT, -slope)
+		_add_box(Vector3(sz.x, 0.1, Vector2(sz.z, sz.y).length()), Transform3D(tilt, Vector3(0, sz.y * 0.5, 0) - tilt.y * 0.05))
 	elif style == "gate":
 		# Only the posts are solid: you push through the swinging leaf.
 		for sx in [-0.82, 0.82]:
@@ -107,6 +112,33 @@ func _ready() -> void:
 		glow.position.y = 0.92
 		glow.add_to_group("lantern")
 		_mesh.add_child(glow)
+	elif def["style"] == "kicker":
+		var rise := atan2(sz.y, sz.z)
+		var deck := Node3D.new()
+		deck.position = Vector3(0, sz.y * 0.5, 0)
+		deck.rotation.x = -rise
+		_mesh.add_child(deck)
+		var run := Vector2(sz.z, sz.y).length()
+		for k in 9:
+			var board := Art.box(Vector3(sz.x, 0.06, run / 9.0 - 0.015), c if k % 2 == 0 else c.darkened(0.12))
+			board.position = Vector3(0, -0.03, -run * 0.5 + (k + 0.5) * run / 9.0)
+			deck.add_child(board)
+		for k in 3:   # painted arrows pointing the way up
+			for s in [-1.0, 1.0]:
+				var chevron := Art.box(Vector3(0.36, 0.008, 0.08), Color(0.97, 0.93, 0.8))
+				chevron.position = Vector3(0.14 * s, 0.004, -0.55 + k * 0.5)
+				chevron.rotation.y = 0.65 * s
+				deck.add_child(chevron)
+		var lip := Art.box(Vector3(sz.x + 0.04, 0.07, 0.1), Color(0.82, 0.22, 0.16))
+		lip.position = Vector3(0, -0.025, run * 0.5 - 0.05)
+		deck.add_child(lip)
+		for sx4 in [-0.66, 0.66]:
+			var post := Art.box(Vector3(0.12, sz.y - 0.06, 0.12), c.darkened(0.3))
+			post.position = Vector3(sx4, (sz.y - 0.06) * 0.5, sz.z * 0.5 - 0.08)
+			_mesh.add_child(post)
+			var mid := Art.box(Vector3(0.1, sz.y * 0.5 - 0.04, 0.1), c.darkened(0.3))
+			mid.position = Vector3(sx4, sz.y * 0.25 - 0.02, 0)
+			_mesh.add_child(mid)
 	elif def["style"] == "bale":
 		# A fat straw block: banded, with loose stalks poking out so it reads as soft and springy.
 		var core := Art.box(Vector3(sz.x, sz.y - 0.04, sz.z), c)

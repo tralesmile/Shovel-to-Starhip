@@ -17,6 +17,7 @@ const PIECES := {
 	"wood_table": {"name": "Wood Table", "size": Vector3(1.3, 0.8, 0.9), "color": Color(0.7, 0.48, 0.28), "style": "table"},
 	"wood_chair": {"name": "Wood Chair", "size": Vector3(0.6, 0.95, 0.6), "color": Color(0.76, 0.54, 0.34), "style": "chair"},
 	"wood_bed": {"name": "Wood Bed", "size": Vector3(1.1, 0.6, 1.9), "color": Color(0.7, 0.46, 0.28), "style": "bed"},
+	"kicker_ramp": {"name": "Kicker Ramp", "size": Vector3(1.5, 0.62, 2.0), "color": Color(0.8, 0.58, 0.34), "style": "kicker"},
 	"hay_bale": {"name": "Bouncy Hay Bale", "size": Vector3(1.5, 0.7, 1.1), "color": Color(0.92, 0.76, 0.3), "style": "bale"},
 	"firefly_jar": {"name": "Firefly Jar", "size": Vector3(0.45, 1.4, 0.45), "color": Color(0.55, 0.38, 0.22), "style": "firejar"},
 	"lantern": {"name": "Lantern Post", "size": Vector3(0.3, 1.5, 0.3), "color": Color(0.3, 0.3, 0.34), "style": "lantern"},
@@ -42,7 +43,7 @@ const PIECES := {
 	"zip_tall": {"name": "Zip Post (tall)", "size": Vector3(0.34, 4.8, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 	"zip_short": {"name": "Zip Post (short)", "size": Vector3(0.34, 2.7, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "zip_tall", "zip_short"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "kicker_ramp", "zip_tall", "zip_short"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -105,7 +106,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).

@@ -25,6 +25,8 @@ static func family(id: String) -> String:
 		return "piece"
 	if id in POPS:
 		return "pickup"
+	if id in ["bicycle", "bike_basket", "bike_card", "bike_wings"]:
+		return id
 	if id.ends_with("_pickaxe"):
 		return "pickaxe"
 	if id == "copper_axe":
@@ -152,6 +154,36 @@ static func build(id: String) -> Node3D:
 				_add(root, Art.box(Vector3(0.9, 0.05, 0.05), Art.WOOD), Vector3(0, 0.54, 0.04))
 		"metal":
 			_build_metal(root, id)
+		"bicycle":
+			var teal := Color(0.1, 0.52, 0.58)
+			for x in [-0.34, 0.34]:
+				_add(root, _ring(0.26, 0.05, IRON.darkened(0.4)), Vector3(x, -0.12, 0), Vector3(PI * 0.5, 0, 0))
+				for k in 3:
+					_add(root, Art.box(Vector3(0.46, 0.012, 0.012), IRON.lightened(0.5)), Vector3(x, -0.12, 0), Vector3(0, 0, k * PI / 3.0))
+			_add(root, Art.box(Vector3(0.5, 0.05, 0.05), teal), Vector3(-0.02, 0.14, 0))
+			_add(root, Art.box(Vector3(0.46, 0.05, 0.05), teal), Vector3(-0.17, 0.0, 0), Vector3(0, 0, -0.72))
+			_add(root, Art.box(Vector3(0.44, 0.05, 0.05), teal), Vector3(0.12, 0.01, 0), Vector3(0, 0, 0.72))
+			_add(root, Art.box(Vector3(0.05, 0.42, 0.05), teal), Vector3(0.29, 0.06, 0), Vector3(0, 0, 0.22))
+			_add(root, Art.box(Vector3(0.18, 0.07, 0.1), Color(0.5, 0.27, 0.13)), Vector3(-0.25, 0.2, 0))
+			_add(root, Art.box(Vector3(0.05, 0.05, 0.34), IRON.lightened(0.4)), Vector3(0.23, 0.29, 0))
+		"bike_basket":
+			var wicker := Color(0.8, 0.6, 0.3)
+			for row in 5:
+				var col := wicker if row % 2 == 0 else wicker.darkened(0.22)
+				var w := 0.5 + row * 0.04
+				for z in [-0.2, 0.2]:
+					_add(root, Art.box(Vector3(w, 0.07, 0.04), col), Vector3(0, -0.2 + row * 0.08, z))
+				for x in [-w * 0.5, w * 0.5]:
+					_add(root, Art.box(Vector3(0.04, 0.07, 0.4), col), Vector3(x, -0.2 + row * 0.08, 0))
+			_add(root, Art.box(Vector3(0.48, 0.04, 0.4), wicker.darkened(0.3)), Vector3(0, -0.24, 0))
+		"bike_card":
+			_add(root, Art.box(Vector3(0.46, 0.66, 0.02), Color(0.97, 0.96, 0.9)), Vector3.ZERO, Vector3(0, 0, 0.14))
+			_add(root, Art.box(Vector3(0.18, 0.18, 0.03), Color(0.85, 0.15, 0.18)), Vector3.ZERO, Vector3(0, 0, 0.92))
+		"bike_wings":
+			for s in [-1.0, 1.0]:
+				for k in 3:
+					_add(root, Art.box(Vector3(0.5 - k * 0.09, 0.09, 0.03), Color(0.72, 0.55, 0.34).lightened(k * 0.08)), Vector3(s * (0.3 - k * 0.04), 0.1 - k * 0.1, 0), Vector3(0, 0, s * 0.22))
+				_add(root, Art.cylinder(0.07, 0.07, 0.02, Color(0.86, 0.2, 0.16), 12), Vector3(s * 0.42, 0.21, 0.03), Vector3(PI * 0.5, 0, 0))
 		_:
 			var paper := Color(0.78, 0.6, 0.4)
 			_add(root, Art.box(Vector3(0.62, 0.44, 0.5), paper), Vector3.ZERO)

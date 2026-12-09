@@ -39,6 +39,7 @@ var mount: Critter = null
 var held_pet: Critter = null   ## a chicken riding on your head
 var floating := false          ## chicken-parachuting right now
 var barrow: Barrow = null      ## the wheelbarrow in your hands
+var bike: Bicycle = null       ## Gran's Bone-Shaker, while you are on it
 var _barrow_bumper: CollisionShape3D
 var _push_from := Vector3.ZERO
 var hauling: FelledTrunk = null   ## a whole trunk you are dragging
@@ -607,6 +608,8 @@ func _mud_tick(delta: float) -> void:
 
 ## Sir Snortsalot got you: up and over you go. Something falls out of your pockets.
 func boar_toss(v: Vector3) -> void:
+	if bike != null:
+		leave_bike(false)   # knocked clean off
 	end_belly_slide(false)
 	_belly_w = 0.0
 	if _model != null:
@@ -671,7 +674,7 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
-	if zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
+	if zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null or bike != null:
 		return false
 	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
@@ -834,6 +837,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif deep != null:
 				deep.swing()
+			elif bike != null:
+				bike.ring()
 			elif soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
 				pass   # no accidental bail-outs
 			elif mount != null:
@@ -848,7 +853,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use()
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
+	elif bike != null and event.is_action_pressed("whistle"):
+		bike.ring()
+	elif zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null or bike != null:
 		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
 		if mount != null and _cart() != null and _cart().saddle_action(Game, mount):
@@ -878,6 +885,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## It cannot be re-collected for a couple of seconds, so you can actually leave it (e.g. to dodge the carry limit).
 ## A falling tree landed on you: shoved sideways, squashed flat, winded for a moment.
 func timber_bonk(side: Vector3) -> void:
+	if bike != null:
+		leave_bike(false)   # knocked clean off
 	if soapbox != null:
 		return
 	if barrow != null:
@@ -1105,6 +1114,8 @@ var _blast_time := 0.0
 
 ## Caught in your own blast: launched, eyebrows singed. No damage.
 func blast_knock(v: Vector3, singe: bool = true) -> void:
+	if bike != null:
+		leave_bike(false)   # knocked clean off
 	end_belly_slide(false)
 	_belly_w = 0.0
 	if _model != null:
@@ -1582,6 +1593,9 @@ func _use() -> void:
 	if deep != null:
 		deep.swing()   # no getting out of a moving cart
 		return
+	if bike != null:
+		leave_bike()
+		return
 	if gravity_scale < 1.0 and Game.current_tool == GameState.Tool.BUILD and target == null:
 		Game.say("No building permit has ever reached the Moon.")
 		return
@@ -1998,6 +2012,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if soapbox != null:
 		_ride_soapbox(delta)
+		return
+	if bike != null:
+		_ride_bike(delta)
 		return
 	if barrow != null and (not is_instance_valid(barrow) or not barrow.visible or Game.in_closet or gravity_scale < 1.0 \
 			or global_position.distance_to(_push_from) > 3.0):
@@ -3222,3 +3239,369 @@ func cart_tick(helm: Vector2, duck: bool, delta: float) -> void:
 	_model.scale.y = lerpf(_model.scale.y, 0.55 if duck else 1.0, minf(1.0, 18.0 * delta))
 	if _anim.current_animation != "Idle":
 		_anim.play("Idle", 0.15)
+
+
+# ---------------------------------------------------------------- Gran's Bone-Shaker
+
+const BIKE_SEAT := Vector3(0.0, 0.33, -0.2)   ## where the farmer's model origin sits on the frame
+var bike_speed := 0.0
+var bike_heading := 0.0
+var bike_scripted := {}        ## tests and screenshots drive with this instead of the keyboard
+var wheelie := {}
+var wheelie_m := 0.0
+var air_time := 0.0
+var _hop_charge := -1.0
+var _bike_climb := 0.0
+var _bike_air := false
+var _bike_lean := 0.0
+var _bike_pitch := 0.0
+var _bike_puff := 0.0
+var _skel: Skeleton3D
+
+
+func mount_bike(b: Bicycle) -> bool:
+	if b == null or bike != null or not b.visible or not _hang_ready():
+		return false
+	end_belly_slide(false)
+	_belly_w = 0.0
+	cancel_draw()
+	flying = false
+	_blast_time = 0.0
+	_flip = 0.0
+	bike = b
+	bike_speed = 0.0
+	bike_heading = b.heading
+	wheelie = BikeRules.new_wheelie()
+	wheelie_m = 0.0
+	air_time = 0.0
+	_hop_charge = -1.0
+	_bike_climb = 0.0
+	_bike_air = false
+	_bike_lean = 0.0
+	_bike_pitch = 0.0
+	global_position = Vector3(b.global_position.x, global_position.y, b.global_position.z)
+	_ride_from = global_position
+	velocity = Vector3.ZERO
+	skidding = false
+	in_cover = false
+	_squash = 1.0
+	_model.scale = Vector3.ONE
+	_hang_pose(true)
+	_yaw = bike_heading + PI
+	_pitch = -0.34
+	_zoom = maxf(_zoom, 7.5)
+	if _anim.has_animation("Sit_Chair_Idle"):
+		_anim.play("Sit_Chair_Idle")
+		_anim.seek(0.0, true)
+		_anim.pause()
+	b.set_rider(self)
+	_bike_place(0.0, 0.0, 0.0)
+	Sfx.play_on(self, "creak", 1.5)
+	b.ring()
+	Game.say("W pedal, Shift stand up, Space hop, C wheelie, click for the bell, E to get off.")
+	Game.hint_event.emit("drive")
+	return true
+
+
+## Step off (or be thrown off). `place` is false when something else is moving us.
+func leave_bike(place: bool = true, thrown: bool = false) -> void:
+	if bike == null:
+		return
+	var b := bike
+	bike = null
+	var fwd := Vector3(sin(bike_heading), 0, cos(bike_heading))
+	var side := Vector3(fwd.z, 0, -fwd.x)
+	_note_wheelie()
+	_skel_reset()
+	_model.transform = Transform3D(Basis(Vector3.UP, bike_heading), Vector3.ZERO)
+	_anim.play("Idle")
+	_on_tool_changed(Game.current_tool)
+	if is_instance_valid(b) and b.rider == self:   # (a loaded save may have parked it already)
+		var at := _ride_from if not place else global_position
+		var wet := Game.water_depth(at)
+		b.park(at if wet <= 0.01 else Bicycle.HOME, bike_heading)
+	if not place:
+		velocity = Vector3.ZERO
+		return
+	if thrown:
+		# Over the handlebars: keep going while the bike stops.
+		velocity = fwd * maxf(3.0, absf(bike_speed) * 0.55) + Vector3(0, 4.6, 0)
+		_blast_time = 0.6
+		_flip = TAU
+		Sfx.play_on(self, "boing", 0.75)
+		Sfx.play_on(self, "crunch", 1.3)
+		Game.shake.emit(0.4)
+		FX.hit_stop(get_tree(), 0.6)
+	else:
+		global_position += side * 0.75 + Vector3(0, 0.05, 0)
+		velocity = fwd * bike_speed * 0.4
+		_squash = 0.82
+		Sfx.play_on(self, "step", 0.8)
+	bike_speed = 0.0
+	_was_floor = false
+
+
+func _ride_bike(delta: float) -> void:
+	if not is_instance_valid(bike) or bike.rider != self or Game.in_closet or gravity_scale < 1.0 or global_position.distance_to(_ride_from) > 2.5:
+		leave_bike(false)   # teleported (arrest, launch) or the bike is gone
+		return
+	var quiet := Game.talking or Game.building or Game.map_open
+	var inp := {"pedal": 0.0, "brake": 0.0, "steer": 0.0, "sprint": false, "jump": false, "wheelie": false}
+	if not bike_scripted.is_empty():
+		inp.merge(bike_scripted, true)
+	elif not quiet:
+		inp["pedal"] = Input.get_action_strength("move_forward")
+		inp["brake"] = Input.get_action_strength("move_back")
+		inp["steer"] = Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+		inp["sprint"] = Input.is_action_pressed("sprint")
+		inp["jump"] = Input.is_action_pressed("jump")
+		inp["wheelie"] = Input.is_action_pressed("crouch")
+	bike_tick(inp, delta)
+	if bike == null:
+		return
+	if absf(bike_speed) > 1.5:
+		_yaw = lerp_angle(_yaw, bike_heading + PI, minf(1.0, (1.0 + absf(bike_speed) * 0.12) * delta))
+	var fov_want := 65.0 + clampf(absf(bike_speed) - 5.0, 0.0, 12.0) * 1.7
+	camera.fov = lerpf(camera.fov, fov_want, 4.0 * delta)
+	_update_camera(delta)
+	target = null
+
+
+## One physics step in the saddle.
+func bike_tick(inp: Dictionary, delta: float) -> void:
+	var b := bike
+	_drench_tick(delta)
+	_mud_tick(delta)
+	var pedal := float(inp["pedal"])
+	var brake := float(inp["brake"])
+	var steer := float(inp["steer"])
+	var on_floor := is_on_floor()
+	var in_wheelie := float(wheelie["angle"]) > 0.02 or bool(inp["wheelie"])
+	var sr := FX.stamina_step(stamina, bool(inp["sprint"]), pedal > 0.0, winded, delta)
+	stamina = FX.rested_stamina(stamina, sr["stamina"], Game.rested)
+	winded = sr["winded"]
+	var standing: bool = sr["sprinting"]
+	var fwd := Vector3(sin(bike_heading), 0, cos(bike_heading))
+	var here := global_position
+	var ground := Terrain.height_at(here.x, here.z)
+	var slope := 0.0
+	if on_floor and absf(here.y - ground) < 0.5:
+		var a := here + fwd * 0.9
+		var c := here - fwd * 0.9
+		slope = BikeRules.grade(Terrain.height_at(a.x, a.z), Terrain.height_at(c.x, c.z), 1.8)
+	var on_road := Sfx.surface_at(here) == "road"
+	var wet := Game.ground_wet
+	if on_floor:
+		var load_mult := FX.carry_speed_mult(Game.carry_weight(), Game.carry_free() + (15.0 if b.has_basket() else 0.0))
+		bike_speed = BikeRules.step_speed(bike_speed, pedal, brake, standing, slope, on_road, wet,
+			load_mult * FoodBuffs.speed_mult(Game.buffs), delta)
+	if Game.water_depth(here) > 0.01 or here.y < Terrain.WATER_LEVEL + 0.3:
+		bike_speed = move_toward(bike_speed, 0.0, 4.0 * delta)
+	var rate := BikeRules.turn_rate(steer, bike_speed) * (1.0 if on_floor else 0.45)
+	if float(wheelie["angle"]) > 0.15:
+		rate *= 0.4
+	bike_heading = wrapf(bike_heading + rate * delta, -PI, PI)
+	fwd = Vector3(sin(bike_heading), 0, cos(bike_heading))
+
+	# Bunny hop: hold to crouch over the bars, let go to spring.
+	var held := bool(inp["jump"])
+	if on_floor:
+		if held:
+			_hop_charge = maxf(_hop_charge, 0.0) + delta
+		elif _hop_charge >= 0.0:
+			velocity.y = BikeRules.hop_speed(_hop_charge) * (1.15 if Game.count("spring_boots") > 0 else 1.0)
+			_hop_charge = -1.0
+			on_floor = false
+			_bike_climb = 0.0
+			b.bump(-2.5)
+			Sfx.play_on(self, "swish", 1.3)
+			FX.burst(self, global_position + Vector3(0, 0.08, 0), Color(0.78, 0.7, 0.55), 7, 0.1, 1.8, -2.0, "sphere", 90.0)
+	elif not held:
+		_hop_charge = -1.0
+	if not on_floor:
+		velocity.y -= gravity * delta
+		if b.has_wings() and held and velocity.y < BikeRules.WING_FALL:
+			velocity.y = BikeRules.WING_FALL
+	velocity.x = fwd.x * bike_speed
+	velocity.z = fwd.z * bike_speed
+	var before_y := global_position.y
+	var wanted := bike_speed
+	move_and_slide()
+	_push_bodies()
+	_ride_from = global_position
+
+	var landed := is_on_floor()
+	if landed:
+		var climb := (global_position.y - before_y) / maxf(delta, 0.001)
+		_bike_climb = maxf(clampf(climb, 0.0, 4.5), _bike_climb - 7.0 * delta)   # remember the ramp over its rounded lip
+	elif not _bike_air and velocity.y <= 0.1:
+		var up := BikeRules.launch_speed(_bike_climb)
+		if up > 0.0:
+			velocity.y = up   # off the lip of the ramp
+			Sfx.play_on(self, "swish", 0.9)
+		_bike_climb = 0.0
+	if not landed:
+		air_time += delta
+		_bike_air = true
+	elif _bike_air:
+		_bike_air = false
+		_bike_land(delta)
+		if bike == null:
+			return
+
+	# Walls: a gentle nudge slows you, a proper wallop sends you over the bars.
+	if is_on_wall():
+		var n := get_wall_normal()
+		var into := -Vector3(n.x, 0, n.z).normalized().dot(fwd) * signf(wanted)
+		if into > 0.75 and absf(wanted) > BikeRules.CRASH_SPEED:
+			leave_bike(true, true)
+			Game.say("The bicycle stopped. You did not.")
+			return
+		if into > 0.3:
+			var real := get_real_velocity()
+			bike_speed = Vector2(real.x, real.z).dot(Vector2(fwd.x, fwd.z))
+			b.bump(absf(wanted - bike_speed))
+
+	# Wheelie: pull the bars, then keep her balanced with pedal and brake.
+	var pulling := bool(inp["wheelie"]) and landed and bike_speed > BikeRules.WHEELIE_MIN_SPEED
+	var res := BikeRules.wheelie_step(wheelie, pulling, pedal - brake, delta)
+	if res == "over":
+		_note_wheelie()
+		wheelie = BikeRules.new_wheelie()
+		leave_bike(true, true)
+		velocity = -fwd * 2.0 + Vector3(0, 3.5, 0)
+		Game.say("Too far! You sit down at some speed.")
+		return
+	if float(wheelie["angle"]) > 0.25:
+		wheelie_m += absf(bike_speed) * delta
+		stamina = minf(FX.STAMINA_MAX, stamina + BikeRules.daring_breath(0.0, absf(bike_speed) * delta))
+		_bike_puff -= delta
+		if _bike_puff <= 0.0:
+			_bike_puff = 0.09
+			FX.burst(self, global_position - fwd * 0.5 + Vector3(0, 0.06, 0), Color(1.0, 0.8, 0.35), 4, 0.04, 2.2, -8.0, "box", 50.0, true)
+	elif wheelie_m > 0.0 and res == "down":
+		_note_wheelie()
+		b.bump(2.0)
+		Sfx.play_on(self, "thud", 1.5)
+
+	# Skids, grass flicks and the sprint rock from side to side.
+	_bike_puff -= delta
+	var braking := brake > 0.0 and bike_speed > 5.0 and landed
+	if braking and not skidding:
+		Sfx.play_on(self, "skid", 1.2)
+	skidding = braking
+	if landed and _bike_puff <= 0.0 and (braking or absf(bike_speed) > 7.0) and not on_road:
+		_bike_puff = 0.07
+		FX.burst(self, global_position - fwd * 0.55 + Vector3(0, 0.08, 0), Color(0.5, 0.38, 0.24) if wet > 0.25 else Color(0.78, 0.7, 0.55),
+			6 if braking else 2, 0.08, 2.4 if braking else 1.2, -5.0, "box" if wet > 0.25 else "sphere", 60.0)
+	_bike_lean = lerpf(_bike_lean, BikeRules.lean(rate, bike_speed), minf(1.0, 9.0 * delta))
+	var rock := sin(b.crank_angle) * 0.1 if standing and landed else 0.0
+	var tilt := atan(slope) if landed else clampf(velocity.y * 0.05, -0.3, 0.35)
+	_bike_pitch = lerpf(_bike_pitch, tilt, minf(1.0, (12.0 if landed else 4.0) * delta))
+	b.ride_pose(global_position, bike_heading, _bike_lean + rock, float(wheelie["angle"]), _bike_pitch,
+		steer, pedal if landed else 0.0, bike_speed, landed, delta)
+	_bike_place(1.0 if standing else 0.0, clampf(_hop_charge / BikeRules.HOP_CHARGE, 0.0, 1.0), steer)
+	_dust.emitting = false
+
+
+func _bike_land(_delta: float) -> void:
+	var fall := -_last_vy
+	if air_time > 0.2:
+		bike.bump(clampf(air_time * 4.0, 1.0, 5.0))
+		Sfx.play_on(self, "thud", 0.8)
+		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.78, 0.7, 0.55), 14, 0.12, 2.8, -2.0, "sphere", 90.0)
+		Game.shake.emit(clampf(air_time * 0.2, 0.08, 0.35))
+	if air_time > 0.7:
+		stamina = minf(FX.STAMINA_MAX, stamina + BikeRules.daring_breath(air_time, 0.0))
+		var record := air_time > bike.best_air
+		bike.best_air = maxf(bike.best_air, air_time)
+		Game.say("AIR TIME %.1f s%s" % [air_time, "  A new record!" if record else ""])
+		Sfx.play_on(self, "happy", 1.2)
+	if float(wheelie["angle"]) < 0.05 and fall > 12.0:
+		air_time = 0.0
+		leave_bike(true, true)
+		return
+	stomp_puddle(fall)
+	air_time = 0.0
+
+
+func _note_wheelie() -> void:
+	if wheelie_m > 3.0 and is_instance_valid(bike if bike != null else get_tree().get_first_node_in_group("bicycle")):
+		var b := (bike if bike != null else get_tree().get_first_node_in_group("bicycle")) as Bicycle
+		var record := wheelie_m > b.best_wheelie
+		b.best_wheelie = maxf(b.best_wheelie, wheelie_m)
+		Game.say("Wheelie: %.0f m%s" % [wheelie_m, "  A new record!" if record else ""])
+		if record:
+			Sfx.play_on(self, "happy", 1.3)
+	wheelie_m = 0.0
+
+
+## Sit the farmer on the frame and put his hands and feet where they belong.
+func _bike_place(stand: float, crouch: float, steer: float) -> void:
+	if bike == null:
+		return
+	_last_vy = velocity.y
+	var lift := Vector3(0, 0.09 * stand - 0.03 * crouch, 0.07 * stand)
+	_model.global_transform = bike.frame.global_transform * Transform3D(Basis(), BIKE_SEAT + lift)
+	_skel_pose(lift, 0.42 + 0.22 * stand + 0.25 * crouch, steer)
+
+
+func _skeleton() -> Skeleton3D:
+	if _skel == null:
+		var found := _model.find_children("*", "Skeleton3D", true, false)
+		_skel = found[0] if not found.is_empty() else null
+	return _skel
+
+
+func _skel_reset() -> void:
+	var sk := _skeleton()
+	if sk != null:
+		sk.reset_bone_poses()
+
+
+## Point a bone (whose +Y runs along the limb) from `at` toward `to`, in skeleton space.
+func _aim_bone(sk: Skeleton3D, bone: int, at: Vector3, to: Vector3) -> void:
+	var rest := sk.get_bone_global_rest(bone).basis.orthonormalized()
+	var turn := Quaternion(rest.y.normalized(), (to - at).normalized())
+	sk.set_bone_global_pose(bone, Transform3D(Basis(turn) * rest, at))
+
+
+func _skel_pose(lift: Vector3, lean: float, steer: float) -> void:
+	var sk := _skeleton()
+	if sk == null or bike == null:
+		return
+	var spine := sk.find_bone("spine")
+	if spine < 0:
+		return
+	var at := sk.get_bone_global_pose(spine).origin
+	sk.set_bone_global_pose(spine, Transform3D(Basis(Vector3.RIGHT, lean) * sk.get_bone_global_rest(spine).basis, at))
+	var head := sk.find_bone("head")
+	if head >= 0:   # eyes on the road
+		sk.set_bone_global_pose(head, Transform3D(Basis(Vector3.RIGHT, lean * 0.25), sk.get_bone_global_pose(head).origin))
+	# frame space -> skeleton space
+	var to_skel := (sk.global_transform.affine_inverse() * bike.frame.global_transform)
+	for side in ["l", "r"]:
+		var s := 1.0 if side == "l" else -1.0
+		var a := bike.crank_angle + (0.0 if side == "l" else PI)
+		# matches the crank node: +X pedal starts at +Y and turns about X
+		var pedal := Bicycle.CRANK + Vector3(0.12 * s, cos(a) * Bicycle.CRANK_R, sin(a) * Bicycle.CRANK_R)
+		_reach(sk, "upperleg." + side, "lowerleg." + side, "foot." + side, to_skel * (pedal + Vector3(0, 0.07, -0.02)), Vector3(0.12 * s, 0.1, 1.0))
+		var foot := sk.find_bone("foot." + side)
+		if foot >= 0:
+			sk.set_bone_global_pose(foot, Transform3D(sk.get_bone_global_rest(foot).basis, sk.get_bone_global_pose(foot).origin))
+		var grip := Bicycle.BARS + Vector3(Bicycle.GRIP_X * s, 0.01, -0.01 - steer * 0.05 * s)
+		_reach(sk, "upperarm." + side, "lowerarm." + side, "hand." + side, to_skel * grip, Vector3(0.8 * s, -1.0, -0.3))
+
+
+func _reach(sk: Skeleton3D, upper: String, lower: String, end: String, target_pos: Vector3, pole: Vector3) -> void:
+	var u := sk.find_bone(upper)
+	var l := sk.find_bone(lower)
+	var e := sk.find_bone(end)
+	if u < 0 or l < 0 or e < 0:
+		return
+	var len_u := sk.get_bone_global_rest(u).origin.distance_to(sk.get_bone_global_rest(l).origin)
+	var len_l := sk.get_bone_global_rest(l).origin.distance_to(sk.get_bone_global_rest(e).origin)
+	var root := sk.get_bone_global_pose(u).origin
+	var mid := BikeRules.bend_joint(root, target_pos, len_u, len_l, pole)
+	_aim_bone(sk, u, root, mid)
+	_aim_bone(sk, l, mid, mid + (target_pos - mid).normalized() * len_l)

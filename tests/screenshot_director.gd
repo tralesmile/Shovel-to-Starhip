@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=v1"):
+		await _bike_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=b2"):
 		await _notch_shots(p)
 		get_tree().quit()
@@ -5463,3 +5467,96 @@ func _notch_shots(p: Player) -> void:
 	_free_cam(at + Vector3(7.0, 3.0, 3.0), at + Vector3(0, 1.4, -1.0), 55.0)
 	await _wait(6)
 	await _now("b2_fall.png")
+
+
+## Gran's Bone-Shaker: before/after by the workbench, the rider close up, a wheelie, a ramp, night.
+func _bike_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	var bike := main.get_node("Bicycle") as Bicycle
+	Game.time_of_day = 0.42
+	p.global_position = Vector3(-30, 0.2, 20)
+	var cam := _free_cam(Vector3(6.0, 1.5, 2.2), Vector3(4.6, 0.5, 4.0), 55.0)
+	await _wait(30)
+	await _now("v1_before.png")
+	for id in [Bicycle.ID, Bicycle.BASKET, Bicycle.CARD, Bicycle.WINGS]:
+		Game.add_item(id, 1)
+	await _wait(40)
+	await _now("v1_parked.png")
+	# riding along the open meadow
+	bike.park(Vector3(4.0, 0.0, -2.0), PI * 0.5)
+	p.global_position = Vector3(4.0, 0.1, -1.2)
+	await _wait(10)
+	p.mount_bike(bike)
+	cam.current = true
+	p.bike_scripted = {"pedal": 1.0}
+	for i in 45:
+		await get_tree().physics_frame
+	var at := p.global_position
+	cam.look_at_from_position(at + Vector3(0.7, 1.0, 2.1), at + Vector3(0.1, 0.65, 0))
+	await _now("v1_side.png")
+	Engine.time_scale = 1.0
+	Engine.time_scale = 0.02
+	await get_tree().process_frame
+	at = p.global_position
+	cam.look_at_from_position(at + Vector3(2.0, 1.4, 1.2), at + Vector3(0.0, 0.65, 0))
+	await _now("v1_front.png")
+	Engine.time_scale = 1.0
+	p.bike_scripted = {"pedal": 0.0, "wheelie": true}
+	for i in 30:
+		await get_tree().physics_frame
+	Engine.time_scale = 0.02
+	await get_tree().process_frame
+	at = p.global_position
+	cam.look_at_from_position(at + Vector3(0.9, 1.0, 2.5), at + Vector3(0, 0.75, 0))
+	await _now("v1_wheelie.png")
+	Engine.time_scale = 1.0
+	print("wheelie angle ", p.wheelie.get("angle", 0.0), " speed ", p.bike_speed, " on bike ", p.bike != null)
+	p.leave_bike()
+	# a kicker ramp
+	var ramp := BuildPiece.new()
+	ramp.piece_id = "kicker_ramp"
+	ramp.position = Vector3(16.0, 0.0, -2.0)
+	ramp.rot = 1
+	main.add_child(ramp)
+	bike.park(Vector3(4.0, 0.0, -2.0), PI * 0.5)
+	p.global_position = Vector3(4.0, 0.1, -1.2)
+	await _wait(60)
+	p.stamina = FX.STAMINA_MAX
+	p.mount_bike(bike)
+	cam.current = true
+	cam.look_at_from_position(Vector3(18.0, 1.5, -7.0), Vector3(18.0, 0.9, -2.0))
+	p.bike_scripted = {"pedal": 1.0, "sprint": true}
+	var peak := 0.0
+	var shot := false
+	for i in 150:
+		await get_tree().physics_frame
+		if p.bike == null:
+			break
+		peak = maxf(peak, p.global_position.y)
+		if not shot and p.global_position.x > 18.0 and not p.is_on_floor():
+			shot = true
+			Engine.time_scale = 0.02
+			await _now("v1_ramp.png")
+			Engine.time_scale = 1.0
+	print("ramp peak y ", peak, " end ", p.global_position, " speed ", p.bike_speed, " best air ", bike.best_air, " on bike ", p.bike != null)
+	if p.bike != null:
+		p.leave_bike()
+	ramp.queue_free()
+	# night run down the road, seen by the game camera
+	Game.time_of_day = 0.92
+	bike.park(Vector3(-18.0, 0.0, 15.0), PI * 0.5)
+	p.global_position = Vector3(-18.0, 0.1, 15.8)
+	await _wait(20)
+	p.mount_bike(bike)
+	p.camera.current = true
+	p.stamina = FX.STAMINA_MAX
+	p.bike_scripted = {"pedal": 1.0, "sprint": true}
+	for i in 100:
+		await get_tree().physics_frame
+	await _now("v1_night.png")
+	Game.time_of_day = 0.45
+	p.bike_scripted = {"pedal": 1.0, "sprint": true, "steer": 0.5}
+	for i in 30:
+		await get_tree().physics_frame
+	await _now("v1_ride.png")
+	print("road speed ", p.bike_speed, " on bike ", p.bike != null)

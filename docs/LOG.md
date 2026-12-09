@@ -167,3 +167,13 @@ Weakest part vs Stardew: gifts had fixed lists, so crafted food never mattered t
 - Tests: 6515 passed, 0 failed; smoke boot OK.
 - Research: PC Gamer on crafting and tree chopping, recipe pinning requests (links in PLAN).
 - Next: the same book for furnace/anvil/invention bench, "new pattern" tags, crafting timing bonus, tree house, calves.
+
+## 2026-12-09 run 82 - Gran's Bone-Shaker (a bicycle you build and ride)
+- Make things: new workbench recipes in the Wheels chapter: the bicycle (3 planks, 2 copper ingots, 2 hay), Wicker Basket, Spoke Clacker Card, Cardboard Wings, and a Kicker Ramp build piece you place yourself. The bike appears just north of the workbench.
+- Feel: W pedals and momentum carries; Shift stands on the pedals; hills slow or speed you; leaning arcs; hold and release Space to bunny hop; C pulls a wheelie that you balance with W/S (too far and you sit down); ramps throw you; hit a wall fast and you go over the bars. Airtime and wheelies give breath back (records saved). Bell scatters deer. Card clacks, brakes skid, one narrow rut in mud.
+- Physical gathering: with the basket, loose goods from further off fly after you and drop into the wicker where you can see them.
+- Graphics: code-built bike with spoke-blur wheels, hand-pinstriped enamel with climbing mud, bottle-dynamo headlamp that only shines while you ride, wind streaks at speed; the farmer's legs really turn the pedals and his hands hold the bars.
+- Playtest: `-- --bike`. Screenshots/scripted ride `--only=v1`.
+- Tests: 6613 passed, 0 failed (new: rules, save/park, and a key-driven ride with hop, basket pick-up, ramp and crash); smoke boot OK.
+- Research: Wheel World (GamesRadar review, Unity blog); applied "showing off refills your breath" and parts that change play.
+- Next: owner feedback; paint, newspaper round, downhill run; LOD/performance budget (still unstarted).

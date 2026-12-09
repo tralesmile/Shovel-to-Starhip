@@ -46,6 +46,7 @@ func _ready() -> void:
 	var cart := GoatCart.new()
 	cart.name = "GoatCart"
 	add_child(cart)
+	add_child(Bicycle.new())
 	_build_fence()
 	_build_fishing_spot()
 	_build_delivery_depot()
@@ -258,6 +259,8 @@ func _ready() -> void:
 		player.global_position = Vector3(4.4, 0.2, 7.2)
 		player._model.rotation.y = PI
 		Game.say("Playtest: [E] at the workbench opens Gran's Pattern Book. [Q] there repeats the last thing.")
+	if OS.get_cmdline_user_args().has("--bike"):
+		_playtest_bike()
 	if OS.get_cmdline_user_args().has("--safe"):
 		_playtest_safe()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -527,6 +530,15 @@ func _playtest_deepline() -> void:
 	Game.say("Playtest: [E] mends the cart, [E] again rides. Lean, brake, duck, hop, swing at the rusty seams.")
 
 
+## Playtest shortcut (run with  -- --bike): the Bone-Shaker with every extra, and two kicker ramps.
+func _playtest_bike() -> void:
+	for id in [Bicycle.ID, Bicycle.BASKET, Bicycle.CARD, Bicycle.WINGS]:
+		Game.add_item(id, 1)
+	Game.add_item("kicker_ramp", 4)
+	player.global_position = Bicycle.HOME + Vector3(-1.1, 0.2, 0.2)
+	Game.say("Playtest: [E] hops on. Ride the road, hills and your own ramps (Build tool).")
+
+
 ## Playtest shortcut (run with  -- --raft): timber, hay and a quilt sail at Gran's Landing.
 func _playtest_raft() -> void:
 	for id in RiverRaft.COST:
@@ -727,7 +739,7 @@ func _process(delta: float) -> void:
 	var busted := false
 	var off_world := space != null and space.away()
 	var on_foot_catch: bool = not off_world and _police != null and _police.update_police(delta, player.global_position, Game.heat, player.crouching, Game.time_of_day, player.in_cover)
-	if on_foot_catch and Police.can_grab(player.vehicle.speed if player.vehicle != null else 0.0):
+	if on_foot_catch and Police.can_grab(player.vehicle.speed if player.vehicle != null else (player.bike_speed if player.bike != null else 0.0)):
 		busted = true
 	if not off_world and _police_car and _police_car.update_chase(delta, player.global_position, Game.heat, player.vehicle != null):
 		busted = true

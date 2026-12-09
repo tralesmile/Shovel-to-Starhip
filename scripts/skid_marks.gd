@@ -16,6 +16,7 @@ var _next := 0
 var _clock := 0.0
 var _refresh := 0.0
 var used := 0
+var width := WIDTH      ## a bicycle leaves a much thinner line than a car
 
 
 ## Pure (tested): opacity multiplier for a mark `age` seconds old.
@@ -54,7 +55,7 @@ func add_segment(a: Vector3, b: Vector3, color: Color) -> void:
 		return   # standing still, or a teleport
 	var z := d / length
 	var x := Vector3.UP.cross(z).normalized()
-	var basis_ := Basis(x * WIDTH, z.cross(x), z * (length + 0.04))
+	var basis_ := Basis(x * width, z.cross(x), z * (length + 0.04))
 	multimesh.set_instance_transform(_next, Transform3D(basis_, (a + b) * 0.5))
 	multimesh.set_instance_color(_next, color)
 	_born[_next] = _clock

@@ -444,6 +444,8 @@ func _process(delta: float) -> void:
 		_prompt.text = InputPrompts.format("[{interact}] Flip upright first: {jump}" if player.soapbox.is_flipped() else "[{interact}] Hop out", InputPrompts.use_pad)
 	elif Game.current_tool == GameState.Tool.BUILD and bw != null and player and player.vehicle == null:
 		_prompt.text = InputPrompts.format(InputPrompts.prompt_text(bw.prompt(), InputPrompts.use_pad), InputPrompts.use_pad)
+	elif player and player.bike != null:
+		_prompt.text = InputPrompts.format("[{move_forward}] pedal  |  [{move_back}] brake  |  [{sprint}] stand up  |  {jump} hold + release hop  |  [{crouch}] wheelie  |  [{interact}] get off\n%d km/h" % int(absf(player.bike_speed) * 3.6), InputPrompts.use_pad)
 	elif player and player.mount != null:
 		var ride := "[{interact}] Hop off  |  {interact_click} headbutt  |  {sprint} gallop  |  {jump} jump"
 		var cart := get_tree().get_first_node_in_group("goat_cart") as GoatCart

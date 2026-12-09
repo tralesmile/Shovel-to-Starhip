@@ -198,7 +198,7 @@ func _process(delta: float) -> void:
 	if _reveal_t <= 0.0 and player != null:
 		_reveal_t = 0.25
 		var pos := player.global_position
-		explore(Vector2(pos.x, pos.z), player.vehicle != null or player.mount != null or player.soapbox != null or player.zipping())
+		explore(Vector2(pos.x, pos.z), player.vehicle != null or player.mount != null or player.soapbox != null or player.bike != null or player.zipping())
 	if open:
 		_ease_fog(delta)
 		var r := map_rect()
