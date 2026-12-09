@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=rg"):
+		await _ring_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=pf"):
 		await _perf_probe(p)
 		get_tree().quit()
@@ -201,7 +205,7 @@ func _run() -> void:
 		await _puddle_shots(p)
 		get_tree().quit()
 		return
-	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=r1")):
+	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--only=rg")):
 		await _derby_shots(p)
 		get_tree().quit()
 		return
@@ -5711,3 +5715,22 @@ func _cosy_shots(p: Player) -> void:
 	cam.look_at_from_position(base + Vector3(2.6, 1.3, 4.0), base + Vector3(1.0, 0.0, 1.2))
 	await _wait(30)
 	await _now("c1_rug.png")
+
+
+## Run 86: the rock-break shock ring and loot tally, a few frames after the last blow.
+func _ring_shots(p: Player) -> void:
+	var hud: Hud = main.get_children().filter(func(n): return n is Hud)[0]
+	hud.set_help_visible(false)
+	Game.time_of_day = 0.42
+	var rock: MineRock = main.get_node("Rocks/Rock_00")
+	var at := rock.global_position
+	p.global_position = at + Vector3(2.0, 0.3, 3.0)
+	p.visible = false
+	var cam := _free_cam(at + Vector3(0.5, 7.0, 6.5), at + Vector3(0, 0.3, 0), 60.0)
+	await _wait(20)
+	for i in 8:
+		if rock.broken:
+			break
+		rock.strike(Game, Vector3(0, 0, 1), 0.5)
+	await _wait(6)
+	await _shot("rg_ring.png")

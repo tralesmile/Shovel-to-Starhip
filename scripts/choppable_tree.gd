@@ -546,6 +546,7 @@ func _fall(game: GameState, forced_dir: Vector3 = Vector3.ZERO) -> void:
 		game.shake.emit(FX.fall_shake(dist))
 		_crush(game, dir)
 		_knock_neighbours(game, dir)
+		FX.shock_ring(self, global_position + dir * 2.8, Color(0.62, 0.55, 0.4), 4.0 + _size, 0.6)
 		FX.burst(self, global_position + dir * 2.5 + Vector3(0, 0.3, 0), Color(0.45, 0.62, 0.25), 24, 0.16, 4.0, -6.0)
 		FX.burst(self, global_position + dir * 2.5 + Vector3(0, 0.2, 0), Color(0.75, 0.68, 0.55), 16, 0.2, 2.0, -2.0, "sphere")
 		# Leaves flutter down slowly (low gravity, wide spread) for a long moment.

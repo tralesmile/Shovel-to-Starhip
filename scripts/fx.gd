@@ -563,3 +563,64 @@ static func name_tag(host: Node, pos: Vector3, text: String, color: Color) -> La
 	tw.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.35)
 	tw.tween_callback(l.queue_free)
 	return l
+
+## Pure (tested): merge a list of {item, amount} drops into one summed list in first-seen order.
+static func merge_drops(drops: Array) -> Array:
+	var order: Array = []
+	var sums: Dictionary = {}
+	for d in drops:
+		var id: String = d["item"]
+		if not sums.has(id):
+			order.append(id)
+			sums[id] = 0
+		sums[id] += int(d["amount"])
+	var out: Array = []
+	for id in order:
+		out.append({"item": id, "amount": sums[id]})
+	return out
+
+
+## Pure (tested): the one-line "+2 Stone  +1 Copper Ore" tally shown when a rock or tree gives up its goods.
+static func drop_tally(drops: Array, names: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for d in merge_drops(drops):
+		parts.append("+%d %s" % [d["amount"], names.get(d["item"], d["item"])])
+	return "  ".join(parts)
+
+
+## Pure (tested): pitch for the bounce sound of a falling pick-up: hard stuff rings (ore, gems),
+## soft stuff thuds, and each smaller bounce is a little higher and quieter. Returns pitch and volume scale.
+static func bounce_voice(item_id: String, impact: float) -> Dictionary:
+	var ringing := item_id in ["copper_ore", "iron_ore", "gem", "glow_crystal", "copper_ingot", "iron_ingot"]
+	var base := 1.5 if ringing else 0.95
+	return {"ring": ringing, "pitch": base + clampf(impact, 0.0, 12.0) * 0.015, "gain": clampf(impact / 6.0, 0.25, 1.0)}
+
+
+## A flat ring of dust and light that spreads along the ground from an impact (rock break, tree thud).
+static func shock_ring(parent: Node, pos: Vector3, color: Color, radius: float = 3.0, life: float = 0.5) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var host: Node = parent.get_tree().current_scene
+	if host == null:
+		return
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(color.r, color.g, color.b, 0.55)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.42
+	tm.outer_radius = 0.5
+	tm.rings = 16
+	tm.ring_segments = 4
+	tm.material = m
+	ring.mesh = tm
+	ring.scale = Vector3(0.3, 0.25, 0.3)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.add_child(ring)
+	ring.global_position = Vector3(pos.x, pos.y + 0.06, pos.z)
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3(radius, 0.6, radius), life).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(ring.queue_free)

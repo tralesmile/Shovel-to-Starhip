@@ -1144,7 +1144,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if FX.is_hard_landing(_prev_vy, linear_velocity.y) and not _magnet:
 		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.72, 0.64, 0.5), 5, 0.14, 1.4, -1.0, "sphere", 80.0)
-		Sfx.play_on(self, "thud", 0.9 + randf() * 0.3)
+		var voice := FX.bounce_voice(item_id, absf(_prev_vy))
+		if voice["ring"]:
+			Sfx.play_on(self, "coin", voice["pitch"] * (0.95 + randf() * 0.1))
+		else:
+			Sfx.play_on(self, "thud", voice["pitch"] * (0.95 + randf() * 0.3))
 	_prev_vy = linear_velocity.y
 	_update_shadow()
 	_glint_tick(delta)

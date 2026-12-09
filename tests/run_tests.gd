@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -8368,6 +8368,19 @@ func test_pickup_juice() -> bool:
 	check(FX.magnet_swirl(to, 2.6, -1.0).is_equal_approx(-sw), "neighbours curl opposite ways")
 	check(FX.magnet_swirl(Vector3(0.2, 0, 0), 2.6, 1.0).length() < sw.length() * 0.2, "swirl fades as it arrives")
 	check(FX.magnet_swirl(Vector3.ZERO, 2.6, 1.0) == Vector3.ZERO, "no swirl at zero distance")
+	return true
+
+
+func test_drop_tally_and_bounce() -> bool:
+	var drops := [{"item": "stone", "amount": 2}, {"item": "copper_ore", "amount": 1}, {"item": "stone", "amount": 1}]
+	var m := FX.merge_drops(drops)
+	check(m.size() == 2 and m[0]["item"] == "stone" and m[0]["amount"] == 3, "drops merge, first-seen order")
+	check(FX.drop_tally(drops, {"stone": "Stone", "copper_ore": "Copper Ore"}) == "+3 Stone  +1 Copper Ore", "tally line")
+	check(FX.drop_tally([], {}) == "", "empty tally")
+	check(FX.drop_tally([{"item": "x", "amount": 1}], {}) == "+1 x", "unknown id falls back to id")
+	check(FX.bounce_voice("gem", 5.0)["ring"] and not FX.bounce_voice("wood", 5.0)["ring"], "hard stuff rings, soft thuds")
+	check(FX.bounce_voice("gem", 9.0)["pitch"] > FX.bounce_voice("gem", 3.0)["pitch"], "harder hit, higher pitch")
+	check(FX.bounce_voice("wood", 0.0)["gain"] >= 0.25 and FX.bounce_voice("wood", 99.0)["gain"] <= 1.0, "gain clamped")
 	return true
 
 

@@ -469,6 +469,11 @@ func _spawn_chunks(game: GameState, bonus: Array = []) -> void:
 	var drops := geode_drops(randf()) if kind == "geode" else (cheese_drops(randf()) if kind == "cheese" else drops_for(ore_rich, randf(), randf()))
 	drops.append_array(bonus)
 	drops.append_array(heavy_head_bonus(game, kind, ore_rich))
+	var names := {}
+	for d in drops:
+		names[d["item"]] = game.item_name(d["item"])
+	FX.shock_ring(self, global_position, Color(0.75, 0.72, 0.66), 3.4, 0.55)
+	_shout(FX.drop_tally(drops, names))
 	for i in drops.size():
 		var d: Dictionary = drops[i]
 		var c := WoodLog.new()
