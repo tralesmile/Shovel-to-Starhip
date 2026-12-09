@@ -269,6 +269,8 @@ func _ready() -> void:
 		_playtest_bike()
 	if OS.get_cmdline_user_args().has("--hearth"):
 		_playtest_hearth()
+	if OS.get_cmdline_user_args().has("--cosy"):
+		_playtest_cosy()
 	if OS.get_cmdline_user_args().has("--safe"):
 		_playtest_safe()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -582,6 +584,21 @@ func _playtest_hearth() -> void:
 	player.position = Vector3(COTTAGE.x * 2.0, 0.6, COTTAGE.y * 2.0 + 6.0)
 	Game.current_tool = GameState.Tool.BUILD
 	Game.say("Playtest: go in and wait for the smoke. [F] picks the Stone Chimney or a paint pot (Builder tool [6]).")
+
+
+## Playtest shortcut (run with  -- --cosy): the cottage with its chimney, a rug, a chair and a lantern.
+func _playtest_cosy() -> void:
+	build_test_cottage()
+	var bw := get_node("BuildWorld") as BuildWorld
+	var base := Vector2(COTTAGE.x * 2.0, COTTAGE.y * 2.0)
+	for pair in [["chimney", 0.0, 0.0, 0], ["hearth_rug", 2.0, 0.0, 0], ["wood_chair", 2.0, 2.0, 2], ["lantern", 0.0, 2.0, 0]]:
+		Game.add_item(pair[0], 1)
+		bw.place(pair[0], Vector3(base.x + pair[1], 0, base.y + pair[2]), pair[3], Game)
+	Game.add_item("firewood", 12)
+	Game.add_item("hay", 8)
+	Game.add_item("rabbit_pelt", 1)
+	player.position = Vector3(COTTAGE.x * 2.0 + 1.0, 0.6, COTTAGE.y * 2.0 + 1.5)
+	Game.say("Playtest: stand by the hearth (crouch to sit low) and wait about 8 s for Cosy. Rain makes it quicker.")
 
 
 ## Playtest shortcut (run with  -- --raft): timber, hay and a quilt sail at Gran's Landing.

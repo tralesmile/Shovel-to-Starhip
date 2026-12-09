@@ -188,3 +188,12 @@ Weakest part vs Stardew: gifts had fixed lists, so crafted food never mattered t
 - Review: a separate agent read the diff; it found a smoke crash after demolishing the last piece, culling of the fishing line/wake, and painting mid-assembly. All fixed.
 - Research: Valheim chimneys, Terraria paint (links in PLAN).
 - Next: owner feedback; weld static scenery for more performance; Cosy buff by the hearth; painted furniture.
+
+## 2026-12-09 run 84 - Hearthside Cosy and the Woven Hearth Rug
+- Make things: new workbench recipe Woven Hearth Rug (8 hay + 1 rabbit pelt), a build piece you lay on the floor. You walk over it, and it counts double toward the room's comfort.
+- Feel: stand within 4.5 m of a lit, smoke-free hearth in a roofed room and a Cosy meter fills (about 9 s; faster in rain, crouched, or with more comforts in reach). Full gives the Cosy buff (75 s plus 30 s per comfort, tops up while you stay): stamina comes back 60% faster. Warm hearts drift up while it fills; a chime and a line when it lands. The buff shows in the HUD and is saved with the other buffs.
+- Graphics: woven rag-rug shader (concentric bands, thread lines, worn middle, tassels) that takes on flickering firelight from a lit fire nearby.
+- Playtest: `-- --cosy` (cottage with chimney, rug, chair, lantern). Screenshots `--only=c1`.
+- Tests: 6808 passed, 0 failed (new: Cosy rules, rug piece, a cottage where you really get Cosy); smoke boot OK.
+- Research: Valheim comfort/Rested guides (links in PLAN; search returned links only).
+- Next: pets curling up on the rug, painted rugs, ore pick-up juice, tree wind shader.

@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -9516,6 +9516,89 @@ func test_hearth_rules() -> bool:
 	check(BuildGrid.supports(items)[BuildWorld.key_for("chimney", Vector3.ZERO, 0, 1)] >= BuildGrid.MIN_SUPPORT, "held up")
 	var shape := BuildWorld.flue_shape(items, 0.0, 0.0, 1)
 	check(shape[1] > BuildGrid.roof_height(1.0, 2) and shape[0] > 0.5, "the stack reaches the hood and clears the roof %s" % str(shape))
+	return true
+
+
+func test_cosy_rules() -> bool:
+	check(CosyRules.comfort([]) == 0, "a bare room has no comfort")
+	check(CosyRules.comfort(["hearth", "chair", "chair", "table"]) == 3, "duplicates count once")
+	check(CosyRules.comfort(["hearth", "rug"]) == 1 + CosyRules.RUG_COMFORT, "a rug is worth extra")
+	check(CosyRules.comfort(["hearth", "chair", "table", "lantern", "rug", "chest", "chime", "trophy", "firejar", "glowlamp"]) == CosyRules.MAX_COMFORT, "capped")
+	check(CosyRules.warm_here(true, 0.0, 2.0, true), "lit, clear, close, indoors is warm")
+	check(not CosyRules.warm_here(true, 0.5, 2.0, true), "smoke spoils it")
+	check(not CosyRules.warm_here(true, 0.0, 9.0, true), "too far")
+	check(not CosyRules.warm_here(true, 0.0, 2.0, false), "no warmth in the open")
+	check(not CosyRules.warm_here(false, 0.0, 2.0, true), "a cold hearth is just stones")
+	var base := CosyRules.fill_rate(0, false, false)
+	check(CosyRules.fill_rate(3, false, false) > base, "comfort fills faster")
+	check(CosyRules.fill_rate(0, true, false) > base, "rain outside fills faster")
+	check(CosyRules.fill_rate(0, false, true) > base, "sitting low fills faster")
+	var m := 0.0
+	for i in 100:
+		m = CosyRules.meter_step(m, true, base, 0.1)
+	check(is_equal_approx(m, 1.0), "plain standing fills in about %.0f s" % CosyRules.FILL_SECS)
+	check(CosyRules.meter_step(0.5, false, base, 1.0) < 0.5, "it cools when you leave")
+	check(CosyRules.buff_secs(4) > CosyRules.buff_secs(0) and CosyRules.buff_secs(99) <= CosyRules.MAX_SECS, "more comfort, longer buff, capped")
+	check(CosyRules.boosted_stamina(50.0, 60.0, {"cosy": 5.0}, 100.0) > 60.0, "Cosy speeds up the refill")
+	check(CosyRules.boosted_stamina(50.0, 60.0, {}, 100.0) == 60.0, "no buff, no change")
+	check(CosyRules.boosted_stamina(50.0, 40.0, {"cosy": 5.0}, 100.0) == 40.0, "it never touches a drain")
+	check(CosyRules.boosted_stamina(95.0, 99.0, {"cosy": 5.0}, 100.0) == 100.0, "and never passes the top")
+	check(FoodBuffs.label({"cosy": 30.0}).contains("Cosy"), "the HUD shows it")
+	check(CosyRules.rug_glow(false, 1.0, 1.0) == 0.0 and CosyRules.rug_glow(true, 1.0, 1.0) > CosyRules.rug_glow(true, 4.0, 1.0), "firelight fades with distance")
+	check(CosyRules.line(3, true).contains("Rain") and CosyRules.line(3, false).contains("COSY"), "story lines")
+	return true
+
+
+func test_hearth_rug() -> bool:
+	check(BuildWorld.PIECES.has("hearth_rug") and "hearth_rug" in BuildWorld.PIECE_ORDER, "a build piece")
+	check(BuildWorld.is_furniture("hearth_rug"), "furniture key space")
+	check(GameState.ITEMS.has("hearth_rug"), "an item")
+	var found := false
+	for r in GameState.RECIPES:
+		if r["id"] == "hearth_rug":
+			found = true
+	check(found, "a workbench recipe")
+	var piece := BuildPiece.new()
+	piece.piece_id = "hearth_rug"
+	root.add_child(piece)
+	check(piece.find_child("RugTop", true, false) != null, "the woven top is there")
+	check(piece.find_children("*", "CollisionShape3D", true, false).is_empty(), "you walk over it")
+	piece.queue_free()
+	return true
+
+
+func test_cosy_hearth() -> bool:
+	var autoload: GameState = root.get_node("Game")
+	autoload.inventory.clear()
+	autoload.built.clear()
+	autoload.buffs = {}
+	var world := BuildWorld.new()
+	root.add_child(world)
+	for d in _cottage_entries():
+		autoload.add_item(d["id"], 1)
+		world.place(d["id"], Vector3(d["x"], 0, d["z"]), d["r"], autoload)
+	autoload.add_item("chimney", 1)
+	world.place("chimney", Vector3.ZERO, 0, autoload)
+	autoload.add_item("hearth_rug", 1)
+	check(world.place("hearth_rug", Vector3(2.0, 0, 2.0), 0, autoload), "a rug goes down")
+	var smoke := world.get_node("HearthSmoke") as HearthSmoke
+	var man := Node3D.new()
+	root.add_child(man)
+	man.position = Vector3(1.0, 0.2, 1.0)
+	for i in 8:
+		smoke.tick(0.25, man)
+	var room: Dictionary = smoke.rooms.values()[0]
+	check(int(room["comfort"]) >= 1 + CosyRules.RUG_COMFORT - 1, "the rug is counted (%d)" % int(room["comfort"]))
+	for i in 160:
+		smoke.tick(0.1, man)
+	check(CosyRules.active(autoload.buffs), "a few seconds by a clear fire and you are Cosy (%s)" % str(autoload.buffs))
+	man.position = Vector3(30.0, 0.2, 30.0)
+	for i in 40:
+		smoke.tick(0.5, man)
+	check(smoke.cosy_meter == 0.0, "away from the fire it cools")
+	autoload.buffs = {}
+	world.queue_free()
+	man.queue_free()
 	return true
 
 

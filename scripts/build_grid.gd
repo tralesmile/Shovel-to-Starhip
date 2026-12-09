@@ -14,7 +14,7 @@ const FLOOR_CANTILEVER := 0.55
 const ROOF_SPAN := 0.6
 const FURNITURE_ON_FLOOR := 0.9
 const COZY_MAX := 4
-const COMFORT_STYLES := ["table", "chair", "lantern", "firejar", "crystallamp", "chime", "trophy", "glowlamp", "chest", "campfire", "hearth"]
+const COMFORT_STYLES := ["table", "chair", "lantern", "firejar", "crystallamp", "chime", "trophy", "glowlamp", "chest", "campfire", "hearth", "rug"]
 
 
 ## "edge" (walls and fences), "floor", "roof", "flue" (chimneys) or "cell" (stairs and furniture).

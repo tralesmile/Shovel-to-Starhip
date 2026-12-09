@@ -35,7 +35,7 @@ const FOODS := {
 	"charcoal_loaf": {"name": "Charcoal Brick", "kind": "", "secs": 0.0, "line": "Crunch. That was a mistake. Your teeth hurt."},
 }
 const MAX_SECS := 600.0
-const KINDS := {"stamina": "Second Wind", "speed": "Hot Legs", "spring": "Pastry Knees", "nose": "Truffle Nose"}
+const KINDS := {"stamina": "Second Wind", "speed": "Hot Legs", "spring": "Pastry Knees", "nose": "Truffle Nose", "cosy": "Cosy"}
 
 
 static func is_food(id: String) -> bool:

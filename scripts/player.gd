@@ -2067,6 +2067,7 @@ func _physics_process(delta: float) -> void:
 	stamina = FX.rested_stamina(st0, sr["stamina"], Game.rested)
 	if stamina < st0:
 		stamina = st0 - (st0 - stamina) * FoodBuffs.stamina_drain_mult(Game.buffs) * Drench.stamina_mult(Game.drench)
+	stamina = CosyRules.boosted_stamina(st0, stamina, Game.buffs, FX.STAMINA_MAX)
 	if sr["winded"] and not winded:
 		Game.say("Huff... puff... turnips are heavy.")
 	winded = sr["winded"]

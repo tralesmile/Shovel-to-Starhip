@@ -61,6 +61,8 @@ func _ready() -> void:
 		_flue_collision()
 	elif style == "hearth":
 		_add_box(sz, Transform3D(Basis(), Vector3(0, sz.y * 0.5, HearthModel.BACK)))
+	elif style == "rug":
+		pass   # you just walk over a rug
 	else:
 		_add_box(sz, Transform3D(Basis(), Vector3(0, sz.y * 0.5, 0)))
 	_mesh = Node3D.new()
@@ -282,6 +284,8 @@ func _ready() -> void:
 		_mesh.add_child(CrystalChime.new())
 	elif def["style"] == "trophy":
 		_mesh.add_child(BraggingBoard.new())
+	elif def["style"] == "rug":
+		RugModel.build(_mesh)
 	elif def["style"] == "lantern":
 		var post := Art.box(Vector3(0.1, 1.2, 0.1), c)
 		post.position.y = 0.6

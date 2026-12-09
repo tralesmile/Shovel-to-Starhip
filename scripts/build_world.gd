@@ -41,11 +41,12 @@ const PIECES := {
 	"glow_lamp": {"name": "Glowcap Lamp", "size": Vector3(0.4, 1.3, 0.4), "color": Color(0.1, 0.66, 0.68), "style": "glowlamp"},
 	"rain_barrel": {"name": "Rain Barrel", "size": Vector3(1.0, 1.15, 1.0), "color": Color(0.6, 0.38, 0.2), "style": "rainbarrel"},
 	"crystal_chime": {"name": "Singing Chime", "size": Vector3(1.7, 2.0, 0.3), "color": Color(0.55, 0.36, 0.2), "style": "chime"},
+	"hearth_rug": {"name": "Woven Hearth Rug", "size": Vector3(1.7, 0.2, 1.2), "color": Color(0.78, 0.26, 0.2), "style": "rug"},
 	"bragging_board": {"name": "Gran's Bragging Board", "size": Vector3(1.8, 1.7, 0.3), "color": Color(0.5, 0.32, 0.18), "style": "trophy"},
 	"zip_tall": {"name": "Zip Post (tall)", "size": Vector3(0.34, 4.8, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 	"zip_short": {"name": "Zip Post (short)", "size": Vector3(0.34, 2.7, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "kicker_ramp", "zip_tall", "zip_short"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "hearth_rug", "kicker_ramp", "zip_tall", "zip_short"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -113,7 +114,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker", "hearth"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker", "hearth", "rug"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).
@@ -231,6 +232,8 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		BuildKit.build(model, def["style"], sz, def["color"])
 	elif def["style"] == "hearth":
 		HearthModel.hearth(model)
+	elif def["style"] == "rug":
+		RugModel.build(model)
 	elif def["style"] == "chimney":
 		HearthModel.chimney(model, shape[0] if shape.size() == 2 else 0.7, shape[1] if shape.size() == 2 else 0.75)
 	elif def["style"] == "gate":

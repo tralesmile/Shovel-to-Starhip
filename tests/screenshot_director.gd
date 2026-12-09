@@ -56,6 +56,10 @@ func _run() -> void:
 		await _hearth_shots(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=c1"):
+		await _cosy_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=v1"):
 		await _bike_shots(p)
 		get_tree().quit()
@@ -5673,3 +5677,37 @@ func _hearth_shots(p: Player) -> void:
 	p._pitch = -0.2
 	await _wait(40)
 	await _now("h1_brushmode.png")
+
+
+func _cosy_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.80
+	main._playtest_cosy()
+	var base := Vector3(main.COTTAGE.x * 2.0, 0.0, main.COTTAGE.y * 2.0)
+	var bw := main.get_node("BuildWorld") as BuildWorld
+	var smoke := bw.get_node("HearthSmoke") as HearthSmoke
+	p.global_position = base + Vector3(1.4, 0.3, 1.9)
+	p._model.rotation.y = PI * 1.1
+	p._yaw = 0.35
+	p._pitch = -0.5
+	p._zoom = 4.2
+	for i in 12:
+		smoke.tick(0.25, p)
+	await _wait(60)
+	await _now("c1_room.png")
+	for i in 60:
+		smoke.tick(0.25, p)
+	await _wait(30)
+	await _now("c1_cosy.png")
+	print("buffs ", Game.buffs, " comfort ", smoke.cosy_comfort)
+	for q in bw.pieces.values():
+		if q.piece_id in ["wood_roof", "wood_wall", "wood_window", "wood_door"]:
+			q.visible = false
+	var cam := _free_cam(base + Vector3(2.6, 3.4, 5.2), base + Vector3(1.0, 0.3, 1.0), 60.0)
+	p.camera.current = false
+	cam.current = true
+	await _wait(30)
+	await _now("c1_cutaway.png")
+	cam.look_at_from_position(base + Vector3(2.6, 1.3, 4.0), base + Vector3(1.0, 0.0, 1.2))
+	await _wait(30)
+	await _now("c1_rug.png")

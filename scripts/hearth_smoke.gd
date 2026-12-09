@@ -21,6 +21,9 @@ var _soot_mat: ShaderMaterial
 var _soot_on: Array = []
 var _puff_t := 0.0
 var _warned := false
+var cosy_meter := 0.0   ## 0..1, fills beside a lit smoke-free hearth; full = the Cosy buff
+var cosy_comfort := 0   ## comfort of the room you are warming up in
+var _cosy_pulse := 0.0
 
 
 func _process(delta: float) -> void:
@@ -48,6 +51,8 @@ func tick(delta: float, pl: Node3D) -> void:
 			if HearthRules.chokes(r["level"], head):
 				worst = maxf(worst, r["level"])
 	_cough(delta, pl, worst)
+	_cosy(delta, pl)
+	_warm_rugs(delta)
 	_update_plumes()
 	if pl != null:
 		_chimney_drop(pl)
@@ -83,7 +88,8 @@ func _survey(items: Dictionary) -> void:
 		var room := HearthRules.room_of(items, it["x"], it["z"], it["l"])
 		var old: Dictionary = rooms.get(key, {})
 		var entry := {"piece": piece, "spot": spot, "level": float(old.get("level", 0.0)), "cells": room["cells"], "leak": room["leak"],
-			"flued": HearthRules.flued(items, it["x"], it["z"], it["l"]), "y": piece.position.y, "l": int(it["l"]), "sheets": old.get("sheets", [])}
+			"flued": HearthRules.flued(items, it["x"], it["z"], it["l"]), "y": piece.position.y, "l": int(it["l"]), "sheets": old.get("sheets", []),
+			"comfort": CosyRules.comfort(_styles_near(items, it))}
 		if old.get("cells", []) != entry["cells"]:
 			_free_sheets(entry)
 		spot.flue_draws = entry["flued"]
@@ -294,3 +300,73 @@ func _wear_soot(delta: float, pl: Node3D) -> void:
 			if is_instance_valid(m2):
 				(m2 as MeshInstance3D).material_overlay = null
 		_soot_on.clear()
+
+
+## The styles of everything within reach of a fire on the same storey (rug, chairs, lanterns...).
+func _styles_near(items: Dictionary, fire: Dictionary) -> Array:
+	var out: Array = []
+	for it in items.values():
+		if int(it["l"]) != int(fire["l"]) or not it.has("style"):
+			continue
+		if Vector2(it["x"] - fire["x"], it["z"] - fire["z"]).length() <= CosyRules.REACH:
+			out.append(str(it["style"]))
+	return out
+
+
+## Warm up beside a lit, smoke-free hearth indoors; when the meter fills you are Cosy.
+func _cosy(delta: float, pl: Node3D) -> void:
+	if pl == null:
+		return
+	var best: Dictionary = {}
+	var bd := 999.0
+	for key in rooms:
+		var r: Dictionary = rooms[key]
+		if not is_instance_valid(r["spot"]) or not is_instance_valid(r["piece"]):
+			continue
+		var d: float = (r["piece"] as Node3D).global_position.distance_to(pl.global_position)
+		var warm := CosyRules.warm_here(r["spot"].is_lit(), r["level"], d, _inside(r, pl.global_position))
+		if warm and d < bd:
+			bd = d
+			best = r
+	var warm_now := not best.is_empty() and pl.get("vehicle") == null
+	if warm_now:
+		cosy_comfort = int(best["comfort"])
+	var raining := Weather.is_wet(game.weather())
+	var rate := CosyRules.fill_rate(cosy_comfort, raining, pl.get("crouching") == true)
+	var before := cosy_meter
+	cosy_meter = CosyRules.meter_step(cosy_meter, warm_now, rate, delta)
+	if cosy_meter >= 1.0 and before < 1.0:
+		game.buffs = FoodBuffs.add_buff(game.buffs, "cosy", CosyRules.buff_secs(cosy_comfort))
+		cosy_meter = 0.0
+		game.say(CosyRules.line(cosy_comfort, raining))
+		Sfx.play_on(self, "chime", 0.8)
+		for k in 6:
+			FX.burst(self, pl.global_position + Vector3(randf_range(-0.4, 0.4), 1.6 + 0.12 * k, randf_range(-0.4, 0.4)), Color(1.0, 0.55, 0.62), 1, 0.12, 0.8, 1.2, "sphere", 20.0)
+	elif warm_now:
+		_cosy_pulse -= delta
+		if _cosy_pulse <= 0.0 and cosy_meter > 0.2:
+			_cosy_pulse = lerpf(1.6, 0.6, cosy_meter)
+			FX.burst(self, pl.global_position + Vector3(0, 1.8, 0), Color(1.0, 0.7, 0.4, 0.8), 1, 0.07, 0.5, 0.8, "sphere", 20.0)
+
+
+var _rug_t := 0.0
+
+
+## Firelight creeps over any rug near a lit fire and flickers with it.
+func _warm_rugs(delta: float) -> void:
+	_rug_t -= delta
+	if _rug_t > 0.0:
+		return
+	_rug_t = 0.15
+	var t := Time.get_ticks_msec() * 0.001
+	var flick := CampfireSpot.flicker(t, 1.0)
+	for piece in world.pieces.values():
+		if not is_instance_valid(piece) or str(BuildWorld.PIECES.get(piece.piece_id, {}).get("style", "")) != "rug":
+			continue
+		var best := 0.0
+		for r in rooms.values():
+			if is_instance_valid(r["spot"]) and is_instance_valid(r["piece"]):
+				best = maxf(best, CosyRules.rug_glow(r["spot"].is_lit(), (r["piece"] as Node3D).global_position.distance_to(piece.global_position), flick))
+		var top := piece.find_child("RugTop", true, false) as MeshInstance3D
+		if top != null and top.material_override is ShaderMaterial:
+			(top.material_override as ShaderMaterial).set_shader_parameter("warmth", best)
