@@ -310,6 +310,62 @@ static func pickup_flash(parent: Node, pos: Vector3, tier: int, item_name: Strin
 	tw.tween_callback(shaft.queue_free)
 
 
+const STACK_WINDOW := 1.4
+static var _stack_pops: Dictionary = {}   ## item id -> {label, total, t, tween}
+
+
+## Pure (tested): running total of a stacking "+N" pop: grabbing more of the same thing inside the window adds up.
+static func stack_total(prev_total: int, since_last: float, add: int) -> int:
+	return prev_total + add if prev_total > 0 and since_last <= STACK_WINDOW else add
+
+
+## Pure (tested): sideways swing for a magnetised pick-up so goods arc in instead of flying straight.
+## Biggest far out, gone as it arrives; `side` is +1 or -1 so neighbours curl opposite ways.
+static func magnet_swirl(to: Vector3, range_m: float, side: float) -> Vector3:
+	var flat := Vector3(to.x, 0.0, to.z)
+	var d := flat.length()
+	if d < 0.05:
+		return Vector3.ZERO
+	var k := clampf(d / maxf(range_m, 0.1), 0.0, 1.0)
+	var perp := Vector3(-flat.z, 0.0, flat.x) / d
+	return perp * side * 2.6 * k * (1.0 - k * 0.3)
+
+
+## A floating "+N Name" that counts up while you keep scooping the same item, popping bigger with each grab.
+static func stack_pop(host_node: Node, pos: Vector3, id: String, item_name: String, amount: int, color: Color) -> void:
+	if host_node == null or not host_node.is_inside_tree():
+		return
+	var host: Node = host_node.get_tree().current_scene
+	if host == null:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	var e: Dictionary = _stack_pops.get(id, {})
+	var lab: Label3D = e.get("label") if e.has("label") and is_instance_valid(e.get("label")) else null
+	var total := stack_total(int(e.get("total", 0)) if lab != null else 0, now - float(e.get("t", -99.0)), amount)
+	if lab == null or total == amount:
+		lab = Art.label("", 48, color.lightened(0.25))
+		lab.outline_size = 12
+		lab.no_depth_test = true
+		host.add_child(lab)
+		lab.global_position = pos + Vector3(0, 0.9, 0)
+	lab.text = "+%d %s" % [total, item_name]
+	var old: Tween = e.get("tween") if e.has("tween") else null
+	if old != null and old.is_valid():
+		old.kill()
+	lab.modulate.a = 1.0
+	lab.outline_modulate.a = 1.0
+	var pop := 1.0 + minf(float(total - 1) * 0.06, 0.6)
+	lab.scale = Vector3.ONE * 0.34 * pop
+	var tw := lab.create_tween()
+	tw.tween_property(lab, "scale", Vector3.ONE * 0.52 * pop, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(lab, "position:y", lab.position.y + 0.25, 0.5)
+	tw.tween_interval(0.7)
+	tw.tween_property(lab, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(lab, "outline_modulate:a", 0.0, 0.3)
+	tw.tween_callback(lab.queue_free)
+	_stack_pops[id] = {"label": lab, "total": total, "t": now, "tween": tw}
+
+
 static func beam_height(tier: int) -> float:
 	return 1.6 + 1.2 * float(clampi(tier, 0, 3))
 

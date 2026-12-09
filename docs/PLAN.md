@@ -74,8 +74,8 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 ### Research backlog 2026-12-09 (run 84; 3 searches, all links only, ideas from titles plus genre knowledge)
 Weakest part versus Valheim: the house I built last run was lived in by a fire, but standing in it gave no reward. Valheim's Comfort/Rested buff makes shelter, fire and furniture pay off.
 - [x] APPLIED: comfort from nearby furniture plus a fire gives a timed buff (Valheim comfort guides: https://mobalytics.gg/gamebase/guides/valheim-comfort-rested-guide , https://wiki.indifferentbroccoli.com/en/Valheim/Comfort). Ours: distinct comforts near the hearth, rug counts double, buff is faster stamina refill.
-- [ ] Core Keeper / Terraria ore pick-up juice (https://www.thesixthaxis.com/2024/08/26/core-keeper-review-an-ore-mining-boss-beating-delight/): magnet arcs and stacking pop numbers on ore pick-ups.
-- [ ] Godot tree wind shader and vertex animation for low-poly foliage (https://docs.godotengine.org/en/latest/tutorials/shaders/making_trees.html , https://godotshaders.com/shader/stylized-fluffy-tree-leaves/): fluffy-leaf sway for the pines.
+- [x] DONE run 85 (stacking +N pop, curved magnet pull; also https://gamedesign.hongmoe.com/?p=138 on the joy of picking things up): Core Keeper / Terraria ore pick-up juice (https://www.thesixthaxis.com/2024/08/26/core-keeper-review-an-ore-mining-boss-beating-delight/): magnet arcs and stacking pop numbers on ore pick-ups.
+- [x] DONE run 85 (global wind_dir gust fronts roll over trees plus leaf flutter): Godot tree wind shader and vertex animation for low-poly foliage (https://docs.godotengine.org/en/latest/tutorials/shaders/making_trees.html , https://godotshaders.com/shader/stylized-fluffy-tree-leaves/): fluffy-leaf sway for the pines.
 - [ ] Pets that curl up on the rug; rug colours from paint; comfort shown as a small icon row in build mode.
 
 ### Research backlog 2026-12-09 (run 83; 3 searches, 3 pages read)

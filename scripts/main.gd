@@ -32,7 +32,13 @@ const TREE_SPOTS := [
 ]
 
 
+func _sync_wind_global(_d: int = 0) -> void:
+	RenderingServer.global_shader_parameter_set("wind_dir", Wind.dir_for(Game.day))
+
+
 func _ready() -> void:
+	_sync_wind_global()
+	Game.day_changed.connect(_sync_wind_global)
 	_build_environment()
 	_build_ground()
 	_build_farm()

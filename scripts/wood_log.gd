@@ -1174,7 +1174,8 @@ func _physics_process(delta: float) -> void:
 			gravity_scale = 0.0
 			# a basket has to chase a bicycle, so goods fly after it faster than you ride
 			var pull := 7.0 if basket == null else 7.0 + absf(float(pl.get("bike_speed")))
-			linear_velocity = linear_velocity.lerp(to.normalized() * pull, min(1.0, delta * 10.0))
+			var swirl := FX.magnet_swirl(to, GameState.magnet_range(false, false), 1.0 if get_instance_id() % 2 == 0 else -1.0) if basket == null else Vector3.ZERO
+			linear_velocity = linear_velocity.lerp(to.normalized() * pull + swirl, min(1.0, delta * 10.0))
 		_:
 			if _magnet:
 				_magnet = false
@@ -1294,5 +1295,7 @@ func collect() -> void:
 	if FX.pickup_flash_shown(tier, game != null and game.count("chime_charm") > 0):
 		Sfx.play_on(self, "coin", 0.9 + 0.1 * tier)
 		FX.pickup_flash(self, global_position, tier, str(GameState.ITEMS.get(item_id, {}).get("name", "")))
+	else:
+		FX.stack_pop(self, global_position, item_id, str(GameState.ITEMS.get(item_id, {}).get("name", item_id)), amount, FX.rarity_color(tier))
 	FX.burst(self, global_position, (Art.WOOD.lightened(0.3) if chunk_color.a == 0.0 else chunk_color.lightened(0.3)), 5, 0.07, 2.0, -4.0)
 	queue_free()
