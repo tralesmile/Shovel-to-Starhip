@@ -14,15 +14,17 @@ const FLOOR_CANTILEVER := 0.55
 const ROOF_SPAN := 0.6
 const FURNITURE_ON_FLOOR := 0.9
 const COZY_MAX := 4
-const COMFORT_STYLES := ["table", "chair", "lantern", "firejar", "crystallamp", "chime", "trophy", "glowlamp", "chest", "campfire"]
+const COMFORT_STYLES := ["table", "chair", "lantern", "firejar", "crystallamp", "chime", "trophy", "glowlamp", "chest", "campfire", "hearth"]
 
 
-## "edge" (walls and fences), "floor", "roof" or "cell" (stairs and furniture).
+## "edge" (walls and fences), "floor", "roof", "flue" (chimneys) or "cell" (stairs and furniture).
 static func kind_of(style: String) -> String:
 	if style in ["fence", "block", "plank_wall", "doorway", "window", "gate"]:
 		return "edge"
 	if style == "floor" or style == "roof":
 		return style
+	if style == "chimney":
+		return "flue"
 	return "cell"
 
 
@@ -83,6 +85,12 @@ static func passes_load(other: Dictionary, item: Dictionary) -> float:
 		"cell":
 			if other["kind"] == "floor" and ol == l and ocell == cell:
 				return FURNITURE_ON_FLOOR
+		"flue":
+			# A chimney stands on the fire under it, or is braced by the roof it comes through.
+			if other["kind"] == "cell" and ol < l and ocell == cell and str(other.get("style", "")) in HearthRules.FIRE_STYLES:
+				return FROM_BELOW
+			if (other["kind"] == "roof" or other["kind"] == "floor") and ol == l and ocell == cell:
+				return FROM_BELOW
 	return 0.0
 
 

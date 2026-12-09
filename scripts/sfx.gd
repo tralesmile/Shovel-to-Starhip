@@ -51,6 +51,7 @@ const KINDS := {
 	"ping": [980.0, 960.0, 0.11, 0.0],
 	"peep": [2300.0, 3100.0, 0.09, 0.02],
 	"tick": [900.0, 520.0, 0.05, 0.55],
+	"cough": [260.0, 150.0, 0.17, 0.78],
 }
 
 var _cache := {}
@@ -318,6 +319,8 @@ static func make(kind: String) -> AudioStreamWAV:
 		var wobble := 1.0 + 0.09 * sin(t * 62.0) if kind == "bleat" else 1.0   # meh-eh-eh
 		phase += TAU * lerpf(float(p[0]), float(p[1]), t) * wobble / RATE
 		var env := minf(1.0, t * 40.0) * pow(1.0 - t, 2.0)
+		if kind == "cough":
+			env = maxf(0.0, sin(t * TAU * 1.5)) * (1.0 - 0.4 * t)   # two barks
 		var tone := sin(phase)
 		if kind == "honk":
 			tone = clampf(tone * 3.0 + 0.45 * sin(phase * 2.02) + 0.3 * sin(phase * 3.0), -1.0, 1.0)   # brassy and rude

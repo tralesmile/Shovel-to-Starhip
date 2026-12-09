@@ -48,6 +48,14 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=pf"):
+		await _perf_probe(p)
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--only=h1"):
+		await _hearth_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=v1"):
 		await _bike_shots(p)
 		get_tree().quit()
@@ -5560,3 +5568,108 @@ func _bike_shots(p: Player) -> void:
 		await get_tree().physics_frame
 	await _now("v1_ride.png")
 	print("road speed ", p.bike_speed, " on bike ", p.bike != null)
+
+
+## Draw-call budget probe: the same five views every run, so the numbers compare.
+func _perf_probe(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	p.global_position = Vector3(0, 0.2, 14)
+	var views := {
+		"farm": [Vector3(0, 6, 22), Vector3(0, 0.5, 0)],
+		"town": [Vector3(-8, 5, 20), Vector3(24, 1, 10)],
+		"west": [Vector3(2, 8, 6), Vector3(-30, 0, 0)],
+		"north": [Vector3(0, 8, -2), Vector3(0, 0, -40)],
+		"high": [Vector3(20, 30, 30), Vector3(0, 0, -5)],
+	}
+	var cam := _free_cam(Vector3(0, 6, 22), Vector3.ZERO)
+	for key in views:
+		cam.look_at_from_position(views[key][0], views[key][1])
+		await _wait(12)
+		await RenderingServer.frame_post_draw
+		print("PERF %s draws=%d prims=%d objects=%d" % [key,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+		get_viewport().get_texture().get_image().save_png(out_dir.path_join("pf_%s.png" % key))
+
+
+## Gran's hearth: a smoky cottage, the same room with a chimney, the plume, and the paint job.
+func _hearth_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	var bw := main.get_node("BuildWorld") as BuildWorld
+	var base := Vector3(main.COTTAGE.x * 2.0, 0.0, main.COTTAGE.y * 2.0)
+	p.global_position = base + Vector3(1.0, 0.2, 9.0)
+	var cam := _free_cam(base + Vector3(7.0, 4.5, 10.0), base + Vector3(1.0, 1.5, 1.0), 55.0)
+	await _wait(20)
+	await _now("h1_before.png")
+	main.build_test_cottage()
+	await _wait(80)
+	await _now("h1_bare.png")
+	var smoke := bw.get_node("HearthSmoke") as HearthSmoke
+	# indoors, the game camera, smoke banking up
+	p.global_position = base + Vector3(1.1, 0.3, 1.6)
+	p._model.rotation.y = PI * 1.2
+	p._yaw = 0.25
+	p._pitch = -0.55
+	p._zoom = 4.2
+	cam.current = false
+	p.camera.current = true
+	for i in 90:
+		smoke.tick(0.25, p)
+	await _wait(40)
+	await _now("h1_smoky.png")
+	print("smoke level ", smoke.rooms.values()[0]["level"], " cells ", smoke.rooms.values()[0]["cells"].size(), " leak ", smoke.rooms.values()[0]["leak"])
+	Game.add_item("chimney", 1)
+	var a := BuildWorld.aim("chimney", base + Vector3(0, 0, 2.4), PI, 0, 0, BuildWorld.grid_items(Game.built))
+	print("chimney aim ", a, " placed ", bw.place("chimney", a["pos"], a["r"], Game, a["level"]))
+	for i in 30:
+		smoke.tick(0.25, p)
+	await _wait(40)
+	await _now("h1_cleared.png")
+	p.global_position = base + Vector3(1.0, 0.2, 9.0)
+	cam.current = true
+	await _wait(200)
+	await _now("h1_plume.png")
+	# paint: red walls, white window and door, blue roof
+	for d in Game.built.duplicate():
+		var id := str(d["id"])
+		var paint := ""
+		if id in ["wood_wall", "wood_window", "wood_door"]:
+			paint = "paint_red"
+		elif id == "wood_roof":
+			paint = "paint_blue"
+		if paint != "":
+			Game.add_item(paint, 1)
+			var key := BuildWorld.key_for(id, Vector3(d["x"], 0, d["z"]), int(d["r"]), int(d.get("l", BuildWorld.default_level(id))))
+			bw.paint(key, paint, Game)
+	await _wait(5)
+	await _now("h1_brushing.png")
+	print("painted ", Game.built.filter(func(d): return d.has("p")).map(func(d): return [d["id"], d["x"], d["z"], d["p"]]))
+	print("roofs ", bw.pieces.values().filter(func(q): return q.piece_id == "wood_roof").map(func(q): return [q.position, q.paint_id, q.roof_shape]))
+	await _wait(60)
+	await _now("h1_painted.png")
+	cam.look_at_from_position(base + Vector3(-5.5, 3.2, 7.0), base + Vector3(1.0, 1.7, 1.0))
+	await _wait(20)
+	await _now("h1_painted2.png")
+	# down the chimney
+	var ck: String = smoke.plumes.keys()[0]
+	p.global_position = smoke.pot_of(ck) + Vector3(0, 0.1, 0)
+	await _wait(30)
+	p.camera.current = true
+	p._yaw = 0.1
+	p._pitch = -0.5
+	p._zoom = 3.6
+	await _wait(30)
+	await _now("h1_sooty.png")
+	print("sooty ", smoke.sooty)
+	Game.current_tool = GameState.Tool.BUILD
+	Game.add_item("paint_green", 4)
+	bw.hold("paint_green")
+	p.global_position = base + Vector3(2.0, 0.2, 5.5)
+	p._model.rotation.y = PI
+	p._yaw = 0.0
+	p._pitch = -0.2
+	await _wait(40)
+	await _now("h1_brushmode.png")

@@ -1959,6 +1959,14 @@ func _drive(delta: float) -> void:
 	target = null
 
 
+## Smoke gets in your lungs: you double over for a moment and lose some puff.
+func cough(level: float) -> void:
+	_squash = 0.82
+	stamina = maxf(0.0, stamina - 12.0 * level)
+	velocity.x *= 0.4
+	velocity.z *= 0.4
+
+
 func _physics_process(delta: float) -> void:
 	_sling_cd = maxf(0.0, _sling_cd - delta)
 	_bow_tick(delta)

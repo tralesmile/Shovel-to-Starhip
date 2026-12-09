@@ -25,6 +25,8 @@ const SOURCES := {
 	"gem": "sparkly rocks in the mine",
 	"glow_crystal": "geodes in the mine (copper pickaxe)",
 	"hay": "cut tall grass with the Hoe",
+	"charcoal": "burn a fire in a Fieldstone Hearth",
+	"tomato": "grow tomatoes",
 	"sunmint": "cut tall grass and watch for green sprigs",
 	"rabbit_meat": "bonk a meadow rabbit",
 	"rabbit_pelt": "bonk a meadow rabbit",
@@ -64,7 +66,7 @@ static func chapter_of(idx: int) -> String:
 		return "Farm"
 	if id in WHEELS:
 		return "Wheels"
-	if BuildWorld.PIECES.has(out_id(idx)):
+	if BuildWorld.PIECES.has(out_id(idx)) or PaintRules.is_paint(out_id(idx)):
 		return "Build"
 	return "Gadgets"
 

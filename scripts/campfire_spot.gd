@@ -11,6 +11,10 @@ const FUEL_MAX := 300.0
 const FUEL_START := 150.0
 const FUEL_ITEMS := {"pinecone": 15.0, "firewood": 75.0, "hay": 20.0, "wood": 45.0}   ## seconds of burn per item
 var fuel := FUEL_START
+var indoor_grate := false   ## a Fieldstone Hearth: rakes out charcoal as it burns
+var flue_draws := false     ## a chimney is taking the smoke (HearthSmoke sets this)
+var char_time := 0.0
+const CHAR_EVERY := 70.0    ## seconds of burning per lump of charcoal
 var _steam: CPUParticles3D
 var sheltered := false   ## cached roof check (ray up), refreshed every 2 s
 var _shelter_t := 0.0
@@ -198,7 +202,12 @@ func _process(delta: float) -> void:
 		_flame.emitting = bs > 0.02
 		_flame.scale = Vector3.ONE * (0.4 + 0.6 * bs)
 	if _smoke != null:
-		_smoke.emitting = fuel > 0.0
+		_smoke.emitting = fuel > 0.0 and not flue_draws
+	if indoor_grate and fuel > 0.0:
+		char_time += delta
+		if char_time >= CHAR_EVERY:
+			char_time = 0.0
+			_rake_charcoal()
 	if _embers != null:
 		_embers.emitting = bs > 0.15
 	if _light != null:
@@ -222,6 +231,22 @@ func _process(delta: float) -> void:
 			_cooking.remove_at(i)
 			_out.remove_at(i)
 			_done(id)
+
+
+## A glowing lump rolls out of the grate, to pick up and mix into Soot Black paint.
+func _rake_charcoal() -> void:
+	var host := get_parent()
+	if host == null or not is_inside_tree():
+		return
+	var lump := WoodLog.new()
+	lump.game = get_node_or_null("/root/Game")
+	lump.item_id = "charcoal"
+	lump.chunk_color = WoodLog.drop_color("charcoal")
+	host.get_parent().add_child(lump)
+	lump.global_position = global_position + global_basis.z * 0.55 + Vector3(0, 0.25, 0)
+	lump.pop(global_basis.z * 0.5)
+	Sfx.play_on(self, "clack", 0.7)
+	FX.burst(self, lump.global_position, Color(1.0, 0.5, 0.15), 8, 0.04, 1.6, -4.0, "sphere", 60.0, true)
 
 
 ## Ray straight up: a roof, awning or ceiling collider within 7 m keeps the rain off.

@@ -244,6 +244,16 @@ const ITEMS := {
 	"mayor_coins": {"name": "Bag of Mayor's Coins", "buy": 0, "sell": 45},
 	"stethoscope": {"name": "Stethoscope", "buy": 0, "sell": 0},
 	"tow_chain": {"name": "Tow Chain", "buy": 0, "sell": 0},
+	"hearth": {"name": "Fieldstone Hearth", "buy": 0, "sell": 0},
+	"chimney": {"name": "Stone Chimney", "buy": 0, "sell": 0},
+	"charcoal": {"name": "Charcoal", "buy": 0, "sell": 3},
+	"paint_red": {"name": "Barn Red Paint", "buy": 0, "sell": 0},
+	"paint_gold": {"name": "Marigold Paint", "buy": 0, "sell": 0},
+	"paint_green": {"name": "Sunmint Paint", "buy": 0, "sell": 0},
+	"paint_blue": {"name": "Gemstone Blue Paint", "buy": 0, "sell": 0},
+	"paint_plum": {"name": "Toadstool Plum Paint", "buy": 0, "sell": 0},
+	"paint_white": {"name": "Chalk Whitewash", "buy": 0, "sell": 0},
+	"paint_black": {"name": "Soot Black Paint", "buy": 0, "sell": 0},
 }
 
 ## Workbench recipes (ordered). "in" is consumed, "out" is produced.
@@ -353,10 +363,19 @@ const RECIPES := [
 	{"id": "bragging_board", "name": "Gran's Bragging Board", "in": {"plank": 3, "wood": 1}, "out": {"bragging_board": 1}},
 	{"id": "stethoscope", "name": "Stethoscope (crack the Mayor's box)", "in": {"copper_ingot": 1, "hay": 3}, "out": {"stethoscope": 1}, "once": true},
 	{"id": "tow_chain", "name": "Tow Chain (drag the Mayor's box)", "in": {"copper_ingot": 3, "plank": 1}, "out": {"tow_chain": 1}, "once": true},
+	{"id": "hearth", "name": "Fieldstone Hearth", "in": {"stone": 8, "plank": 1}, "out": {"hearth": 1}},
+	{"id": "chimney", "name": "Stone Chimney", "in": {"stone": 5, "copper_ingot": 1}, "out": {"chimney": 1}},
+	{"id": "paint_red", "name": "Barn Red Paint", "in": {"tomato": 2, "stone": 1}, "out": {"paint_red": 8}},
+	{"id": "paint_gold", "name": "Marigold Paint", "in": {"carrot": 2, "stone": 1}, "out": {"paint_gold": 8}},
+	{"id": "paint_green", "name": "Sunmint Paint", "in": {"sunmint": 2, "stone": 1}, "out": {"paint_green": 8}},
+	{"id": "paint_blue", "name": "Gemstone Blue Paint", "in": {"gem": 1, "stone": 2}, "out": {"paint_blue": 8}},
+	{"id": "paint_plum", "name": "Toadstool Plum Paint", "in": {"sporecap": 2, "stone": 1}, "out": {"paint_plum": 8}},
+	{"id": "paint_white", "name": "Chalk Whitewash", "in": {"stone": 4}, "out": {"paint_white": 8}},
+	{"id": "paint_black", "name": "Soot Black Paint", "in": {"charcoal": 2, "stone": 1}, "out": {"paint_black": 8}},
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"hearth": 9.0, "chimney": 7.0, "charcoal": 0.3, "paint_red": 0.1, "paint_gold": 0.1, "paint_green": 0.1, "paint_blue": 0.1, "paint_plum": 0.1, "paint_white": 0.1, "paint_black": 0.1, "bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,

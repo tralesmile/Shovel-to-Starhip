@@ -194,6 +194,12 @@ func _ready() -> void:
 	add_child(space)
 	(get_node("Spaceport/LaunchConsole") as LaunchConsole).program = space
 
+	if not Graphics.is_high() and not OS.get_cmdline_user_args().has("--nobudget"):
+		var budget := PerfBudget.new()
+		budget.name = "PerfBudget"
+		budget.world = self
+		add_child(budget)
+
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			var director: Node = load("res://tests/screenshot_director.gd").new()
@@ -261,6 +267,8 @@ func _ready() -> void:
 		Game.say("Playtest: [E] at the workbench opens Gran's Pattern Book. [Q] there repeats the last thing.")
 	if OS.get_cmdline_user_args().has("--bike"):
 		_playtest_bike()
+	if OS.get_cmdline_user_args().has("--hearth"):
+		_playtest_hearth()
 	if OS.get_cmdline_user_args().has("--safe"):
 		_playtest_safe()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -537,6 +545,43 @@ func _playtest_bike() -> void:
 	Game.add_item("kicker_ramp", 4)
 	player.global_position = Bicycle.HOME + Vector3(-1.1, 0.2, 0.2)
 	Game.say("Playtest: [E] hops on. Ride the road, hills and your own ramps (Build tool).")
+
+
+const COTTAGE := Vector2i(-5, -19)   ## north-west tile of the playtest cottage (in 2 m tiles)
+
+
+## Put up a small 2x2 cottage with a hearth and no chimney.
+func build_test_cottage() -> void:
+	var bw := get_node("BuildWorld") as BuildWorld
+	var base := Vector2(COTTAGE.x * 2.0, COTTAGE.y * 2.0)
+	var put := func(id: String, x: float, z: float, r: int) -> void:
+		Game.add_item(id, 1)
+		bw.place(id, Vector3(base.x + x, 0, base.y + z), r, Game)
+	for x in [0.0, 2.0]:
+		for z in [0.0, 2.0]:
+			put.call("wood_floor", x, z, 0)
+	for x2 in [0.0, 2.0]:
+		put.call("wood_wall", x2, -1.0, 0)
+	put.call("wood_door", 0.0, 3.0, 0)
+	put.call("wood_wall", 2.0, 3.0, 0)
+	for z2 in [0.0, 2.0]:
+		put.call("wood_wall", -1.0, z2, 1)
+	put.call("wood_wall", 3.0, 0.0, 1)
+	put.call("wood_window", 3.0, 2.0, 1)
+	for x3 in [0.0, 2.0]:
+		for z3 in [0.0, 2.0]:
+			put.call("wood_roof", x3, z3, 0)
+	put.call("hearth", 0.0, 0.0, 0)
+
+
+## Playtest shortcut (run with  -- --hearth): a smoky cottage, a chimney to fix it and paint.
+func _playtest_hearth() -> void:
+	build_test_cottage()
+	for pair in [["chimney", 1], ["firewood", 12], ["rabbit_meat", 3], ["paint_red", 16], ["paint_white", 16], ["paint_blue", 8], ["paint_green", 8], ["wood_stairs", 2], ["spring_cap", 1], ["charcoal", 2], ["stone", 20], ["tomato", 4]]:
+		Game.add_item(pair[0], pair[1])
+	player.position = Vector3(COTTAGE.x * 2.0, 0.6, COTTAGE.y * 2.0 + 6.0)
+	Game.current_tool = GameState.Tool.BUILD
+	Game.say("Playtest: go in and wait for the smoke. [F] picks the Stone Chimney or a paint pot (Builder tool [6]).")
 
 
 ## Playtest shortcut (run with  -- --raft): timber, hay and a quilt sail at Gran's Landing.

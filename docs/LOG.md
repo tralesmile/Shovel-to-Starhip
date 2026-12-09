@@ -177,3 +177,14 @@ Weakest part vs Stardew: gifts had fixed lists, so crafted food never mattered t
 - Tests: 6613 passed, 0 failed (new: rules, save/park, and a key-driven ride with hop, basket pick-up, ramp and crash); smoke boot OK.
 - Research: Wheel World (GamesRadar review, Unity blog); applied "showing off refills your breath" and parts that change play.
 - Next: owner feedback; paint, newspaper round, downhill run; LOD/performance budget (still unstarted).
+
+## 2026-12-09 run 83 - A house that lives: hearth, chimney, house paint, and a draw budget
+- Make things: new workbench recipes in the Build chapter: Fieldstone Hearth, Stone Chimney and seven paints (barn red, marigold, sunmint, gemstone blue, toadstool plum, chalk white, soot black), 8 dabs a pot. [F] with the Builder tool goes from pieces to pots to the scraper; [E] brushes the wall, floor, stair or roof you face ([T] for higher). The brush never demolishes. Paint is saved; cream window trim stays cream.
+- Feel: a fire under a roof fills the room from the ceiling down; you cough and lose puff standing in it, duck under it, or vent it (open sides clear it, a doorway barely does). A chimney clears it in seconds. Stand on the pot and you drop down onto the hearth, black with soot, which rain or the pond washes off. The hearth rakes out charcoal pick-ups (for black paint).
+- Graphics: fieldstone masonry shader, layered ceiling-smoke shader, billboard chimney plume that drifts with the day's wind, soot overlay, a wet paint stroke that climbs the piece, brush-streak paint with worn chips.
+- Performance: new Low-mode draw budget (scripts/perf_budget.gd). Draw calls in five fixed views (`--only=pf`): farm 6586 -> 2923, town 5888 -> 3475, west 3418 -> 1931, north 3603 -> 1725, overhead 7754 -> 3135; screenshots look the same. `-- --nobudget` turns it off. This is the draw count, not a measured frame rate.
+- Playtest: `-- --hearth` (cottage north of the farm by Glowcap Hollow). Screenshots `--only=h1`.
+- Tests: 6766 passed, 0 failed (6 tests' worth of new rules and node checks); smoke boot OK.
+- Review: a separate agent read the diff; it found a smoke crash after demolishing the last piece, culling of the fishing line/wake, and painting mid-assembly. All fixed.
+- Research: Valheim chimneys, Terraria paint (links in PLAN).
+- Next: owner feedback; weld static scenery for more performance; Cosy buff by the hearth; painted furniture.

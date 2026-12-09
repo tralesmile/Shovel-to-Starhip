@@ -864,6 +864,7 @@ static func drop_color(id: String) -> Color:
 		"turnip_relish": return Color(0.7, 0.6, 0.78)
 		"turnip_relish_reserve": return Color(0.9, 0.8, 1.0)
 		"tomato": return Color(0.9, 0.2, 0.15)
+		"charcoal": return Color(0.12, 0.1, 0.1)
 	return Color(0.6, 0.6, 0.62)
 
 

@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -9459,4 +9459,211 @@ func test_bike_ride() -> bool:
 	await physics_frame
 	check(player.bike == null and bike.rider == null, "teleporting away leaves the bike behind")
 	world.free()
+	return true
+
+
+## A 2x2 room of walls with a roof, as GameState.built entries.
+func _cottage_entries(door: bool = true) -> Array:
+	var out: Array = []
+	for x in [0.0, 2.0]:
+		for z in [0.0, 2.0]:
+			out.append({"id": "wood_roof", "x": x, "z": z, "r": 0})
+	for x2 in [0.0, 2.0]:
+		out.append({"id": "wood_wall", "x": x2, "z": -1.0, "r": 0})
+	out.append({"id": "wood_door" if door else "wood_wall", "x": 0.0, "z": 3.0, "r": 0})
+	out.append({"id": "wood_wall", "x": 2.0, "z": 3.0, "r": 0})
+	for z2 in [0.0, 2.0]:
+		out.append({"id": "wood_wall", "x": -1.0, "z": z2, "r": 1})
+		out.append({"id": "wood_wall", "x": 3.0, "z": z2, "r": 1})
+	out.append({"id": "hearth", "x": 0.0, "z": 0.0, "r": 0})
+	return out
+
+
+func test_hearth_rules() -> bool:
+	var items := BuildWorld.grid_items(_cottage_entries())
+	var room := HearthRules.room_of(items, 0.0, 0.0, 0)
+	check(room["cells"].size() == 4, "the flood fill finds all four tiles (%d)" % room["cells"].size())
+	check(is_equal_approx(room["leak"], HearthRules.LEAK_DOOR), "only the doorway leaks (%.2f)" % room["leak"])
+	var shut := HearthRules.room_of(BuildWorld.grid_items(_cottage_entries(false)), 0.0, 0.0, 0)
+	check(shut["leak"] == 0.0, "four solid walls leak nothing")
+	var outside := HearthRules.room_of(BuildWorld.grid_items([{"id": "campfire", "x": 10.0, "z": 10.0, "r": 0}]), 10.0, 10.0, 0)
+	check(outside["cells"].is_empty(), "a fire in a field is not in a room")
+	var porch := HearthRules.room_of(BuildWorld.grid_items([{"id": "wood_roof", "x": 0.0, "z": 0.0, "r": 0}]), 0.0, 0.0, 0)
+	check(HearthRules.settles_at(true, false, porch["leak"], porch["cells"].size()) == 0.0, "a roof on its own never fills")
+	var full := HearthRules.settles_at(true, false, room["leak"], 4)
+	check(full > 0.7, "a closed room fills (%.2f)" % full)
+	check(HearthRules.settles_at(true, true, room["leak"], 4) == 0.0, "a chimney takes it all")
+	check(HearthRules.settles_at(false, false, 0.0, 4) == 0.0, "no fire, no smoke")
+	var level := 0.0
+	for i in 100:
+		level = HearthRules.smoke_step(level, full, room["leak"], false, 4, 0.25)
+	check(is_equal_approx(level, full), "it gets there within half a minute")
+	check(HearthRules.chokes(level, HearthRules.STAND_HEAD), "standing, you cough")
+	check(not HearthRules.chokes(level, HearthRules.CROUCH_HEAD), "crouched, you are under it")
+	for i in 12:
+		level = HearthRules.smoke_step(level, 0.0, room["leak"], true, 4, 0.25)
+	check(level == 0.0, "a new chimney clears the room in seconds")
+	check(HearthRules.cough_gap(1.0) < HearthRules.cough_gap(0.3), "thicker smoke, more coughing")
+	check(HearthRules.layer_height(0.0) == HearthRules.CEILING and HearthRules.layer_height(1.0) == HearthRules.LOWEST_LAYER, "the layer descends")
+	check(HearthRules.over_the_pot(Vector3(0.2, 3.0, 0), Vector3(0, 3.0, 0)) and not HearthRules.over_the_pot(Vector3(0.2, 0.0, 0), Vector3(0, 3.0, 0)), "only from on top")
+	# the chimney slot, its aim and its support
+	var a := BuildWorld.aim("chimney", Vector3(0, 0, 2.4), PI, 0, 0, items)
+	check(a["level"] == 1 and a["pos"] == Vector3.ZERO and a["r"] == 0, "the chimney finds the roof over the hearth and lines up with it %s" % str(a))
+	check(BuildWorld.key_for("chimney", Vector3.ZERO, 0, 1) != BuildWorld.key_for("wood_roof", Vector3.ZERO, 0, 1), "chimney and roof share a tile, not a slot")
+	check(not HearthRules.flued(items, 0.0, 0.0, 0), "no chimney yet")
+	items[BuildWorld.key_for("chimney", Vector3.ZERO, 0, 1)] = {"id": "chimney", "style": "chimney", "kind": "flue", "x": 0.0, "z": 0.0, "r": 0, "l": 1}
+	check(HearthRules.flued(items, 0.0, 0.0, 0) and not HearthRules.flued(items, 2.0, 0.0, 0), "it only serves the fire under it")
+	check(BuildGrid.supports(items)[BuildWorld.key_for("chimney", Vector3.ZERO, 0, 1)] >= BuildGrid.MIN_SUPPORT, "held up")
+	var shape := BuildWorld.flue_shape(items, 0.0, 0.0, 1)
+	check(shape[1] > BuildGrid.roof_height(1.0, 2) and shape[0] > 0.5, "the stack reaches the hood and clears the roof %s" % str(shape))
+	return true
+
+
+func test_hearth_and_chimney() -> bool:
+	var autoload: GameState = root.get_node("Game")
+	autoload.inventory.clear()
+	autoload.built.clear()
+	var world := BuildWorld.new()
+	root.add_child(world)
+	for d in _cottage_entries():
+		autoload.add_item(d["id"], 1)
+		check(world.place(d["id"], Vector3(d["x"], 0, d["z"]), d["r"], autoload), "placed " + str(d["id"]))
+	var smoke := world.get_node("HearthSmoke") as HearthSmoke
+	var man := Node3D.new()
+	root.add_child(man)
+	man.position = Vector3(1.0, 0.2, 1.0)
+	for i in 120:
+		smoke.tick(0.25, man)
+	var room: Dictionary = smoke.rooms.values()[0]
+	var spot: CampfireSpot = room["spot"]
+	check(room["level"] > 0.7 and not room["sheets"].is_empty(), "the hearth smokes the room out (%.2f)" % room["level"])
+	check(spot.indoor_grate and not spot.flue_draws, "no chimney yet")
+	autoload.add_item("chimney", 1)
+	check(world.place("chimney", Vector3.ZERO, 0, autoload), "chimney goes through the roof")
+	for i in 40:
+		smoke.tick(0.25, man)
+	room = smoke.rooms.values()[0]
+	check(room["level"] == 0.0 and room["sheets"].is_empty() and spot.flue_draws, "the air is clear")
+	check(smoke.plumes.size() == 1 and (smoke.plumes.values()[0] as CPUParticles3D).emitting, "and the pot puffs")
+	var pot := smoke.pot_of(smoke.plumes.keys()[0])
+	check(pot.y > 3.0, "the pot stands above the roof (%.2f)" % pot.y)
+	man.position = pot
+	smoke.tick(0.1, man)
+	check(man.position.y < 1.5 and smoke.sooty > 20.0, "stand on the pot and down you go, sooty")
+	for i in 400:
+		smoke.tick(0.1, man)
+	check(smoke.sooty == 0.0, "the soot wears off")
+	spot.fuel = 0.0
+	smoke.tick(0.1, man)
+	check(not (smoke.plumes.values()[0] as CPUParticles3D).emitting, "a cold hearth sends no smoke")
+	# charcoal rolls out of a burning hearth
+	spot.fuel = 100.0
+	spot.char_time = CampfireSpot.CHAR_EVERY - 0.01
+	var before := world.find_children("*", "WoodLog", true, false).size()
+	spot._process(0.05)
+	var logs := world.find_children("*", "WoodLog", true, false)
+	check(logs.size() == before + 1 and logs[-1].item_id == "charcoal", "a lump of charcoal to pick up")
+	for k in world.pieces.keys():
+		world.pieces[k].free()
+	world.pieces.clear()
+	autoload.built.clear()
+	world.revision += 1
+	smoke.tick(0.1, man)
+	check(smoke.rooms.is_empty() and smoke.plumes.is_empty(), "knock everything down and the smoke goes with it")
+	man.free()
+	world.free()
+	autoload.built.clear()
+	autoload.inventory.clear()
+	return true
+
+
+func test_house_paint() -> bool:
+	for id in PaintRules.ORDER:
+		var i := _recipe_index(id)
+		check(i >= 0 and GameState.ITEMS.has(id) and GameState.ITEM_WEIGHT.has(id) and BookRules.chapter_of(i) == "Build", id + " is craftable")
+		check(GameState.RECIPES[i]["in"] == PaintRules.PAINTS[id]["in"] and GameState.RECIPES[i]["out"][id] == PaintRules.DABS, id + " recipe matches the pot")
+	for id2 in ["hearth", "chimney"]:
+		check(_recipe_index(id2) >= 0 and GameState.ITEMS.has(id2) and BuildWorld.PIECE_ORDER.has(id2), id2 + " is craftable and placeable")
+	var inv := {"wood_wall": 1, "paint_red": 8}
+	check(PaintRules.next_choice("wood_wall", inv, false) == "paint_red", "F goes from pieces to pots")
+	check(PaintRules.next_choice("paint_red", inv, false) == PaintRules.SCRAPER, "then the scraper")
+	check(PaintRules.next_choice(PaintRules.SCRAPER, inv, false) == "wood_wall", "and round again")
+	check(PaintRules.choices({"wood_wall": 1}, false) == ["wood_wall"], "no pots, no scraper")
+	var autoload: GameState = root.get_node("Game")
+	autoload.inventory.clear()
+	autoload.built.clear()
+	var world := BuildWorld.new()
+	root.add_child(world)
+	for id3 in ["wood_wall", "wood_window", "campfire"]:
+		autoload.add_item(id3, 1)
+	world.place("wood_wall", Vector3(0, 0, 1), 0, autoload)
+	world.place("wood_window", Vector3(2, 0, 1), 0, autoload)
+	world.place("campfire", Vector3(6, 0, 6), 0, autoload)
+	var items := BuildWorld.grid_items(autoload.built)
+	var key := PaintRules.target(items, Vector3(0, 0, 2.2), PI, 0)
+	check(key == BuildWorld.key_for("wood_wall", Vector3(0, 0, 1), 0, 0), "the brush finds the wall you face")
+	check(PaintRules.target(items, Vector3(6, 0, 4.8), 0.0, 0) == "", "campfires do not take paint")
+	check(not world.paint(key, "paint_red", autoload), "no paint, no change")
+	autoload.add_item("paint_red", 2)
+	check(world.paint(key, "paint_red", autoload) and autoload.count("paint_red") == 1, "one dab per piece")
+	check(not world.paint(key, "paint_red", autoload) and autoload.count("paint_red") == 1, "repainting the same colour is free")
+	var wall: BuildPiece = world.pieces[key]
+	var coated := wall.parts().filter(func(m): return m.material_override is ShaderMaterial and m.material_override.shader == BuildKit.SHADER and m.material_override.get_shader_parameter("paint") == PaintRules.color_of("paint_red"))
+	check(coated.size() >= 8, "the boards wear the colour (%d)" % coated.size())
+	var wkey := BuildWorld.key_for("wood_window", Vector3(2, 0, 1), 0, 0)
+	autoload.add_item("paint_blue", 1)
+	world.paint(wkey, "paint_blue", autoload)
+	var pale := (world.pieces[wkey] as BuildPiece).parts().filter(func(m): return m.material_override is ShaderMaterial and m.material_override.shader == BuildKit.SHADER and m.material_override.get_shader_parameter("paint") == null and (m.material_override.get_shader_parameter("base") as Color).get_luminance() > 0.82)
+	check(not pale.is_empty(), "cream window trim stays cream")
+	var saved: Array = JSON.parse_string(JSON.stringify(autoload.built))
+	autoload.built.assign(saved)
+	world.rebuild_from_game(autoload)
+	check((world.pieces[key] as BuildPiece).paint_id == "paint_red", "paint is saved")
+	check(world.paint(key, PaintRules.SCRAPER, autoload) and not autoload.built[0].has("p"), "the scraper strips it")
+	check(not world.paint(key, PaintRules.SCRAPER, autoload), "nothing left to scrape")
+	world.hold("paint_red")
+	check(world.holding() == "paint_red", "brush in hand")
+	var count := autoload.built.size()
+	world.use(null)
+	check(autoload.built.size() == count, "the brush never demolishes")
+	world.free()
+	autoload.built.clear()
+	autoload.inventory.clear()
+	return true
+
+
+func test_perf_budget() -> bool:
+	check(PerfBudget.range_for(1.5) == 0.0, "big things are always drawn")
+	check(PerfBudget.range_for(0.05) == PerfBudget.MIN_RANGE, "tiny things stop first")
+	check(PerfBudget.range_for(0.5) > PerfBudget.range_for(0.3), "bigger lasts longer")
+	check(not PerfBudget.casts_shadow(0.1) and PerfBudget.casts_shadow(0.6), "no shadows from crumbs")
+	var small := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.1, 0.1, 0.1)
+	small.mesh = bm
+	root.add_child(small)
+	check(PerfBudget.trim(small) and small.visibility_range_end > 0.0 and small.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a nail gets a budget")
+	small.visibility_range_end = 99.0
+	check(not PerfBudget.trim(small) and small.visibility_range_end == 99.0, "its own choice is respected")
+	small.visibility_range_end = 0.0
+	small.scale = Vector3.ONE * 20.0
+	check(not PerfBudget.trim(small), "scaled-up parts count at their real size")
+	small.visibility_range_end = 0.0
+	small.scale = Vector3.ONE
+	small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	PerfBudget.trim(small)
+	small.scale = Vector3.ONE * 20.0
+	PerfBudget.retune(small)
+	check(small.visibility_range_end == 0.0 and small.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "a seedling that grows up is drawn again")
+	var house := BuildPiece.new()
+	house.piece_id = "wood_roof"
+	root.add_child(house)
+	check(house.parts().all(func(m): return not PerfBudget.trim(m)), "built pieces are left to weld themselves")
+	house.free()
+	small.free()
+	var line := MeshInstance3D.new()
+	line.mesh = ImmediateMesh.new()
+	root.add_child(line)
+	check(not PerfBudget.trim(line), "a fishing line is never culled as a crumb")
+	line.free()
 	return true

@@ -32,6 +32,23 @@ static func material(c: Color, surface: int, axis: int) -> ShaderMaterial:
 	return m
 
 
+static var _painted := {}
+
+
+## The painted twin of a timber material. Pale trim stays pale, so painted windows keep their frames.
+static func painted(bare: ShaderMaterial, colour: Color, ref_lum: float) -> ShaderMaterial:
+	var base: Color = bare.get_shader_parameter("base")
+	if base.get_luminance() > 0.82 and ref_lum < 0.8:
+		return bare
+	var key := "%d_%s_%.2f" % [bare.get_instance_id(), colour.to_html(), ref_lum]
+	if not _painted.has(key):
+		var m := bare.duplicate() as ShaderMaterial
+		m.set_shader_parameter("paint", colour)
+		m.set_shader_parameter("paint_shade", clampf(base.get_luminance() / maxf(ref_lum, 0.1), 0.72, 1.18))
+		_painted[key] = m
+	return _painted[key]
+
+
 ## Window panes share one material, so every window lights up together at dusk.
 static func glass() -> StandardMaterial3D:
 	if _glass == null:

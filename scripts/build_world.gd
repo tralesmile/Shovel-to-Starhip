@@ -23,6 +23,8 @@ const PIECES := {
 	"lantern": {"name": "Lantern Post", "size": Vector3(0.3, 1.5, 0.3), "color": Color(0.3, 0.3, 0.34), "style": "lantern"},
 	"storage_chest": {"name": "Storage Chest", "size": Vector3(1.1, 0.8, 0.7), "color": Color(0.62, 0.4, 0.22), "style": "chest"},
 	"campfire": {"name": "Campfire", "size": Vector3(1.0, 0.4, 1.0), "color": Color(0.5, 0.48, 0.5), "style": "campfire"},
+	"hearth": {"name": "Fieldstone Hearth", "size": Vector3(1.8, 1.5, 0.85), "color": Color(0.62, 0.58, 0.54), "style": "hearth"},
+	"chimney": {"name": "Stone Chimney", "size": Vector3(0.6, 1.2, 0.6), "color": Color(0.62, 0.58, 0.54), "style": "chimney", "y": 2.2},
 	"furnace": {"name": "Stone Furnace", "size": Vector3(1.1, 1.3, 1.1), "color": Color(0.5, 0.5, 0.55), "style": "furnace"},
 	"invention_bench": {"name": "Invention Bench", "size": Vector3(1.4, 1.0, 0.8), "color": Color(0.35, 0.45, 0.55), "style": "invention"},
 	"anvil": {"name": "Anvil", "size": Vector3(1.0, 0.9, 0.6), "color": Color(0.32, 0.33, 0.38), "style": "anvil"},
@@ -43,10 +45,11 @@ const PIECES := {
 	"zip_tall": {"name": "Zip Post (tall)", "size": Vector3(0.34, 4.8, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 	"zip_short": {"name": "Zip Post (short)", "size": Vector3(0.34, 2.7, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "kicker_ramp", "zip_tall", "zip_short"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "kicker_ramp", "zip_tall", "zip_short"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
+var paint_id := ""      ## a paint pot or the scraper in hand instead of a piece ("" = building)
 var rot := 0
 var revision := 0       ## bumps whenever pieces change (pens re-check their fences)
 var level_offset := 0   ## storeys above where you stand (T cycles)
@@ -59,6 +62,8 @@ var _hearth: OmniLight3D
 
 const HEARTH_ENERGY := 1.5
 var _ghost: Node3D
+var _brush_box: MeshInstance3D
+var _paint_key := ""
 var _ghost_mat: StandardMaterial3D
 var _ghost_pos := Vector3.ZERO
 var _ghost_ok := false
@@ -94,6 +99,8 @@ static func key_for(id: String, p: Vector3, r: int, level: int = -1) -> String:
 				return "f," + tile
 			"roof":
 				return "r," + tile
+			"flue":
+				return "c," + tile
 			"cell":
 				return "m," + tile
 	return cell_key(p, r, l)
@@ -106,7 +113,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker", "hearth"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).
@@ -199,6 +206,11 @@ func _ready() -> void:
 	runoff.world = self
 	runoff.game = g
 	add_child(runoff)
+	var smoke := HearthSmoke.new()
+	smoke.name = "HearthSmoke"
+	smoke.world = self
+	smoke.game = g
+	add_child(smoke)
 
 
 func _game() -> GameState:
@@ -217,6 +229,10 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		BuildKit.roof(model, def["color"], shape[0], shape[1], shape[2], shape[3])
 	elif def["style"] in BuildKit.STYLES:
 		BuildKit.build(model, def["style"], sz, def["color"])
+	elif def["style"] == "hearth":
+		HearthModel.hearth(model)
+	elif def["style"] == "chimney":
+		HearthModel.chimney(model, shape[0] if shape.size() == 2 else 0.7, shape[1] if shape.size() == 2 else 0.75)
 	elif def["style"] == "gate":
 		model.add_child(GateLeaf.new())
 	elif def["style"] == "zippost":
@@ -275,6 +291,8 @@ func rebuild_from_game(source: GameState = null) -> void:
 					ch.set_bites(int(d["s"]))
 		if made != null and d.has("c"):
 			made.set_tint(int(d["c"]))
+		if made != null and PaintRules.is_paint(str(d.get("p", ""))):
+			made.set_paint(str(d["p"]), false)
 	refresh_roofs(g)
 
 
@@ -293,6 +311,8 @@ func _spawn(id: String, x: float, z: float, r: int, animate: bool, level: int, g
 	if PIECES[id]["style"] == "roof":
 		if g != null:
 			p.roof_shape = roof_shape_at(grid_items(g.built), x, z, level, r)
+	elif PIECES[id]["style"] == "chimney" and g != null:
+		p.flue_shape = flue_shape(grid_items(g.built), x, z, level)
 	add_child(p)
 	pieces[key_for(id, p.position, r, level)] = p
 	if id == "scarecrow" and animate:
@@ -338,6 +358,7 @@ func refresh_roofs(g: GameState, skip: BuildPiece = null) -> void:
 	if g == null:
 		return
 	var items := grid_items(g.built)
+	_refresh_flues.call_deferred(g)
 	for k in items:
 		var it: Dictionary = items[k]
 		if it["kind"] != "roof" or not pieces.has(k):
@@ -351,6 +372,32 @@ func refresh_roofs(g: GameState, skip: BuildPiece = null) -> void:
 			var home := world_y(it["x"], it["z"], it["l"])
 			tw.tween_property(p, "position:y", home + 0.18, 0.09).set_ease(Tween.EASE_OUT)
 			tw.tween_property(p, "position:y", home, 0.28).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+## Pure (tested): [how far down to the fire, how far up past the roof] for a chimney at this slot.
+static func flue_shape(items: Dictionary, x: float, z: float, l: int) -> Array:
+	var cell := BuildGrid.cell_of(x, z)
+	var drop := 0.6
+	var rise := 0.75
+	for key in items:
+		var it: Dictionary = items[key]
+		if BuildGrid.cell_of(it["x"], it["z"]) != cell:
+			continue
+		if it["kind"] == "cell" and str(it["style"]) in HearthRules.FIRE_STYLES and int(it["l"]) < l:
+			var top := HearthModel.HOOD_TOP if it["style"] == "hearth" else 1.6
+			drop = maxf(drop, (l - int(it["l"])) * BuildGrid.STOREY - top)
+		elif it["kind"] == "roof" and int(it["l"]) == l:
+			rise = HearthRules.stack_rise(roof_shape_at(items, it["x"], it["z"], l, it["r"]))
+	return [drop, rise]
+
+
+func _refresh_flues(g: GameState) -> void:
+	var items := grid_items(g.built)
+	for k in items:
+		var it: Dictionary = items[k]
+		if it["kind"] == "flue" and pieces.has(k) and is_instance_valid(pieces[k]):
+			if (pieces[k] as BuildPiece).set_flue_shape(flue_shape(items, it["x"], it["z"], it["l"])):
+				_unhide(pieces[k])
 
 
 ## Support (0..1) a new piece would have in this slot.
@@ -581,7 +628,15 @@ func _process(delta: float) -> void:
 		_update_cutaway(pl)
 	if g == null or pl == null or g.current_tool != GameState.Tool.BUILD or pl.get("vehicle") != null or Moon.inside(pl.global_position):
 		_ghost.visible = false
+		if _brush_box != null:
+			_brush_box.visible = false
 		return
+	if paint_id != "":
+		_ghost.visible = false
+		_update_brush(g, pl)
+		return
+	if _brush_box != null:
+		_brush_box.visible = false
 	_update_ghost(g, pl)
 
 
@@ -620,8 +675,25 @@ static func aim(id: String, player: Vector3, yaw: float, turn: int, lift: int, i
 						top = int(it2["l"]) - 1
 			level = clampi((top + 1 if top >= 0 else standing + 1) + lift, 1, BuildGrid.MAX_LEVEL + 1)
 			r = ((near_axis if near_axis >= 0 else BuildGrid.facing_axis(yaw)) + turn) % 2
+		"flue":
+			# A chimney goes wherever the roof over that tile is.
+			var home := BuildGrid.cell_of(pos.x, pos.z)
+			var high := 0
+			for it3 in items.values():
+				if (it3["kind"] == "roof" or it3["kind"] == "floor") and BuildGrid.cell_of(it3["x"], it3["z"]) == home:
+					high = maxi(high, int(it3["l"]))
+			level = clampi((high if high > 0 else standing + 1) + lift, 1, BuildGrid.MAX_LEVEL + 1)
+			r = (BuildGrid.facing_quarter(yaw) + 2 + turn) % 4
+			for it4 in items.values():
+				if it4["kind"] == "cell" and str(it4["style"]) in HearthRules.FIRE_STYLES and BuildGrid.cell_of(it4["x"], it4["z"]) == home:
+					r = int(it4["r"])   # lines up with the hearth below
 		"cell":
-			r = (BuildGrid.facing_quarter(yaw) + turn) % 4 if style == "stairs" else turn % 4
+			if style == "stairs":
+				r = (BuildGrid.facing_quarter(yaw) + turn) % 4
+			elif style == "hearth":
+				r = (BuildGrid.facing_quarter(yaw) + 2 + turn) % 4   # opening towards you
+			else:
+				r = turn % 4
 	return {"pos": pos, "r": r, "level": level}
 
 
@@ -638,6 +710,8 @@ func _update_ghost(g: GameState, pl: Node3D) -> void:
 		var with_it := items.duplicate()
 		with_it[key] = {"id": piece_id, "style": "roof", "kind": "roof", "x": p.x, "z": p.z, "r": _ghost_r, "l": _ghost_level}
 		shape = roof_shape_at(with_it, p.x, p.z, _ghost_level, _ghost_r)
+	elif PIECES[piece_id]["style"] == "chimney":
+		shape = flue_shape(items, p.x, p.z, _ghost_level)
 	if _ghost_look != "%s%s" % [piece_id, str(shape)]:
 		_rebuild_ghost(shape)
 	p.y = world_y(p.x, p.z, _ghost_level)
@@ -667,7 +741,7 @@ func _update_grass() -> void:
 
 ## Physics check: nothing solid (trees, rocks, buildings) where the piece would stand.
 func _space_free(p: Vector3) -> bool:
-	if not is_inside_tree() or PIECES[piece_id]["style"] == "roof":
+	if not is_inside_tree() or PIECES[piece_id]["style"] in ["roof", "chimney"]:
 		return true
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -690,6 +764,82 @@ func _space_free(p: Vector3) -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- painting
+
+## A glowing frame in the pot's colour round whatever the brush would touch.
+func _update_brush(g: GameState, pl: Node3D) -> void:
+	if _brush_box == null:
+		_brush_box = MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3.ONE
+		_brush_box.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_brush_box.material_override = m
+		_brush_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_brush_box)
+	var yaw: float = pl.get("_model").rotation.y if pl.get("_model") != null else 0.0
+	var want := storey_of(pl.global_position.y - Terrain.height_at(pl.global_position.x, pl.global_position.z)) + level_offset
+	_paint_key = PaintRules.target(grid_items(g.built), pl.global_position, yaw, want)
+	var piece: BuildPiece = pieces.get(_paint_key)
+	_brush_box.visible = piece != null
+	if piece == null:
+		return
+	var sz: Vector3 = PIECES[piece.piece_id]["size"]
+	var thick := 0.12
+	_brush_box.global_transform = Transform3D(Basis(Vector3.UP, yaw_of(piece.rot)).scaled_local(sz + Vector3.ONE * thick), piece.global_position + Vector3(0, sz.y * 0.5, 0))
+	var c := PaintRules.color_of(paint_id)
+	(_brush_box.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, 0.34 + 0.14 * sin(_time * 6.0))
+
+
+## Brush (or scrape) the part in slot `key`. Returns true if anything changed.
+func paint(key: String, id: String, g: GameState) -> bool:
+	var piece: BuildPiece = pieces.get(key)
+	if piece == null or not PaintRules.paintable(PIECES[piece.piece_id]["style"]):
+		return false
+	var d := entry_for(piece, g)
+	if d.is_empty():
+		return false
+	var current := str(d.get("p", ""))
+	if id == PaintRules.SCRAPER:
+		if current == "":
+			return false
+		d.erase("p")
+		piece.set_paint("", false)
+	else:
+		if current == id or not g.remove_item(id, 1):
+			return false
+		d["p"] = id
+		piece.set_paint(id, true)
+	if piece.is_inside_tree():
+		var colour := PaintRules.color_of(current if id == PaintRules.SCRAPER else id)
+		var mid := piece.global_position + Vector3(0, PIECES[piece.piece_id]["size"].y * 0.55, 0)
+		var chips := id == PaintRules.SCRAPER
+		FX.burst(self, mid, colour, 30, 0.07 if chips else 0.09, 3.2, -9.0, "box" if chips else "sphere", 110.0)
+		Sfx.play_on(self, "skid" if chips else "splosh", 1.5 if chips else 0.9)
+		g.shake.emit(0.06)
+	return true
+
+
+func has_paint(g: GameState) -> bool:
+	return g.built.any(func(d): return d.has("p"))
+
+
+## Switch what the Builder tool is holding.
+func hold(choice: String) -> void:
+	if PaintRules.is_paint(choice) or choice == PaintRules.SCRAPER:
+		paint_id = choice
+	else:
+		paint_id = ""
+		piece_id = choice
+		_rebuild_ghost()
+
+
+func holding() -> String:
+	return paint_id if paint_id != "" else piece_id
+
+
 func aiming_key() -> String:
 	var key := key_for(piece_id, _ghost_pos, _ghost_r, _ghost_level)
 	return key if pieces.has(key) else ""
@@ -699,6 +849,10 @@ func prompt() -> String:
 	var g := _game()
 	if g == null:
 		return ""
+	if paint_id != "":
+		var piece: BuildPiece = pieces.get(_paint_key)
+		var current := "" if piece == null else str(entry_for(piece, g).get("p", ""))
+		return PaintRules.prompt_for(paint_id, g.count(paint_id), _paint_key if piece != null else "", current)
 	return prompt_for(piece_id, g.count(piece_id), aiming_key() != "", _ghost_level, _ghost_support)
 
 
@@ -706,6 +860,14 @@ func prompt() -> String:
 func use(pl: Node3D) -> String:
 	var g := _game()
 	if g == null:
+		return ""
+	if paint_id != "":
+		# The brush never demolishes anything.
+		if paint(_paint_key, paint_id, g):
+			if paint_id != PaintRules.SCRAPER and g.count(paint_id) == 0:
+				g.say("That pot is scraped clean.")
+				hold(PaintRules.next_choice(paint_id, g.inventory, has_paint(g)))
+			return "Interact"
 		return ""
 	var key := aiming_key()
 	if key != "":
@@ -746,6 +908,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		level_offset = (level_offset + 1) % 3
 		Sfx.play_on(self, "blip", 1.0 + 0.25 * level_offset)
 	elif event.is_action_pressed("build_cycle"):
-		piece_id = next_piece(piece_id, 1, g.inventory)
-		_rebuild_ghost()
+		hold(PaintRules.next_choice(holding(), g.inventory, has_paint(g)))
 		Sfx.play_on(self, "blip", 0.9)

@@ -23,6 +23,8 @@ static func pops_out(item_id: String) -> bool:
 static func family(id: String) -> String:
 	if BuildWorld.PIECES.has(id):
 		return "piece"
+	if PaintRules.is_paint(id):
+		return "paint"
 	if id in POPS:
 		return "pickup"
 	if id in ["bicycle", "bike_basket", "bike_card", "bike_wings"]:
@@ -53,6 +55,14 @@ static func family(id: String) -> String:
 static func build(id: String) -> Node3D:
 	var root := Node3D.new()
 	match family(id):
+		"paint":
+			var colour := PaintRules.color_of(id)
+			_add(root, Art.cylinder(0.26, 0.22, 0.4, Color(0.7, 0.72, 0.76), 14), Vector3.ZERO)
+			_add(root, Art.cylinder(0.245, 0.245, 0.04, colour, 14), Vector3(0, 0.2, 0))
+			_add(root, Art.box(Vector3(0.09, 0.2, 0.04), colour), Vector3(0.07, 0.12, 0.245))
+			_add(root, Art.box(Vector3(0.05, 0.1, 0.04), colour), Vector3(-0.08, 0.17, 0.242))
+			_add(root, Art.cylinder(0.03, 0.035, 0.6, Art.WOOD.lightened(0.1), 8), Vector3(0.08, 0.5, 0), Vector3(0, 0, -0.55))
+			_add(root, Art.box(Vector3(0.12, 0.1, 0.06), colour), Vector3(-0.09, 0.24, 0), Vector3(0, 0, -0.55))
 		"piece":
 			var p := BuildPiece.new()
 			p.piece_id = id

@@ -10,6 +10,9 @@ var level := 0
 ## Roofs only: which tile of a shared gable this is, and which ends are open.
 var roof_shape := [0, 1, true, true]
 var falling := false
+## Chimneys only: [how far down to the fire, how far up past the roof].
+var flue_shape := [0.6, 0.75]
+var paint_id := ""
 var _mesh: Node3D
 var _cols: Array[CollisionShape3D] = []
 
@@ -54,6 +57,10 @@ func _ready() -> void:
 			_add_box(sz, Transform3D(Basis(), Vector3(0, sz.y * 0.5, 0)))
 	elif style == "roof":
 		_roof_collision()
+	elif style == "chimney":
+		_flue_collision()
+	elif style == "hearth":
+		_add_box(sz, Transform3D(Basis(), Vector3(0, sz.y * 0.5, HearthModel.BACK)))
 	else:
 		_add_box(sz, Transform3D(Basis(), Vector3(0, sz.y * 0.5, 0)))
 	_mesh = Node3D.new()
@@ -65,6 +72,15 @@ func _ready() -> void:
 		BuildKit.build(_mesh, style, sz, c)
 		if style == "doorway":
 			_mesh.add_child(DoorLeaf.new())
+	elif style == "hearth":
+		HearthModel.hearth(_mesh)
+		var spot := CampfireSpot.new()
+		spot.interact_radius = 2.2
+		spot.indoor_grate = true
+		spot.position = Vector3(0, 0.17, HearthModel.BACK + 0.06)
+		add_child(spot)
+	elif style == "chimney":
+		HearthModel.chimney(_mesh, flue_shape[0], flue_shape[1])
 	elif def["style"] == "springcap":
 		# A coil on a plank foot with a rubbery cap bolted on top.
 		var foot := Art.cylinder(0.55, 0.62, 0.1, Art.WOOD, 10)
@@ -484,9 +500,94 @@ func set_roof_shape(shape: Array) -> bool:
 		c.free()
 	BuildKit.roof(_mesh, BuildWorld.PIECES[piece_id]["color"], shape[0], shape[1], shape[2], shape[3])
 	_roof_collision()
-	if not _assembling:
+	if paint_id != "":
+		set_paint(paint_id, false)
+	elif not _assembling:
 		weld()
 	return true
+
+
+func _flue_collision() -> void:
+	for c in _cols:
+		c.free()
+	_cols.clear()
+	# Only the part above the roof is solid (and you can stand on the pot... briefly).
+	var top := HearthModel.pot_top(flue_shape[1])
+	_add_box(Vector3(0.56, top - 0.1, 0.54), Transform3D(Basis(), Vector3(0, 0.1 + (top - 0.1) * 0.5, HearthModel.BACK - 0.06)))
+
+
+## A chimney grows or shrinks to meet the fire below and clear the roof above.
+func set_flue_shape(shape: Array) -> bool:
+	if is_equal_approx(shape[0], flue_shape[0]) and is_equal_approx(shape[1], flue_shape[1]):
+		return false
+	flue_shape = shape
+	if _mesh == null:
+		return true
+	for c in _mesh.get_children():
+		c.free()
+	HearthModel.chimney(_mesh, flue_shape[0], flue_shape[1])
+	_flue_collision()
+	return true
+
+
+## Coat every timber and stone part ("" strips it). `animate` runs the wet brush stroke up it.
+func set_paint(id: String, animate: bool) -> void:
+	paint_id = id
+	if _mesh == null:
+		return
+	if not _assembling:   # boards still flying in stay hidden until their turn
+		MeshBake.unbake(_mesh)
+		for door in _mesh.get_children():
+			if door is DoorLeaf:
+				MeshBake.unbake(door)
+	var def: Dictionary = BuildWorld.PIECES[piece_id]
+	var ref_lum := (def["color"] as Color).get_luminance()
+	var wet := {}
+	for m in parts():
+		var mi := m as MeshInstance3D
+		var mat := mi.material_override as ShaderMaterial
+		if mat == null or mat.shader != BuildKit.SHADER:
+			continue
+		if not mi.has_meta("bare"):
+			mi.set_meta("bare", mat)
+		var bare: ShaderMaterial = mi.get_meta("bare")
+		var done := bare if id == "" else BuildKit.painted(bare, PaintRules.color_of(id), ref_lum)
+		mi.material_override = done
+		if animate and done != bare and is_inside_tree():
+			if not wet.has(done):
+				var copy := done.duplicate() as ShaderMaterial
+				copy.set_shader_parameter("coat", 0.0)
+				copy.set_shader_parameter("coat_from", global_position.y)
+				copy.set_shader_parameter("coat_height", float(def["size"].y) + (0.8 if def["style"] == "roof" else 0.0))
+				wet[done] = copy
+			mi.material_override = wet[done]
+	if wet.is_empty():
+		if not _assembling:
+			weld()
+		return
+	_stroke += 1
+	var mine := _stroke
+	var tw := create_tween()
+	tw.tween_method(func(v: float):
+		for copy2 in wet.values():
+			(copy2 as ShaderMaterial).set_shader_parameter("coat", v), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func():
+		if mine != _stroke:
+			return
+		for m2 in parts():
+			var mi2 := m2 as MeshInstance3D
+			var found = wet.find_key(mi2.material_override)
+			if found != null:
+				mi2.material_override = found
+		if not _assembling:
+			weld())
+	# A little wobble, as if it enjoyed that.
+	var bounce := create_tween()
+	bounce.tween_property(_mesh, "scale", Vector3(1.04, 0.96, 1.04), 0.07)
+	bounce.tween_property(_mesh, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+var _stroke := 0
 
 
 func parts() -> Array:
