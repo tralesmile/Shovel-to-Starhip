@@ -227,6 +227,8 @@ const ITEMS := {
 	"whisker_wobbler": {"name": "Whisker Wobbler", "buy": 0, "sell": 0},
 	"bragging_board": {"name": "Gran's Bragging Board", "buy": 0, "sell": 0},
 	"hearth_rug": {"name": "Woven Hearth Rug", "buy": 0, "sell": 0},
+	"cat_treat": {"name": "Kipper Crunchies", "buy": 0, "sell": 6},
+	"ball_of_yarn": {"name": "Gran's Lost Ball of Yarn", "buy": 0, "sell": 30},
 	"old_wizard_hat": {"name": "Soggy Wizard Hat", "buy": 0, "sell": 60},
 	# Stolen goods: sell 0 at the bin; the fence buys them.
 	"gold_spoon": {"name": "Gold Spoon", "buy": 0, "sell": 0, "loot": true, "value": 60},
@@ -363,6 +365,7 @@ const RECIPES := [
 	{"id": "whisker_wobbler", "name": "Whisker Wobbler (river lure)", "in": {"copper_ingot": 1, "wood": 1}, "out": {"whisker_wobbler": 1}, "once": true},
 	{"id": "bragging_board", "name": "Gran's Bragging Board", "in": {"plank": 3, "wood": 1}, "out": {"bragging_board": 1}},
 	{"id": "hearth_rug", "name": "Woven Hearth Rug", "in": {"hay": 8, "rabbit_pelt": 1}, "out": {"hearth_rug": 1}},
+	{"id": "cat_treat", "name": "Kipper Crunchies (cat treat)", "in": {"minnow": 2, "sunmint": 1}, "out": {"cat_treat": 3}},
 	{"id": "stethoscope", "name": "Stethoscope (crack the Mayor's box)", "in": {"copper_ingot": 1, "hay": 3}, "out": {"stethoscope": 1}, "once": true},
 	{"id": "tow_chain", "name": "Tow Chain (drag the Mayor's box)", "in": {"copper_ingot": 3, "plank": 1}, "out": {"tow_chain": 1}, "once": true},
 	{"id": "hearth", "name": "Fieldstone Hearth", "in": {"stone": 8, "plank": 1}, "out": {"hearth": 1}},
@@ -440,6 +443,8 @@ var selected_crop: String = "turnip"   ## which seed the Seeds tool plants
 var clock_running: bool = true
 var total_earned: int = 0
 var fish_log: Dictionary = {}   ## species -> {n, best (cm)}
+var cat_fed_day := -1            ## the day Gran's tabby was last fed (saved)
+var cat_food := ""               ## what she ate; a thank-you gift is owed while set (saved)
 var crime_suspicion: float = 0.0   ## highest witness meter right now (HUD only)
 var fence_sold_today: int = 0   ## items fenced today (resets each morning)
 var ground_wet := 0.0    ## 0 dry .. 1 soaked; puddles follow it (saved)
@@ -1164,6 +1169,8 @@ func to_dict() -> Dictionary:
 		"total_earned": total_earned,
 		"swing_best": best_swing_leap,
 		"fish_log": fish_log.duplicate(true),
+		"cat_fed_day": cat_fed_day,
+		"cat_food": cat_food,
 		"heat": heat,
 		"strongbox_empty_day": strongbox_empty_day,
 		"strongbox_jobs": strongbox_jobs,
@@ -1245,6 +1252,8 @@ func from_dict(data: Dictionary) -> void:
 	var fl: Dictionary = data.get("fish_log", {})
 	for k in fl.keys():
 		fish_log[str(k)] = {"n": int(fl[k].get("n", 1)), "best": int(fl[k].get("best", 0))}
+	cat_fed_day = int(data.get("cat_fed_day", -1))
+	cat_food = str(data.get("cat_food", ""))
 	heat = float(data.get("heat", 0.0))
 	strongbox_empty_day = int(data.get("strongbox_empty_day", 0))
 	strongbox_jobs = int(data.get("strongbox_jobs", 0))

@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -9826,4 +9826,65 @@ func test_hearth_cat() -> bool:
 	check(smoke.cats.is_empty(), "no cat once the fire is out")
 	world.free()
 	man.free()
+	return true
+
+
+func test_cat_feeding_and_leaf_litter() -> bool:
+	check(HearthCat.food_to_offer({"carp": 1, "minnow": 2}) == "minnow", "she gets the cheapest fish first")
+	check(HearthCat.food_to_offer({"carp": 1, "cat_treat": 1}) == "cat_treat", "a treat beats any fish")
+	check(HearthCat.food_to_offer({"turnip": 3}) == "" and HearthCat.food_to_offer({"minnow": 0}) == "", "no fish, nothing to offer")
+	check(HearthCat.can_feed(3, 4) and not HearthCat.can_feed(4, 4), "one meal a day")
+	check(not HearthCat.gift_due(4, 4, "minnow") and HearthCat.gift_due(4, 5, "minnow") and not HearthCat.gift_due(4, 5, ""), "a present the morning after a meal")
+	check(not HearthCat.gift_due(-1, 5, "minnow"), "never fed, no present")
+	for r in [0.0, 0.3, 0.6, 0.999, 1.0, -1.0]:
+		check(HearthCat.gift_for("minnow", r) in HearthCat.GIFTS_PLAIN and HearthCat.gift_for("cat_treat", r) in HearthCat.GIFTS_FANCY, "gift tables cover every roll")
+	var autoload: GameState = root.get_node("Game")
+	for gid in HearthCat.GIFTS_PLAIN + HearthCat.GIFTS_FANCY + HearthCat.FOODS:
+		check(GameState.ITEMS.has(gid), "cat item exists: " + gid)
+	var treat_ok := false
+	for rcp in GameState.RECIPES:
+		if rcp["id"] == "cat_treat":
+			treat_ok = rcp["in"].has("minnow") and int(rcp["out"]["cat_treat"]) >= 1
+	check(treat_ok and BookRules.KITCHEN.has("cat_treat"), "Kipper Crunchies recipe in the Kitchen chapter")
+	# A real cat: feed her, sleep a night, a present appears beside her.
+	autoload.inventory.clear()
+	autoload.add_item("minnow", 1)
+	autoload.cat_fed_day = -1
+	autoload.cat_food = ""
+	var host := Node3D.new()
+	root.add_child(host)
+	var cat := HearthCat.new()
+	host.add_child(cat)
+	check(cat.get_prompt(autoload).find("Minnow") >= 0, "prompt offers the minnow")
+	cat.interact(autoload)
+	check(autoload.count("minnow") == 0 and autoload.cat_fed_day == autoload.day and autoload.cat_food == "minnow" and cat.eat_t > 0.0, "she eats the minnow")
+	check(cat.get_prompt(autoload).begins_with("Nom"), "eating prompt")
+	cat._deliver_gift()
+	check(autoload.cat_food == "minnow", "no present the same day")
+	autoload.day += 1
+	var before := host.get_child_count()
+	cat._deliver_gift()
+	check(autoload.cat_food == "" and host.get_child_count() == before + 1, "present on the rug next morning")
+	autoload.day -= 1
+	host.free()
+	# Leaf litter
+	check(LeafLitter.leaf_count(0.5) >= 40 and LeafLitter.leaf_count(4.0) > LeafLitter.leaf_count(2.0) and LeafLitter.leaf_count(99.0) == 160, "litter count scales and clamps")
+	var near_end := LeafLitter.scatter(0.0, 4.0, 0.5, 0.0, 0.0)
+	var far_end := LeafLitter.scatter(1.0, 4.0, 0.5, 0.0, 0.0)
+	check(far_end.z > near_end.z and near_end.z > 0.0 and far_end.z <= 1.0 + 4.0 * 1.1 + 0.01, "litter runs along the fall line")
+	var wide := 0.0
+	for i in 50:
+		wide = maxf(wide, absf(LeafLitter.scatter(1.0, 4.0, float(i) / 50.0, 1.0, 0.5).x))
+	check(wide > 1.0 and wide <= 0.8 + 4.0 * 0.3 + 0.01, "litter fans out within the crown width")
+	check(LeafLitter.kick_strength(0.0) == 0.0 and LeafLitter.kick_strength(3.0) > 0.0 and LeafLitter.kick_strength(50.0) == 1.0, "kick grows with speed")
+	check(LeafLitter.rustle_gap(8.0) < LeafLitter.rustle_gap(1.0) and LeafLitter.rustle_gap(99.0) >= 0.22, "rustles quicken, capped")
+	var lhost := Node3D.new()
+	root.add_child(lhost)
+	var lit := LeafLitter.spawn(lhost, Vector3(5, 0, 5), Vector3(1, 0, 0), 4.0)
+	check(lit != null and lit.multimesh.instance_count == LeafLitter.leaf_count(4.0), "litter patch spawned")
+	if lit != null:
+		var far_leaf := lit.to_global(LeafLitter.scatter(1.0, 4.0, 0.25, 0.0, 0.0))
+		check(far_leaf.x > 7.0 and absf(far_leaf.z - 5.0) < 0.5, "patch faces the fall direction")
+		lit.free()
+	lhost.free()
 	return true

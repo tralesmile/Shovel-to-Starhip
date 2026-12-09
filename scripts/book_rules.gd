@@ -10,7 +10,7 @@ const TOOLS := ["copper_pickaxe", "copper_axe", "gem_pickaxe", "iron_pickaxe", "
 	"longshot_string", "slingshot", "springy_rod", "sunmint_bait", "whisker_wobbler", "bug_net", "velvet_picks",
 	"stethoscope", "tow_chain", "repair_kit"]
 const KITCHEN := ["rabbit_stew", "butter", "buttered_bread", "loaf", "truffle_omelette", "truffle_souffle", "raw_pie",
-	"veggie_pie", "tree_syrup", "honey_flapjack"]
+	"veggie_pie", "tree_syrup", "honey_flapjack", "cat_treat"]
 const FARM := ["scarecrow", "sprinkler", "rain_barrel", "nest_box", "pen_gate", "saddle", "saddle_bags", "goat_whistle",
 	"cowbell", "sap_tap", "bait_pile", "squeaky_chicken"]
 const WHEELS := ["bicycle", "bike_basket", "bike_card", "bike_wings", "kicker_ramp", "wheelbarrow", "barrow_boards", "barrow_spring", "goat_cart", "cart_rails", "cart_net", "turbo_engine",
@@ -28,6 +28,7 @@ const SOURCES := {
 	"charcoal": "burn a fire in a Fieldstone Hearth",
 	"tomato": "grow tomatoes",
 	"sunmint": "cut tall grass and watch for green sprigs",
+	"minnow": "fish the farm pond; the little ones bite first",
 	"rabbit_meat": "bonk a meadow rabbit",
 	"rabbit_pelt": "bonk a meadow rabbit",
 	"turnip": "grow turnips",

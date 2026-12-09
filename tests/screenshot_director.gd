@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=lf"):
+		await _litter_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=rg"):
 		await _ring_shots(p)
 		get_tree().quit()
@@ -5715,6 +5719,20 @@ func _cosy_shots(p: Player) -> void:
 	cam.look_at_from_position(base + Vector3(2.6, 1.3, 4.0), base + Vector3(1.0, 0.0, 1.2))
 	await _wait(30)
 	await _now("c1_rug.png")
+	# Run 89: feed her a minnow, then the morning-after present on the rug.
+	var cat := smoke.cats.values()[0] as HearthCat if not smoke.cats.is_empty() else null
+	if cat != null:
+		cam.look_at_from_position(cat.global_position + Vector3(1.2, 1.6, 1.8), cat.global_position)
+		Game.add_item("minnow", 1)
+		cat.interact(Game)
+		await _wait(25)
+		await _now("c1_eat.png")
+		Game.day += 1
+		cat._deliver_gift()
+		cam.look_at_from_position(cat.global_position + Vector3(1.2, 1.6, 1.8), cat.global_position)
+		await _wait(50)
+		await _now("c1_gift.png")
+		Game.day -= 1
 
 
 ## Run 86: the rock-break shock ring and loot tally, a few frames after the last blow.
@@ -5734,3 +5752,24 @@ func _ring_shots(p: Player) -> void:
 		rock.strike(Game, Vector3(0, 0, 1), 0.5)
 	await _wait(6)
 	await _shot("rg_ring.png")
+
+
+## Run 89: fell a tree, then look at the leaf litter it leaves, and scuff through it.
+func _litter_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.45
+	var tree: ChoppableTree = main.get_node("Trees/Tree_00")
+	var at := tree.global_position
+	var dir := Vector3(1, 0, 0)
+	p.global_position = at - dir * 3.0 + Vector3(0, 0.3, 0)
+	tree._fall(Game, dir)
+	await _wait(150)
+	var cam := _free_cam(at + Vector3(-1.5, 4.5, 5.5), at + dir * 3.5, 60.0)
+	await _wait(10)
+	await _now("lf_litter.png")
+	p.global_position = at + dir * 4.0 + Vector3(0, 0.3, 0)
+	await _wait(3)
+	for i in 20:
+		p.global_position += Vector3(0, 0, 0.15)
+		await _wait(1)
+	await _now("lf_kick.png")
