@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -10054,6 +10054,129 @@ func test_compost_worms() -> bool:
 	check(ate and hen._egg_t >= Critter.egg_interval(2) - Critter.WORM_EGG_SOON - 0.01, "the hen chases down the worm and gulps it; egg soon")
 	farm.free()
 	g.inventory.clear()
+	return true
+
+
+func test_worm_fiddle_and_robins() -> bool:
+	# Worm Fiddle pure rules: beat timing, hum, pace, cap, soil.
+	check(is_equal_approx(WormFiddleSpot.off_beat(0.8), 0.0) and is_equal_approx(WormFiddleSpot.off_beat(1.2), 0.4) and absf(WormFiddleSpot.off_beat(1.55) - 0.05) < 0.001, "off_beat measures distance to the nearest stroke")
+	check(WormFiddleSpot.stroke(0.0, 0.0, false) > 0.0 and WormFiddleSpot.stroke(0.3, 1.6, true) > WormFiddleSpot.stroke(0.3, 1.2, true), "on-beat strokes build more hum than scrapes")
+	check(WormFiddleSpot.stroke(0.95, 0.8, true) == 1.0, "hum tops out at 1")
+	check(WormFiddleSpot.surface_interval(0.4, 1.0) == INF and WormFiddleSpot.surface_interval(1.0, 0.3) < WormFiddleSpot.surface_interval(0.6, 0.3), "no worms below half hum; stronger hum is quicker")
+	check(WormFiddleSpot.surface_interval(0.8, 0.0) > WormFiddleSpot.surface_interval(0.8, 0.3) and WormFiddleSpot.surface_interval(0.8, 0.9) < WormFiddleSpot.surface_interval(0.8, 0.3), "dry soil is slower, soaked soil quicker, but dry still works")
+	check(WormFiddleSpot.left_today(0) == WormFiddleSpot.DAILY_CAP and WormFiddleSpot.left_today(99) == 0, "a stob gives a limited number a day")
+	check(WormFiddleSpot.can_fiddle("grass", false) and not WormFiddleSpot.can_fiddle("road", false) and not WormFiddleSpot.can_fiddle("grass", true), "only grass soil sings")
+	var r := BookRules.recipe_for("worm_fiddle")
+	check(r >= 0 and BookRules.chapter_of(r) == "Farm" and BuildWorld.PIECES.has("worm_fiddle") and BuildWorld.is_furniture("worm_fiddle"), "Worm Fiddle recipe (Farm) and build piece")
+	check(BookRules.SOURCES["worm"].contains("Fiddle"), "the Pattern Book says the fiddle finds worms")
+	# A real fiddle on grass: strokes in time build the hum and bring worms up, outside the charm's cap.
+	var g: GameState = root.get_node("Game")
+	var host := Node3D.new()
+	root.add_child(host)
+	var wc := WormCharm.new()
+	wc.game = g
+	host.add_child(wc)
+	wc.set_process(false)
+	var spot := Vector3(-30.0, 0.0, -8.0)
+	for i in 40:
+		if Sfx.surface_at(spot) == "grass" and Critter.ground_y(spot.x, spot.z) > Terrain.WATER_LEVEL + 0.3:
+			break
+		spot = Vector3(-30.0 + i * 1.7, 0.0, -20.0 + i * 0.9)
+	spot.y = Critter.ground_y(spot.x, spot.z)
+	var f := WormFiddleSpot.new()
+	f.entry = {"id": "worm_fiddle"}
+	host.add_child(f)
+	f.global_position = spot
+	f.set_process(false)
+	check(f.soil_ok() and f.get_prompt(g).contains("Rub"), "the stob is happy in the meadow")
+	f.interact(g)
+	check(f.fiddling() and f.hum > 0.0, "first stroke starts the beat")
+	for k in 4:
+		f._beat_t = WormFiddleSpot.BEAT * (k + 1) + 0.02
+		f.interact(g)
+	var good_hum := f.hum
+	check(good_hum >= 0.8, "four strokes on the beat get the ground humming (%.2f)" % good_hum)
+	f._beat_t += 0.4
+	check(not f.on_beat_now() and f.get_prompt(g).contains("wait"), "the prompt says wait between beats")
+	f.interact(g)
+	check(f.hum - good_hum < 0.05, "a stroke off the beat barely helps")
+	var before := 0
+	for n in root.get_tree().get_nodes_in_group("pickup"):
+		if n is WoodLog and n.item_id == "worm":
+			before += 1
+	var w1 := f.surface_one()
+	check(w1 != null and f.given_today == 1 and wc.given_today == 0 and int(f.entry.get("fg", 0)) == 1, "the fiddle brings a worm up on its own daily count (saved)")
+	if w1 != null:
+		var dist := Vector2(w1.global_position.x - spot.x, w1.global_position.z - spot.z).length()
+		check(dist > 2.0 and dist < 5.5, "it comes up on the ring around the stake (%.1f m)" % dist)
+	f.given_today = WormFiddleSpot.DAILY_CAP
+	check(f.surface_one() == null and f.get_prompt(g).contains("enough"), "the stob runs out for the day")
+	f.on_new_day(g)
+	check(f.given_today == 0, "and is fresh next morning")
+	f.set_process(true)
+	f._process(0.016)
+	check(f.fiddling(), "still fiddling while the farmer stays")
+	f.hum = 0.001
+	f._process(0.5)
+	check(not f.fiddling(), "the beat stops when the hum dies away")
+	# Robins: pure rules.
+	check(Robin.flee_distance(true, 3.0) == 0.0 and Robin.flee_distance(true, 8.0) > 0.0, "a perched robin only minds a sprint")
+	check(Robin.flee_distance(false, 8.0) > Robin.flee_distance(false, 3.0), "running scares a ground robin from further")
+	var worms := [Vector3(5, 0, 0), Vector3(1, 0, 0), Vector3(3, 0, 0)]
+	check(Robin.pick_worm(Vector3.ZERO, worms, Vector3(20, 0, 0), 7.0) == 1, "she goes for the nearest worm")
+	check(Robin.pick_worm(Vector3.ZERO, worms, Vector3(1.5, 0, 0), 7.0) == 0, "not ones right by the farmer")
+	check(Robin.pick_worm(Vector3.ZERO, worms, Vector3(20, 0, 0), 0.5) == -1, "nor ones out of sight")
+	check(Robin.arc(Vector3.ZERO, Vector3(4, 0, 0), 2.0, 0.0).is_equal_approx(Vector3.ZERO) and Robin.arc(Vector3.ZERO, Vector3(4, 0, 0), 2.0, 1.0).is_equal_approx(Vector3(4, 0, 0)) and Robin.arc(Vector3.ZERO, Vector3(4, 0, 0), 2.0, 0.5).y > 0.5, "flight arcs swoop between the points")
+	check(RobinWatch.can_send(0.45, 0, 0.0, true) and not RobinWatch.can_send(0.9, 0, 0.0, true) and not RobinWatch.can_send(0.45, 2, 0.0, true) and not RobinWatch.can_send(0.45, 0, 3.0, true) and not RobinWatch.can_send(0.45, 0, 0.0, false), "robins come by day, two at most, with a gap, not in the mine")
+	# A real robin hops to a loose worm, pecks it up and flies off with it.
+	var wat := spot + Vector3(3.0, 0, 3.0)
+	wat.y = Critter.ground_y(wat.x, wat.z) + 0.05
+	var worm := Boulder.spawn_ore(host, g, "worm", wat, Vector3.ZERO)
+	worm.freeze = true
+	var rb := Robin.new()
+	host.add_child(rb)
+	rb.global_position = wat + Vector3(1.2, -0.05, 0.0)
+	rb.state = Robin.State.GROUND
+	rb.target = worm
+	rb._wait = 0.0
+	rb.set_process(false)
+	for k in 200:
+		rb._process(0.05)
+		if rb.carrying:
+			break
+	check(rb.carrying and rb._beak_worm.visible and worm.is_queued_for_deletion(), "the robin hops over, pecks and carries the worm off")
+	check(rb.state == Robin.State.FLY_OFF, "then flies away")
+	rb.state = Robin.State.GROUND
+	var n0 := 0
+	for n in root.get_tree().get_nodes_in_group("pickup"):
+		if n is WoodLog and n.item_id == "worm" and not n.is_queued_for_deletion():
+			n0 += 1
+	rb.startle(rb.global_position + Vector3(1, 0, 0))
+	var n1 := 0
+	for n in root.get_tree().get_nodes_in_group("pickup"):
+		if n is WoodLog and n.item_id == "worm" and not n.is_queued_for_deletion():
+			n1 += 1
+	check(not rb.carrying and n1 == n0 + 1 and rb.state == Robin.State.FLY_OFF, "startle her and she drops the worm")
+	# Perched on a humming stob she waits, then nips down for a worm on the ring.
+	var rp := Robin.new()
+	host.add_child(rp)
+	rp.set_process(false)
+	f._beat_t = 0.0
+	f.hum = 0.9
+	f.set_process(false)
+	rp.global_position = Robin.perch_point(f)
+	rp.perch = f
+	rp.state = Robin.State.PERCH
+	var w2 := Boulder.spawn_ore(host, g, "worm", spot + Vector3(-3.0, Critter.ground_y(spot.x - 3.0, spot.z) - spot.y + 0.05, 0.0), Vector3.ZERO)
+	w2.freeze = true
+	var went := false
+	for k in 40:
+		rp._process(0.1)
+		if rp.state != Robin.State.PERCH:
+			went = true
+			break
+	check(went and rp.target == w2, "the perched robin spots a surfaced worm and goes for it")
+	host.free()
 	return true
 
 

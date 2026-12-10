@@ -133,11 +133,13 @@ func landed(pos: Vector3, fall: float) -> bool:
 
 ## One worm noses up out of the soil at `at`: a little mound and a spray of soil, then a live
 ## worm pick-up that wriggles free. `pop` 0..1 is how hard it comes up.
-func surface_worm(at: Vector3, pop: float = 0.4) -> WoodLog:
+## `counted` false = a Worm Fiddle brought it up (the fiddle keeps its own daily count).
+func surface_worm(at: Vector3, pop: float = 0.4, counted: bool = true) -> WoodLog:
 	var g := _g()
-	if allowance(given_today) <= 0:
-		return null
-	given_today += 1
+	if counted:
+		if allowance(given_today) <= 0:
+			return null
+		given_today += 1
 	var host := _host()
 	var ground := Vector3(at.x, Critter.ground_y(at.x, at.z), at.z)
 	_mound(host, ground)

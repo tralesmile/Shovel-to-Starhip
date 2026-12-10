@@ -124,6 +124,7 @@ func _ready() -> void:
 	_build_street_props()
 	add_child(BuildWorld.new())
 	add_child(WormCharm.new())   # run 93: worms surface in rain / when you thump wet grass
+	add_child(RobinWatch.new())   # run 94: robins pinch loose worms and sit on the Worm Fiddle
 	var zips := ZipLines.new()
 	zips.game = Game
 	add_child(zips)
@@ -278,6 +279,8 @@ func _ready() -> void:
 		_playtest_hearth()
 	if OS.get_cmdline_user_args().has("--cosy"):
 		_playtest_cosy()
+	if OS.get_cmdline_user_args().has("--fiddle"):
+		_playtest_fiddle()
 	if OS.get_cmdline_user_args().has("--safe"):
 		_playtest_safe()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -606,6 +609,18 @@ func _playtest_cosy() -> void:
 	Game.add_item("rabbit_pelt", 1)
 	player.position = Vector3(COTTAGE.x * 2.0 + 1.0, 0.6, COTTAGE.y * 2.0 + 1.5)
 	Game.say("Playtest: stand by the hearth (crouch to sit low) and wait about 8 s for Cosy. Rain makes it quicker.")
+
+
+## Playtest shortcut (run with  -- --fiddle): Gran's Worm Fiddle planted in the west meadow,
+## a spare one to place yourself, and a worm left lying about for a robin to find.
+func _playtest_fiddle() -> void:
+	var bw := get_node("BuildWorld") as BuildWorld
+	var at := Vector3(-30.0, 0, -8.0)
+	Game.add_item("worm_fiddle", 2)
+	bw.place("worm_fiddle", at, 0, Game)
+	player.position = at + Vector3(0, 0.6, 1.4)
+	Game.time_of_day = 0.4
+	Game.say("Playtest: [E] at the stob, then tap [E] each time the top gleams (RUB NOW). A robin will come and watch.")
 
 
 ## Playtest shortcut (run with  -- --raft): timber, hay and a quilt sail at Gran's Landing.

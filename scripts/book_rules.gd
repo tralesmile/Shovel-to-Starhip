@@ -12,13 +12,13 @@ const TOOLS := ["copper_pickaxe", "copper_axe", "gem_pickaxe", "iron_pickaxe", "
 const KITCHEN := ["rabbit_stew", "butter", "buttered_bread", "loaf", "truffle_omelette", "truffle_souffle", "raw_pie",
 	"veggie_pie", "tree_syrup", "honey_flapjack", "cat_treat"]
 const FARM := ["scarecrow", "sprinkler", "rain_barrel", "nest_box", "pen_gate", "saddle", "saddle_bags", "goat_whistle",
-	"cowbell", "sap_tap", "bait_pile", "squeaky_chicken", "bin_hoops"]
+	"cowbell", "sap_tap", "bait_pile", "squeaky_chicken", "bin_hoops", "worm_fiddle"]
 const WHEELS := ["bicycle", "bike_basket", "bike_card", "bike_wings", "kicker_ramp", "wheelbarrow", "barrow_boards", "barrow_spring", "goat_cart", "cart_rails", "cart_net", "turbo_engine",
 	"offroad_wheels", "rocket_booster", "bull_bar", "drift_tyres", "cart_spring", "cart_scoop", "raft_sail"]
 
 ## Where raw things come from, in plain words (the Terraria Guide's job, done by Gran's margin notes).
 const SOURCES := {
-	"worm": "a Compost Bin overnight, or stomp on wet grass in the rain",
+	"worm": "a Compost Bin overnight, stomp on wet grass in the rain, or play Gran's Worm Fiddle",
 	"wood": "chop trees with the Axe",
 	"stone": "break rocks with the Pickaxe",
 	"copper_ore": "copper rocks, or Gran's Old Mine",

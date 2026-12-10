@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=fr"):
+		await _fiddle_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=wc"):
 		await _charm_shots(p)
 		get_tree().quit()
@@ -5810,6 +5814,60 @@ func _worm_shots(p: Player) -> void:
 	print("worms loose: ", n)
 	await _wait(120)
 	await _now("wm_crawl2.png")
+
+
+## Run 94: Gran's Worm Fiddle humming, a robin perched on the stob, a robin making off with a worm.
+func _fiddle_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	Game.ground_wet = 0.0
+	var at := Vector3(-30.0, 0, -8.0)
+	at.y = Critter.ground_y(at.x, at.z)
+	var f := WormFiddleSpot.new()
+	main.add_child(f)
+	f.global_position = at
+	p.global_position = at + Vector3(0.0, 0.3, 1.3)
+	p._model.rotation.y = PI
+	var cam := _free_cam(at + Vector3(1.6, 1.5, 2.2), at + Vector3(0, 0.6, 0), 50.0)
+	await _wait(10)
+	await _now("fr_idle.png")
+	f.interact(Game)
+	for k in 3:
+		f._beat_t = WormFiddleSpot.BEAT * (k + 1)
+		f.interact(Game)
+	await _wait(3)
+	await _now("fr_hum.png")
+	cam.queue_free()
+	var rw := main.get_children().filter(func(n): return n is RobinWatch)[0] as RobinWatch
+	var rp := rw.send(Robin.perch_point(f), f)
+	rp._t = 1.0
+	rp.global_position = Robin.perch_point(f)
+	rp.state = Robin.State.PERCH
+	rp._flap = 0.0
+	cam = _free_cam(at + Vector3(0.55, 1.05, 0.75), at + Vector3(0, 0.88, 0), 40.0)
+	await _wait(20)
+	await _now("fr_perch.png")
+	cam.queue_free()
+	rp.queue_free()
+	# A robin on the grass with a worm in her beak.
+	var g2 := at + Vector3(2.5, 0, 0.0)
+	g2.y = Critter.ground_y(g2.x, g2.z)
+	var r2 := Robin.new()
+	main.add_child(r2)
+	r2.global_position = g2
+	r2.state = Robin.State.PERCH
+	r2.set_process(false)
+	r2.carrying = true
+	r2._beak_worm.visible = true
+	r2.rotation.y = 2.4
+	r2._animate(0.016)
+	var w := Boulder.spawn_ore(main, Game, "worm", g2 + Vector3(0.4, 0.05, 0.3), Vector3.ZERO)
+	w.freeze = true
+	cam = _free_cam(g2 + Vector3(0.2, 0.9, -1.2), g2 + Vector3(0, 0.15, 0), 40.0)
+	await _wait(20)
+	await _now("fr_ground.png")
+	cam.queue_free()
+	p.visible = true
 
 
 ## Run 93: thump wet grass to charm worms up; a deluxe bin; the worm on the hook mid-cast.

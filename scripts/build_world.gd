@@ -44,11 +44,12 @@ const PIECES := {
 	"hearth_rug": {"name": "Woven Hearth Rug", "size": Vector3(1.7, 0.2, 1.2), "color": Color(0.78, 0.26, 0.2), "style": "rug"},
 	"cat_bowl": {"name": "Cat Bowl", "size": Vector3(0.5, 0.15, 0.5), "color": Color(0.86, 0.9, 0.95), "style": "catbowl"},
 	"compost_bin": {"name": "Compost Bin", "size": Vector3(0.95, 1.0, 0.95), "color": Color(0.55, 0.38, 0.22), "style": "compostbin"},
+	"worm_fiddle": {"name": "Gran's Worm Fiddle", "size": Vector3(0.3, 0.85, 0.3), "color": Color(0.4, 0.29, 0.18), "style": "wormfiddle"},
 	"bragging_board": {"name": "Gran's Bragging Board", "size": Vector3(1.8, 1.7, 0.3), "color": Color(0.5, 0.32, 0.18), "style": "trophy"},
 	"zip_tall": {"name": "Zip Post (tall)", "size": Vector3(0.34, 4.8, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 	"zip_short": {"name": "Zip Post (short)", "size": Vector3(0.34, 2.7, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "hearth_rug", "cat_bowl", "compost_bin", "kicker_ramp", "zip_tall", "zip_short"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "hearth_rug", "cat_bowl", "compost_bin", "worm_fiddle", "kicker_ramp", "zip_tall", "zip_short"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -116,7 +117,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker", "hearth", "rug", "catbowl", "compostbin"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker", "hearth", "rug", "catbowl", "compostbin", "wormfiddle"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).
@@ -252,12 +253,14 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		model.add_child(CatBowlSpot.new())
 	elif def["style"] == "compostbin":
 		model.add_child(CompostBinSpot.new())
+	elif def["style"] == "wormfiddle":
+		model.add_child(WormFiddleSpot.new())
 	else:
 		var box := Art.box(sz, def["color"])
 		box.position.y = sz.y * 0.5
 		model.add_child(box)
 	for n in model.get_children():
-		if n is GateLeaf or n is NestSpot or n is BaitSpot or n is RainBarrelSpot or n is CatBowlSpot or n is CompostBinSpot:
+		if n is GateLeaf or n is NestSpot or n is BaitSpot or n is RainBarrelSpot or n is CatBowlSpot or n is CompostBinSpot or n is WormFiddleSpot:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 			n.remove_from_group("interactable")
 			n.remove_from_group("nest")
@@ -265,6 +268,7 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 			n.remove_from_group("rainbarrel")
 			n.remove_from_group("cat_bowl")
 			n.remove_from_group("compost_bin")
+			n.remove_from_group("worm_fiddle")
 			n.remove_from_group("daily")
 	for m in model.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = _ghost_mat
@@ -353,6 +357,8 @@ func _link_barrel(made: BuildPiece, d: Dictionary, _g: GameState) -> void:
 			ch.deluxe = bool(d.get("d", false))
 			ch.set_deluxe(ch.deluxe)
 			ch.set_contents(int(d.get("c", 0)), int(d.get("m", 0)), int(d.get("w", 0)))
+		elif ch is WormFiddleSpot:
+			ch.set_entry(d)
 
 
 ## [index, count, open back end, open front end] for a roof tile among its neighbours.
