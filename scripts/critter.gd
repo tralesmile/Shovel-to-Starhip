@@ -708,6 +708,60 @@ func _fetch_tick(delta: float, pl: Node3D) -> bool:
 	return true
 
 
+## ---- Run 92: hens LOVE worms. A loose Wriggly Worm near a tamed hen gets chased down and
+## gulped (grab your bait first!), and a worm-fed hen lays her next egg almost at once.
+const WORM_SEE := 5.0
+const WORM_EGG_SOON := 4.0      ## seconds until the egg after a worm
+var _worm_prey: WoodLog = null
+var _worm_scan := 0.0
+
+
+## Pure (tested): seconds left on the egg timer after a worm snack (never later than before).
+static func egg_timer_after_worm(egg_t: float, interval: float) -> float:
+	return maxf(egg_t, interval - WORM_EGG_SOON)
+
+
+func _worm_hunt(delta: float) -> bool:
+	if _worm_prey != null and (not is_instance_valid(_worm_prey) or _worm_prey.is_queued_for_deletion() or _worm_prey.carried):
+		_worm_prey = null
+	if _worm_prey == null:
+		_worm_scan -= delta
+		if _worm_scan > 0.0:
+			return false
+		_worm_scan = 0.5
+		var best_d := WORM_SEE
+		for n in get_tree().get_nodes_in_group("pickup"):
+			var w := n as WoodLog
+			if w == null or w.item_id != "worm" or w.carried or w.is_queued_for_deletion():
+				continue
+			var d := w.global_position.distance_to(global_position)
+			if d < best_d:
+				best_d = d
+				_worm_prey = w
+		if _worm_prey == null:
+			return false
+		Sfx.play_on(self, "cluck", 1.6)
+		FX.float_text(get_parent(), global_position + Vector3(0, 1.0, 0), "!", Color(1, 0.9, 0.4))
+	var to := _worm_prey.global_position - global_position
+	to.y = 0
+	if to.length() > 0.4:
+		_run_toward(delta, to, _speed * 4.2)
+		return true
+	# Peck, gulp, smug.
+	FX.burst(self, _worm_prey.global_position, Color(0.86, 0.46, 0.48), 6, 0.04, 1.6, -6.0, "sphere", 60.0)
+	FX.burst(self, _worm_prey.global_position, Color(0.32, 0.22, 0.12), 5, 0.05, 1.2, -6.0, "box", 60.0)
+	_worm_prey.queue_free()
+	_worm_prey = null
+	_egg_t = egg_timer_after_worm(_egg_t, egg_interval(hearts))
+	_hearts_burst(2)
+	_happy_t = 1.5
+	Sfx.play_on(self, "cluck", 1.3)
+	var g := get_node_or_null("/root/Game") as GameState
+	if g != null:
+		g.say(["GULP. Your hen just ate your bait. She looks extremely pleased with herself.", "The hen snaps up a worm like spaghetti. An egg is on its way.", "Peck, slurp, gone. Hens: 1, fishing: 0."][randi() % 3])
+	return true
+
+
 func _run_toward(delta: float, to: Vector3, spd: float) -> void:
 	position += to.normalized() * minf(spd * delta, to.length())
 	position.y = ground_y(position.x, position.z) if position.x < 300.0 else position.y
@@ -1197,6 +1251,8 @@ func _walk(delta: float) -> void:
 				if _egg_t >= egg_interval(hearts):
 					_egg_t = 0.0
 					_lay_egg()
+				if _called <= 0.0 and _cargo == null and _worm_hunt(delta):
+					return
 				if _called <= 0.0 and _fetch_tick(delta, pl):
 					return
 			_follow(delta, pl)

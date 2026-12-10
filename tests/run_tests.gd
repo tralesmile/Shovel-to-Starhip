@@ -10030,6 +10030,29 @@ func test_compost_worms() -> bool:
 	spot.launch(g, 0.5, Vector2.ZERO)
 	check(spot.worm_bait and spot.baited and g.count("worm") == 0 and g.count("sunmint_bait") == 1, "a worm goes on the hook before sunmint")
 	spot.free()
+	# A tamed hen spots a loose worm, runs it down and gulps it; her egg comes sooner.
+	check(Critter.egg_timer_after_worm(1.0, 30.0) == 26.0 and Critter.egg_timer_after_worm(28.0, 30.0) == 28.0, "a worm brings the egg forward, never back")
+	var farm := Node3D.new()
+	root.add_child(farm)
+	var hen := Critter.new()
+	hen.name = "Chicken_0"
+	hen.kind = Critter.Kind.CHICKEN
+	hen.position = Vector3(2, 0, 2)
+	farm.add_child(hen)
+	hen.set_process(false)
+	hen.set_physics_process(false)
+	hen.tamed = true
+	hen.hearts = 2
+	var worm := Boulder.spawn_ore(farm, g, "worm", Vector3(5, 0.2, 2), Vector3.ZERO)
+	worm.set_physics_process(false)
+	var ate := false
+	for i in 200:
+		hen._worm_hunt(0.05)
+		if worm.is_queued_for_deletion():
+			ate = true
+			break
+	check(ate and hen._egg_t >= Critter.egg_interval(2) - Critter.WORM_EGG_SOON - 0.01, "the hen chases down the worm and gulps it; egg soon")
+	farm.free()
 	g.inventory.clear()
 	return true
 

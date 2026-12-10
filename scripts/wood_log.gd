@@ -273,9 +273,10 @@ func _build_worm() -> void:
 	mass = 0.15
 	angular_damp = 4.0
 	linear_damp = 1.2
+	continuous_cd = true          # thin and light: don't let it slip through the ground
 	var cs := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
-	bx.size = Vector3(0.09, 0.07, 0.3)
+	bx.size = Vector3(0.1, 0.1, 0.3)
 	cs.shape = bx
 	add_child(cs)
 	var mi := MeshInstance3D.new()

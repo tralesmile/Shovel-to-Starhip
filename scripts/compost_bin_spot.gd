@@ -138,7 +138,7 @@ func interact(game: GameState) -> void:
 func _dig_worms(game: GameState, host: Node) -> void:
 	for i in worms:
 		var a := TAU * float(i) / float(maxi(1, worms)) + randf() * 0.6
-		Boulder.spawn_ore(host, game, "worm", global_position + Vector3(0, 1.05, 0), Vector3(cos(a) * 1.3, 2.6, sin(a) * 1.3), 0.25)
+		Boulder.spawn_ore(host, game, "worm", global_position + Vector3(cos(a) * 0.3, 1.15, sin(a) * 0.3), Vector3(cos(a) * 2.3, 2.8, sin(a) * 2.3), 0.25)
 	if worms > 0:
 		FX.float_text(host, global_position + Vector3(0, 1.9, 0), "+%d Wriggly Worm%s" % [worms, "" if worms == 1 else "s"], Color(0.95, 0.55, 0.55))
 	worms = 0
@@ -270,7 +270,7 @@ func _show() -> void:
 		var pk := _peekers[i]
 		pk.visible = lvl > 0.0 and i < worms
 		var a := TAU * float(i) / 4.0 + 0.6
-		pk.position = Vector3(cos(a) * 0.22, 0.05 + hgt + 0.08, sin(a) * 0.22)
+		pk.position = Vector3(cos(a) * 0.2, 0.05 + hgt + 0.16, sin(a) * 0.2)
 
 
 func _process(delta: float) -> void:

@@ -48,6 +48,10 @@ func _view(p: Player, t: float, pos: Vector3, yaw: float, pitch: float, zoom: fl
 
 func _run() -> void:
 	var p: Player = main.player
+	if OS.get_cmdline_user_args().has("--only=wm"):
+		await _worm_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=lf"):
 		await _litter_shots(p)
 		get_tree().quit()
@@ -5773,6 +5777,37 @@ func _ring_shots(p: Player) -> void:
 		rock.strike(Game, Vector3(0, 0, 1), 0.5)
 	await _wait(6)
 	await _shot("rg_ring.png")
+
+
+## Run 92: a Compost Bin with worms poking out, then dig them out and watch them crawl off.
+func _worm_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.45
+	var at := p.global_position + Vector3(2.5, 0, 2.5)
+	at.y = Critter.ground_y(at.x, at.z)
+	print("worm bin at ", at)
+	var bin := CompostBinSpot.new()
+	main.add_child(bin)
+	bin.global_position = at
+	bin.set_contents(3, 1, 4)
+	p.global_position = at + Vector3(9.0, 0.3, 0)
+	var cam := _free_cam(at + Vector3(-0.7, 1.75, 0.9), at + Vector3(0, 0.8, 0), 45.0)
+	await _wait(20)
+	await _now("wm_bin.png")
+	bin.interact(Game)
+	await _wait(80)
+	cam.queue_free()
+	cam = _free_cam(at + Vector3(0.3, 3.4, 1.4), at + Vector3(0, 0.1, 0.2), 60.0)
+	await _wait(5)
+	await _now("wm_crawl.png")
+	var n := 0
+	for w in get_tree().get_nodes_in_group("pickup"):
+		if w is WoodLog and w.item_id == "worm":
+			n += 1
+			print("worm at ", w.global_position, " mat ", w._worm_mat != null)
+	print("worms loose: ", n)
+	await _wait(120)
+	await _now("wm_crawl2.png")
 
 
 ## Run 89: fell a tree, then look at the leaf litter it leaves, and scuff through it.
