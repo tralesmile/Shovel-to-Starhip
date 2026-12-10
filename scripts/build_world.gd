@@ -350,7 +350,7 @@ func _link_barrel(made: BuildPiece, d: Dictionary, _g: GameState) -> void:
 			ch.set_food(str(d.get("f", "")))
 		elif ch is CompostBinSpot:
 			ch.entry = d
-			ch.set_contents(int(d.get("c", 0)), int(d.get("m", 0)))
+			ch.set_contents(int(d.get("c", 0)), int(d.get("m", 0)), int(d.get("w", 0)))
 
 
 ## [index, count, open back end, open front end] for a roof tile among its neighbours.

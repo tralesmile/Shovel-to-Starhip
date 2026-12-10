@@ -20,6 +20,7 @@ var rng := RandomNumberGenerator.new()
 var bobber_on := false
 var bobber := Vector2.ZERO
 var baited := false
+var worm_bait := false     ## run 92: a Wriggly Worm on the hook draws the BIG shadows
 var game: GameState
 
 var tick_event := ""          ## latest "nibble"/"bite", consumed by the fishing spot
@@ -46,9 +47,11 @@ static func shadow_length(species: String, cm: int) -> float:
 
 
 ## Seconds before the nearest fish takes an interest. Bait and rain both help.
-static func interest_delay(roll: float, bait: bool, rain: bool) -> float:
+static func interest_delay(roll: float, bait: bool, rain: bool, worm: bool = false) -> float:
 	var d := lerpf(1.2, 3.2, roll)
-	if bait:
+	if worm:
+		d *= 0.32
+	elif bait:
 		d *= 0.45
 	if rain:
 		d *= 0.7
@@ -56,19 +59,25 @@ static func interest_delay(roll: float, bait: bool, rain: bool) -> float:
 
 
 ## Fake-out tugs before the real bite.
-static func nibble_count(roll: float, bait: bool) -> int:
+static func nibble_count(roll: float, bait: bool, worm: bool = false) -> int:
 	var n := int(roll * 3.999)           # 0..3
+	if worm:
+		return 0                         # nothing can resist a worm: straight in
 	return mini(n, 1) if bait else n
 
 
 ## Which fish gets curious: the nearest one to the bobber. -1 if none is free.
-static func pick_fish(list: Array, at: Vector2) -> int:
+## A worm on the hook (prefer_big) lets a big fish shoulder in from further away:
+## every 10 cm of fish counts as a metre closer.
+static func pick_fish(list: Array, at: Vector2, prefer_big: bool = false) -> int:
 	var best := -1
 	var best_d := INF
 	for i in list.size():
 		if list[i]["mode"] == "flee":
 			continue
 		var d: float = (list[i]["pos"] as Vector2).distance_to(at)
+		if prefer_big and not str(list[i]["species"]) in Fishing.JUNK:
+			d -= float(list[i].get("cm", 0)) * 0.1
 		if d < best_d:
 			best = i
 			best_d = d
@@ -182,11 +191,12 @@ func _place_mesh(i: int) -> void:
 
 
 ## A bobber has landed. Returns true if it landed on a fish and spooked it.
-func set_bobber(at: Vector2, bait: bool) -> bool:
+func set_bobber(at: Vector2, bait: bool, worm: bool = false) -> bool:
 	tick_event = ""
 	bobber_on = true
 	bobber = at
-	baited = bait
+	baited = bait or worm
+	worm_bait = worm
 	_chosen = -1
 	var spooked := false
 	for f in fish:
@@ -194,7 +204,7 @@ func set_bobber(at: Vector2, bait: bool) -> bool:
 			_flee(f)
 			spooked = true
 	var rain := game != null and Weather.is_wet(game.weather())
-	_wait = interest_delay(rng.randf(), bait, rain)
+	_wait = interest_delay(rng.randf(), bait, rain, worm)
 	return spooked
 
 
@@ -260,12 +270,12 @@ func tick(delta: float) -> String:
 	var result := ""
 	if bobber_on and _chosen < 0:
 		_wait -= delta
-		var i := pick_fish(fish, bobber)
+		var i := pick_fish(fish, bobber, worm_bait)
 		# A fish right by the bobber notices sooner than one across the pond.
 		if i >= 0 and (_wait <= 0.0 or (_wait <= 0.8 and (fish[i]["pos"] as Vector2).distance_to(bobber) < NOTICE_DIST)):
 			_chosen = i
 			fish[i]["mode"] = "approach"
-			fish[i]["nibbles"] = nibble_count(rng.randf(), baited)
+			fish[i]["nibbles"] = nibble_count(rng.randf(), baited, worm_bait)
 	for i in fish.size():
 		var ev := step_fish(fish[i], delta, bobber, rng)
 		if i == _chosen and ev != "":

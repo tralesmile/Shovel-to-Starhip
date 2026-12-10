@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -9968,6 +9968,69 @@ func test_cat_bowl_and_leaf_scoop() -> bool:
 			pile = ch
 	check(pile != null and pile.compost == LeafLitter.compost_yield(LeafLitter.leaf_count(4.0), 1.6, false) and lit.is_queued_for_deletion(), "leaves heap up into a leaf pile worth their compost")
 	lhost.free()
+	return true
+
+
+func test_compost_worms() -> bool:
+	# Breeding rules
+	check(CompostBinSpot.breed_worms(0, 0, 3) == 2 and CompostBinSpot.breed_worms(0, 0, 0) == 0, "an empty bin starves: a worm wanders off")
+	check(CompostBinSpot.breed_worms(1, 0, 0) == 1 and CompostBinSpot.breed_worms(4, 0, 0) == 2 and CompostBinSpot.breed_worms(0, 1, 0) == 2, "food breeds one, a big heap or mould two")
+	check(CompostBinSpot.breed_worms(8, 2, 5) == CompostBinSpot.WORM_CAP, "worms are capped")
+	# Loose worm behaviour
+	check(WoodLog.worm_action(2.0, 1.0) == "flee" and WoodLog.worm_action(9.0, 1.0) == "crawl" and WoodLog.worm_action(2.0, 99.0) == "burrow", "worms flee footsteps, crawl, then burrow off")
+	var hd := WoodLog.worm_heading("flee", Vector3(1, 0, 0), Vector3(0, 0, 1))
+	check(hd.x > 0.7 and absf(hd.length() - 1.0) < 0.01, "a fleeing worm heads away from the farmer")
+	check(GameState.ITEMS.has("worm"), "Wriggly Worm is an item")
+	# Bait rules: worms beat sunmint, no fake-outs, big fish come further
+	check(PondLife.interest_delay(0.5, false, false, true) < PondLife.interest_delay(0.5, true, false), "worms bring bites faster than sunmint")
+	check(PondLife.nibble_count(0.99, true, true) == 0, "no fake nibbles on a worm")
+	var list := [PondLife.new_fish("minnow", Vector2(1, 0), 0.0, 8), PondLife.new_fish("carp", Vector2(4, 0), 0.0, 50)]
+	check(PondLife.pick_fish(list, Vector2.ZERO) == 0 and PondLife.pick_fish(list, Vector2.ZERO, true) == 1, "a worm draws the big carp over the near minnow")
+	# A real bin: feed it, sleep, see worms, dig them out as crawling pick-ups, save them
+	var g: GameState = root.get_node("Game")
+	g.inventory.clear()
+	var host := Node3D.new()
+	root.add_child(host)
+	var bin := CompostBinSpot.new()
+	bin.entry = {"id": "compost_bin"}
+	host.add_child(bin)
+	g.add_item("compost", 4)
+	bin.interact(g)
+	bin.on_new_day(g)
+	check(bin.worms == 2 and int(bin.entry["w"]) == 2 and bin.mould == 2, "overnight: mould AND two worms, saved")
+	check(bin._peekers[0].visible and bin._peekers[1].visible and not bin._peekers[2].visible, "you can see the worms poking out of the heap")
+	check(bin.get_prompt(g).find("worms") >= 0, "the prompt mentions the worms")
+	bin.interact(g)
+	var where: Node = host.get_tree().current_scene if host.get_tree().current_scene != null else host
+	var wl: Array = []
+	for ch in where.get_children():
+		if ch is WoodLog and ch.item_id == "worm":
+			wl.append(ch)
+	check(wl.size() == 2 and bin.worms == 0 and int(bin.entry["w"]) == 0, "shovelling out the mould tips out the worms too")
+	check(wl.size() > 0 and wl[0]._worm_mat != null, "worm pick-up uses the wriggle shader")
+	for w in wl:
+		w.queue_free()
+	bin.on_new_day(g)
+	check(bin.worms == 0, "an emptied bin breeds nothing")
+	bin.set_contents(0, 0, 3)
+	bin.interact(g)
+	var dug := 0
+	for ch in where.get_children():
+		if ch is WoodLog and ch.item_id == "worm" and not ch.is_queued_for_deletion():
+			dug += 1
+			ch.queue_free()
+	check(dug == 3 and bin.worms == 0, "[E] digs worms out of a bin with no mould")
+	host.free()
+	# Casting uses a worm first
+	g.inventory.clear()
+	g.add_item("worm", 1)
+	g.add_item("sunmint_bait", 1)
+	var spot := FishingSpot.new()
+	root.add_child(spot)
+	spot.launch(g, 0.5, Vector2.ZERO)
+	check(spot.worm_bait and spot.baited and g.count("worm") == 0 and g.count("sunmint_bait") == 1, "a worm goes on the hook before sunmint")
+	spot.free()
+	g.inventory.clear()
 	return true
 
 

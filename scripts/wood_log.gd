@@ -135,6 +135,9 @@ func _ready() -> void:
 	if item_id == "sunmint":
 		_build_herb()
 		return
+	if item_id == "worm":
+		_build_worm()
+		return
 	if item_id == "truffle" or item_id == "golden_truffle":
 		_build_truffle()
 		return
@@ -232,6 +235,108 @@ func _flop_tick(delta: float) -> void:
 	apply_torque_impulse((global_basis.x * randf_range(-1.0, 1.0) + Vector3.UP * randf_range(-0.5, 0.5)) * 0.16)
 	FX.burst(self, global_position, Color(0.75, 0.92, 1.0), 4, 0.04, 1.6, -7.0, "sphere", 70.0)
 	Sfx.play_on(self, "step_wood", randf_range(1.5, 2.1))
+
+
+## ---- Wriggly Worm (run 92): a live pick-up from the Compost Bin. It crawls off,
+## away from you if you come close, and burrows back into the soil if you leave it too long.
+const WORM_SPEED := 0.22        ## m/s inching along the ground
+const WORM_FLEE := 0.42         ## m/s when it feels footsteps
+const WORM_SHY := 4.5           ## metres: closer than this and it heads away from you
+const WORM_ESCAPE := 24.0       ## seconds lying about before it burrows off for good
+const WORM_SHADER := preload("res://scripts/shaders/worm.gdshader")
+var _worm_mat: ShaderMaterial = null
+var _worm_rest := 0.0
+var _worm_turn := 0.0
+var _worm_dir := Vector3.FORWARD
+var _worm_sink := -1.0
+
+
+## Pure (tested): what a loose worm does. `dist` to the farmer, `rest` seconds on the ground.
+static func worm_action(dist: float, rest: float) -> String:
+	if rest >= WORM_ESCAPE:
+		return "burrow"
+	if dist < WORM_SHY:
+		return "flee"
+	return "crawl"
+
+
+## Pure (tested): direction a worm crawls; away from the farmer when fleeing.
+static func worm_heading(action: String, from_farmer: Vector3, wander: Vector3) -> Vector3:
+	var flat := Vector3(from_farmer.x, 0.0, from_farmer.z)
+	if action == "flee" and flat.length() > 0.01:
+		return (flat.normalized() * 0.8 + Vector3(wander.x, 0, wander.z) * 0.2).normalized()
+	var w := Vector3(wander.x, 0, wander.z)
+	return w.normalized() if w.length() > 0.01 else Vector3.FORWARD
+
+
+func _build_worm() -> void:
+	mass = 0.15
+	angular_damp = 4.0
+	linear_damp = 1.2
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(0.09, 0.07, 0.3)
+	cs.shape = bx
+	add_child(cs)
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.026
+	cm.bottom_radius = 0.026
+	cm.height = 0.34
+	cm.radial_segments = 8
+	cm.rings = 24
+	mi.mesh = cm
+	_worm_mat = ShaderMaterial.new()
+	_worm_mat.shader = WORM_SHADER
+	_worm_mat.set_shader_parameter("seed", randf())
+	_worm_mat.set_shader_parameter("length_m", 0.34)
+	mi.material_override = _worm_mat
+	mi.rotation.x = PI * 0.5      # body along +Z, head forward
+	mi.position.y = -0.005
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var a := randf() * TAU
+	_worm_dir = Vector3(sin(a), 0, cos(a))
+
+
+## Settled on the ground: inch along, flee footsteps, or burrow away for good.
+func _worm_tick(delta: float, to_farmer: Vector3) -> void:
+	if _worm_sink >= 0.0:
+		_worm_sink += delta
+		freeze = true
+		global_position.y -= delta * 0.18
+		if _worm_mat != null:
+			_worm_mat.set_shader_parameter("wiggle", 2.2)
+		if _worm_sink > 1.1:
+			queue_free()
+		return
+	if absf(linear_velocity.y) > 0.6 or age < ARM_TIME:
+		return
+	if not lock_rotation:          # lie flat once landed, so it crawls instead of tumbling
+		lock_rotation = true
+		angular_velocity = Vector3.ZERO
+	_worm_rest += delta
+	_worm_turn -= delta
+	if _worm_turn <= 0.0:
+		_worm_turn = randf_range(1.2, 2.6)
+		var a := randf_range(-0.9, 0.9)
+		_worm_dir = _worm_dir.rotated(Vector3.UP, a)
+	var act := worm_action(to_farmer.length(), _worm_rest)
+	if act == "burrow":
+		_worm_sink = 0.0
+		FX.burst(self, global_position, Color(0.32, 0.22, 0.12), 8, 0.05, 1.2, -6.0, "box", 60.0)
+		Sfx.play_on(self, "rustle", 1.7)
+		return
+	var dir := worm_heading(act, -to_farmer, _worm_dir)
+	_worm_dir = _worm_dir.lerp(dir, minf(1.0, delta * 3.0)).normalized()
+	var spd := WORM_FLEE if act == "flee" else WORM_SPEED
+	# inchworm pulses: the speed comes in squeezes, matching the shader's ring wave
+	spd *= 0.55 + 0.45 * absf(sin(age * 5.0))
+	linear_velocity.x = _worm_dir.x * spd
+	linear_velocity.z = _worm_dir.z * spd
+	rotation = Vector3(0, atan2(_worm_dir.x, _worm_dir.z), 0)
+	if _worm_mat != null:
+		_worm_mat.set_shader_parameter("wiggle", 1.6 if act == "flee" else 1.0)
 
 
 ## A real vegetable you can see lying on the ground.
@@ -1175,6 +1280,9 @@ func _physics_process(delta: float) -> void:
 			collect()
 		"magnet":
 			_magnet = true
+			if _worm_mat != null:
+				_worm_mat.set_shader_parameter("wiggle", 2.6)   # squirms in protest
+				lock_rotation = false
 			gravity_scale = 0.0
 			# a basket has to chase a bicycle, so goods fly after it faster than you ride
 			var pull := 7.0 if basket == null else 7.0 + absf(float(pl.get("bike_speed")))
@@ -1186,6 +1294,8 @@ func _physics_process(delta: float) -> void:
 				gravity_scale = 1.0
 			if flops(item_id):
 				_flop_tick(delta)
+			elif item_id == "worm":
+				_worm_tick(delta, to)
 
 
 ## Idle sparkle on settled goods so loose loot is easy to spot in the grass (Glint Lens: from further).

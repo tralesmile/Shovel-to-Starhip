@@ -19,6 +19,7 @@ var pond: PondLife
 var held_override := -1        ## tests: -1 read input, 0 released, 1 held
 var charge := 0.0
 var baited := false
+var worm_bait := false   ## run 92: Wriggly Worms beat Sunmint Bait and are used first
 var bobber_pos := Vector2.ZERO
 
 var _game: GameState
@@ -117,7 +118,8 @@ func launch(game: GameState, power: float, look: Vector2) -> void:
 	var dir := aim_dir(look, Terrain.POND_CENTER - from)
 	var has_rod := game.count("springy_rod") > 0
 	bobber_pos = landing(from, dir, Fishing.cast_distance(power, has_rod))
-	baited = game.count("sunmint_bait") > 0 and game.remove_item("sunmint_bait", 1)
+	worm_bait = game.count("worm") > 0 and game.remove_item("worm", 1)
+	baited = worm_bait or (game.count("sunmint_bait") > 0 and game.remove_item("sunmint_bait", 1))
 	next_seed += 7
 	fishing = Fishing.new(next_seed + game.day * 13 + int(Time.get_ticks_msec()))
 	phase = Phase.FLYING
@@ -140,8 +142,10 @@ func _bobber_lands() -> void:
 	if pond != null:
 		fishing.bite_time = INF      # the fish in the pond decide when
 		pond.splash(bobber_pos, 0.45)
-		if pond.set_bobber(bobber_pos, baited):
+		if pond.set_bobber(bobber_pos, baited and not worm_bait, worm_bait):
 			_game.say("SPLOOSH. Right on a fish's head. It has opinions.")
+		elif worm_bait:
+			_game.say("A Wriggly Worm goes in. Every big shadow in the pond just turned round.")
 		elif baited:
 			_game.say("Sunmint bait out. Smells like a very fresh sock.")
 	else:

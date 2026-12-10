@@ -6,13 +6,19 @@ extends Interactable
 ## Overnight every two loads rot down into one Leaf Mould, and on the morning it's ready the
 ## bin steams. [E] shovels the Leaf Mould out as pick-ups; fed to a crop it counts as compost
 ## AND pushes the crop a night ahead. Contents live in the saved build entry
-## (entry["c"] raw loads, entry["m"] Leaf Mould ready).
+## (entry["c"] raw loads, entry["m"] Leaf Mould ready, entry["w"] worms).
+## Run 92: a bin with anything in it breeds Wriggly Worms overnight (Stardew's worm bin):
+## you see them poking out of the heap, [E] digs them out as live pick-ups that crawl off,
+## and a worm on the hook is the best bait in the pond (big fish come for it).
 
 const CAP := 8
+const WORM_CAP := 6
 
 var entry := {}
 var raw := 0
 var mould := 0
+var worms := 0
+var _peekers: Array[MeshInstance3D] = []
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
 var _top: MeshInstance3D
@@ -29,6 +35,17 @@ static func room_for(raw_loads: int, mould_ready: int) -> int:
 ## Returns [raw_left, mould_ready].
 static func rot(raw_loads: int, mould_ready: int) -> Array:
 	return [raw_loads % 2, mould_ready + raw_loads / 2]
+
+
+## Pure (tested): worms after one night. Food (any load) feeds +1, rotting mould or a big
+## heap +1 more; an empty bin starves and one wanders off.
+static func breed_worms(raw_loads: int, mould_ready: int, worm_count: int) -> int:
+	if raw_loads + mould_ready <= 0:
+		return maxi(0, worm_count - 1)
+	var born := 1
+	if mould_ready > 0 or raw_loads >= 4:
+		born += 1
+	return mini(WORM_CAP, worm_count + born)
 
 
 ## Pure (tested): how full it looks, 0..1 (Leaf Mould sits lower: it has rotted down).
@@ -48,12 +65,15 @@ func room() -> int:
 	return room_for(raw, mould)
 
 
-func set_contents(r: int, m: int) -> void:
+func set_contents(r: int, m: int, w: int = -1) -> void:
 	raw = clampi(r, 0, CAP)
 	mould = clampi(m, 0, CAP)
+	if w >= 0:
+		worms = clampi(w, 0, WORM_CAP)
 	if not entry.is_empty():
 		entry["c"] = raw
 		entry["m"] = mould
+		entry["w"] = worms
 	_show()
 
 
@@ -69,7 +89,9 @@ func add_leaves(n: int) -> int:
 
 func get_prompt(game: GameState) -> String:
 	if mould > 0:
-		return "[E] Shovel out %d Leaf Mould" % mould
+		return "[E] Shovel out %d Leaf Mould%s" % [mould, (" (and %d worms!)" % worms) if worms > 0 else ""]
+	if worms > 0 and (room() <= 0 or game.count("compost") <= 0):
+		return "[E] Dig out %d Wriggly Worm%s (fishing bait)" % [worms, "" if worms == 1 else "s"]
 	if room() > 0 and game.count("compost") > 0:
 		return "[E] Tip Compost into the bin (%d/%d full)" % [raw + mould, CAP]
 	if raw > 0:
@@ -84,6 +106,7 @@ func interact(game: GameState) -> void:
 			var a := TAU * float(i) / float(mould) + randf() * 0.4
 			Boulder.spawn_ore(host, game, "leaf_mould", global_position + Vector3(0, 1.1, 0), Vector3(cos(a) * 1.5, 3.4, sin(a) * 1.5), 0.35)
 		FX.float_text(host, global_position + Vector3(0, 1.6, 0), "+%d Leaf Mould" % mould, Color(0.5, 0.36, 0.2))
+		_dig_worms(game, host)
 		FX.burst(self, global_position + Vector3(0, 0.9, 0), Color(0.3, 0.22, 0.12), 14, 0.08, 2.6, -6.0, "box", 60.0)
 		Sfx.play_on(self, "thud", 1.2)
 		game.say("Dark, crumbly, smells like a forest floor. The crops will go wild for it.")
@@ -91,6 +114,15 @@ func interact(game: GameState) -> void:
 		_bump = 0.7
 		return
 	var n := mini(room(), game.count("compost"))
+	if n <= 0 and worms > 0:
+		var h2: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+		_dig_worms(game, h2)
+		FX.burst(self, global_position + Vector3(0, 0.9, 0), Color(0.3, 0.22, 0.12), 10, 0.06, 2.2, -6.0, "box", 60.0)
+		Sfx.play_on(self, "rustle", 1.4)
+		game.say("You rummage in the heap. Worms! Grab them before they wriggle off.")
+		set_contents(raw, mould, 0)
+		_bump = 0.6
+		return
 	if n <= 0:
 		game.say("Nothing to tip in. Rake up a leaf pile (fell a tree, [E] in its leaves) and fork it in.")
 		return
@@ -102,7 +134,18 @@ func interact(game: GameState) -> void:
 	game.say("You tip in %d Compost. The bin sighs contentedly." % n)
 
 
+## Worms pop out of the heap in a ring and land as live, crawling pick-ups.
+func _dig_worms(game: GameState, host: Node) -> void:
+	for i in worms:
+		var a := TAU * float(i) / float(maxi(1, worms)) + randf() * 0.6
+		Boulder.spawn_ore(host, game, "worm", global_position + Vector3(0, 1.05, 0), Vector3(cos(a) * 1.3, 2.6, sin(a) * 1.3), 0.25)
+	if worms > 0:
+		FX.float_text(host, global_position + Vector3(0, 1.9, 0), "+%d Wriggly Worm%s" % [worms, "" if worms == 1 else "s"], Color(0.95, 0.55, 0.55))
+	worms = 0
+
+
 func on_new_day(_game: GameState) -> void:
+	set_contents(raw, mould, breed_worms(raw, mould, worms))
 	if raw < 2:
 		return
 	var r := rot(raw, mould)
@@ -171,6 +214,25 @@ func _build() -> void:
 	_steam.scale_amount_min = 0.8
 	_steam.scale_amount_max = 1.6
 	_steam.emitting = false
+	for i in 4:
+		var pk := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.022
+		cm.bottom_radius = 0.022
+		cm.height = 0.24
+		cm.radial_segments = 6
+		cm.rings = 16
+		pk.mesh = cm
+		var wm := ShaderMaterial.new()
+		wm.shader = WoodLog.WORM_SHADER
+		wm.set_shader_parameter("length_m", 0.24)
+		wm.set_shader_parameter("seed", float(i) * 0.37)
+		wm.set_shader_parameter("wiggle", 0.8)
+		pk.material_override = wm
+		pk.rotation.z = (float(i) - 1.5) * 0.25
+		pk.visible = false
+		add_child(pk)
+		_peekers.append(pk)
 
 
 ## A soft round puff (radial alpha), built once and shared.
@@ -203,6 +265,12 @@ func _show() -> void:
 	if _steam != null:
 		_steam.position.y = 0.1 + hgt
 		_steam.emitting = mould > 0
+	# Worms poke up out of the heap so you can see the bin has some (up to four show).
+	for i in _peekers.size():
+		var pk := _peekers[i]
+		pk.visible = lvl > 0.0 and i < worms
+		var a := TAU * float(i) / 4.0 + 0.6
+		pk.position = Vector3(cos(a) * 0.22, 0.05 + hgt + 0.08, sin(a) * 0.22)
 
 
 func _process(delta: float) -> void:
