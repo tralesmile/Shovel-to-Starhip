@@ -50,6 +50,8 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=wc"):
+		await _charm_shots(p)
 		get_tree().quit()
 		return
 	if OS.get_cmdline_user_args().has("--only=lf"):
@@ -5808,6 +5810,64 @@ func _worm_shots(p: Player) -> void:
 	print("worms loose: ", n)
 	await _wait(120)
 	await _now("wm_crawl2.png")
+
+
+## Run 93: thump wet grass to charm worms up; a deluxe bin; the worm on the hook mid-cast.
+func _charm_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.45
+	Game.ground_wet = 1.0
+	var wc := get_tree().get_first_node_in_group("worm_charm") as WormCharm
+	var at := Vector3(-40.0, 0, -6.0)
+	for i in 30:
+		if wc._here_ok(at):
+			break
+		at += Vector3(1.5, 0, -1.0)
+	at.y = Critter.ground_y(at.x, at.z)
+	print("charm at ", at, " ok ", wc._here_ok(at))
+	p.global_position = at + Vector3(0, 0.3, 0)
+	var cam := _free_cam(at + Vector3(0.5, 5.0, 5.0), at + Vector3(0, 0.0, 0.5), 55.0)
+	await _wait(10)
+	wc.landed(at, 6.0)
+	await _wait(4)
+	await _now("wc_thump.png")
+	wc.since_thump = 0.5
+	wc.landed(at, 6.0)
+	wc.since_thump = 0.5
+	p.visible = false
+	wc.landed(at, 8.0)
+	await _wait(10)
+	await _now("wc_burst.png")
+	await _wait(50)
+	await _now("wc_worms.png")
+	cam.queue_free()
+	# Deluxe bin with six worms showing.
+	var bat := at + Vector3(-4.0, 0, 0)
+	bat.y = Critter.ground_y(bat.x, bat.z)
+	var bin := CompostBinSpot.new()
+	main.add_child(bin)
+	bin.global_position = bat
+	bin.set_deluxe(true)
+	bin.set_contents(4, 1, 8)
+	cam = _free_cam(bat + Vector3(-0.8, 1.7, 1.1), bat + Vector3(0, 0.7, 0), 45.0)
+	await _wait(10)
+	await _now("wc_deluxe.png")
+	cam.queue_free()
+	# Baited float hanging in the air so the hook and worm read.
+	var fs := FishingSpot.new()
+	main.add_child(fs)
+	Game.add_item("worm", 1)
+	fs.worm_bait = true
+	fs._build_visuals()
+	fs.phase = FishingSpot.Phase.LINE
+	fs.bobber_pos = Vector2(bat.x + 4.0, bat.z + 4.0)
+	fs._update_visuals(0.016)
+	fs.set_process(false)
+	fs._bobber.global_position = bat + Vector3(4.0, 1.2, 4.0)
+	fs._line.visible = false
+	cam = _free_cam(bat + Vector3(4.5, 1.1, 4.8), bat + Vector3(4.0, 0.95, 4.0), 40.0)
+	await _wait(6)
+	await _now("wc_hook.png")
 
 
 ## Run 89: fell a tree, then look at the leaf litter it leaves, and scuff through it.

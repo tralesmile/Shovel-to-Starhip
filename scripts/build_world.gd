@@ -350,6 +350,8 @@ func _link_barrel(made: BuildPiece, d: Dictionary, _g: GameState) -> void:
 			ch.set_food(str(d.get("f", "")))
 		elif ch is CompostBinSpot:
 			ch.entry = d
+			ch.deluxe = bool(d.get("d", false))
+			ch.set_deluxe(ch.deluxe)
 			ch.set_contents(int(d.get("c", 0)), int(d.get("m", 0)), int(d.get("w", 0)))
 
 

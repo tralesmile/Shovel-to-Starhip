@@ -123,6 +123,7 @@ func _ready() -> void:
 	_build_crates()
 	_build_street_props()
 	add_child(BuildWorld.new())
+	add_child(WormCharm.new())   # run 93: worms surface in rain / when you thump wet grass
 	var zips := ZipLines.new()
 	zips.game = Game
 	add_child(zips)

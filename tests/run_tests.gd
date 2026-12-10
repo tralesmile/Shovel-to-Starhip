@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -10053,6 +10053,91 @@ func test_compost_worms() -> bool:
 			break
 	check(ate and hen._egg_t >= Critter.egg_interval(2) - Critter.WORM_EGG_SOON - 0.01, "the hen chases down the worm and gulps it; egg soon")
 	farm.free()
+	g.inventory.clear()
+	return true
+
+
+func test_worm_charming() -> bool:
+	# Pure rules: where worms can come up, how many, thump counting, rain pacing, daily cap.
+	check(WormCharm.can_surface("grass", 0.5, false) and not WormCharm.can_surface("road", 1.0, false) and not WormCharm.can_surface("grass", 0.1, false) and not WormCharm.can_surface("grass", 1.0, true), "worms only surface on wet grass, not road, dry ground or water")
+	check(WormCharm.worms_for(0.1, 9.0) == 0 and WormCharm.worms_for(0.3, 4.0) == 1 and WormCharm.worms_for(0.8, 4.0) == 2 and WormCharm.worms_for(0.9, 9.0) == 3, "wetter soil and a bigger drop charm more worms (max 3)")
+	check(WormCharm.add_thump(0, 99.0, INF) == 1 and WormCharm.add_thump(1, 1.0, 0.5) == 2 and WormCharm.add_thump(2, 1.0, 0.5) == 3, "thumps on one spot add up")
+	check(WormCharm.add_thump(2, 6.0, 0.5) == 1 and WormCharm.add_thump(2, 1.0, 5.0) == 1, "a late or far thump starts over")
+	check(WormCharm.rain_interval(true, 0.8) < WormCharm.rain_interval(false, 0.8) and WormCharm.rain_interval(false, 0.2) == INF and WormCharm.rain_interval(false, 0.5) == INF, "rain brings worms up fastest, dry ground none")
+	check(WormCharm.allowance(0) == WormCharm.DAILY_CAP and WormCharm.allowance(99) == 0, "the ground gives up a limited number a day")
+	# A real charm: three hops on soaked grass bring live worm pick-ups up.
+	var g: GameState = root.get_node("Game")
+	var old_wet := g.ground_wet
+	g.ground_wet = 1.0
+	var host := Node3D.new()
+	root.add_child(host)
+	var wc := WormCharm.new()
+	wc.game = g
+	host.add_child(wc)
+	wc.set_process(false)
+	var spot := Vector3(-14.0, 0.0, -6.0)
+	var ok_spot := wc._here_ok(spot)
+	if not ok_spot:
+		for i in 40:
+			spot = Vector3(-30.0 + i * 1.7, 0.0, -20.0 + i * 0.9)
+			if wc._here_ok(spot):
+				ok_spot = true
+				break
+	check(ok_spot, "found a grassy spot for the charm test")
+	var before := 0
+	for n in root.get_tree().get_nodes_in_group("pickup"):
+		if n is WoodLog and n.item_id == "worm":
+			before += 1
+	check(not wc.landed(spot, 1.0), "a tiny step is not a thump")
+	check(wc.landed(spot, 5.0) and wc.thumps == 1, "first thump counts")
+	wc.since_thump = 0.5
+	wc.landed(spot + Vector3(0.3, 0, 0), 5.0)
+	wc.since_thump = 0.5
+	wc.landed(spot, 5.0)
+	var after := 0
+	for n in root.get_tree().get_nodes_in_group("pickup"):
+		if n is WoodLog and n.item_id == "worm":
+			after += 1
+	check(after - before == 2 and wc.given_today == 2 and wc.thumps == 0, "three thumps on soaked grass charm up 2 worms")
+	wc.since_thump = 0.5
+	check(not wc.landed(spot, 5.0), "a short cool-down after a charm")
+	wc.on_new_day(g)
+	check(wc.given_today == 0, "the allowance resets each morning")
+	host.free()
+	g.ground_wet = old_wet
+	# Deluxe worm bin: iron hoops double the room, +1 a night, no starving.
+	check(CompostBinSpot.worm_cap(true) == 12 and CompostBinSpot.worm_cap(false) == 6, "deluxe bin holds twice the worms")
+	check(CompostBinSpot.breed_worms(1, 0, 0, true) == 2 and CompostBinSpot.breed_worms(0, 1, 0, true) == 3 and CompostBinSpot.breed_worms(0, 0, 5, true) == 5, "deluxe breeds one more and nobody wanders off")
+	check(CompostBinSpot.breed_worms(8, 2, 11, true) == 12, "deluxe worms capped at 12")
+	var r := BookRules.recipe_for("bin_hoops")
+	check(r >= 0 and int(GameState.RECIPES[r]["in"]["iron_ingot"]) == 2 and BookRules.chapter_of(r) == "Farm", "Iron Bin Hoops recipe in the Farm chapter")
+	g.inventory.clear()
+	g.add_item("bin_hoops", 1)
+	var bin := CompostBinSpot.new()
+	bin.entry = {"id": "compost_bin"}
+	root.add_child(bin)
+	check(bin.get_prompt(g).contains("Hoops"), "the bin offers to take the hoops")
+	bin.interact(g)
+	check(bin.deluxe and bool(bin.entry.get("d", false)) and g.count("bin_hoops") == 0, "hoops bolted on and saved on the build entry")
+	bin.set_contents(2, 0, 0)
+	bin.on_new_day(g)
+	check(bin.worms == 2, "a deluxe bin breeds an extra worm overnight")
+	var shown := 0
+	bin.set_contents(1, 0, 6)
+	for pk in bin._peekers:
+		if pk.visible:
+			shown += 1
+	check(shown == 6, "a deluxe bin shows six worms poking out")
+	bin.free()
+	# The baited hook: a worm hangs under the float while a worm is on.
+	g.inventory.clear()
+	g.add_item("worm", 1)
+	var fs := FishingSpot.new()
+	root.add_child(fs)
+	fs.launch(g, 0.5, Vector2.ZERO)
+	fs._update_visuals(0.016)
+	check(fs._hook_rig != null and fs._hook_rig.visible, "the worm hangs on the hook in flight")
+	fs.free()
 	g.inventory.clear()
 	return true
 

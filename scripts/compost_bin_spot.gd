@@ -10,14 +10,20 @@ extends Interactable
 ## Run 92: a bin with anything in it breeds Wriggly Worms overnight (Stardew's worm bin):
 ## you see them poking out of the heap, [E] digs them out as live pick-ups that crawl off,
 ## and a worm on the hook is the best bait in the pond (big fish come for it).
+## Run 93: bolt on Iron Bin Hoops (Stardew's Deluxe Worm Bin uses iron bars) and it becomes a
+## DELUXE worm bin: twice the worm room, one more worm a night, worms never starve off, and
+## six worms can poke out of the heap at once. entry["d"] = deluxe.
 
 const CAP := 8
 const WORM_CAP := 6
+const DELUXE_WORM_CAP := 12
 
 var entry := {}
 var raw := 0
 var mould := 0
 var worms := 0
+var deluxe := false
+var _hoops: Array[MeshInstance3D] = []
 var _peekers: Array[MeshInstance3D] = []
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
@@ -39,13 +45,21 @@ static func rot(raw_loads: int, mould_ready: int) -> Array:
 
 ## Pure (tested): worms after one night. Food (any load) feeds +1, rotting mould or a big
 ## heap +1 more; an empty bin starves and one wanders off.
-static func breed_worms(raw_loads: int, mould_ready: int, worm_count: int) -> int:
+## Deluxe (iron hoops): +1 more a night, twice the room, and nobody wanders off when it's empty.
+static func breed_worms(raw_loads: int, mould_ready: int, worm_count: int, is_deluxe: bool = false) -> int:
 	if raw_loads + mould_ready <= 0:
-		return maxi(0, worm_count - 1)
+		return worm_count if is_deluxe else maxi(0, worm_count - 1)
 	var born := 1
 	if mould_ready > 0 or raw_loads >= 4:
 		born += 1
-	return mini(WORM_CAP, worm_count + born)
+	if is_deluxe:
+		born += 1
+	return mini(worm_cap(is_deluxe), worm_count + born)
+
+
+## Pure (tested): most worms a bin holds.
+static func worm_cap(is_deluxe: bool) -> int:
+	return DELUXE_WORM_CAP if is_deluxe else WORM_CAP
 
 
 ## Pure (tested): how full it looks, 0..1 (Leaf Mould sits lower: it has rotted down).
@@ -69,11 +83,13 @@ func set_contents(r: int, m: int, w: int = -1) -> void:
 	raw = clampi(r, 0, CAP)
 	mould = clampi(m, 0, CAP)
 	if w >= 0:
-		worms = clampi(w, 0, WORM_CAP)
+		worms = clampi(w, 0, worm_cap(deluxe))
 	if not entry.is_empty():
 		entry["c"] = raw
 		entry["m"] = mould
 		entry["w"] = worms
+		if deluxe:
+			entry["d"] = true
 	_show()
 
 
@@ -87,7 +103,18 @@ func add_leaves(n: int) -> int:
 	return took
 
 
+func set_deluxe(on: bool) -> void:
+	deluxe = on
+	if not entry.is_empty() and on:
+		entry["d"] = true
+	for h in _hoops:
+		h.visible = deluxe
+	_show()
+
+
 func get_prompt(game: GameState) -> String:
+	if not deluxe and game.count("bin_hoops") > 0:
+		return "[E] Bolt the Iron Bin Hoops on (deluxe worm bin)"
 	if mould > 0:
 		return "[E] Shovel out %d Leaf Mould%s" % [mould, (" (and %d worms!)" % worms) if worms > 0 else ""]
 	if worms > 0 and (room() <= 0 or game.count("compost") <= 0):
@@ -100,6 +127,15 @@ func get_prompt(game: GameState) -> String:
 
 
 func interact(game: GameState) -> void:
+	if not deluxe and game.count("bin_hoops") > 0 and game.remove_item("bin_hoops", 1):
+		set_deluxe(true)
+		_bump = 1.2
+		FX.burst(self, global_position + Vector3(0, 0.6, 0), Color(1.0, 0.8, 0.4), 16, 0.04, 3.0, -9.0, "box", 140.0)
+		Sfx.play_on(self, "clang", 1.0)
+		var hh: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+		FX.float_text(hh, global_position + Vector3(0, 1.7, 0), "Deluxe Worm Bin!", Color(0.85, 0.85, 0.9))
+		game.say("Clang, clang, clang. Iron hoops on. The worms inside sense they have moved up in the world.")
+		return
 	if mould > 0:
 		var host: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
 		for i in mould:
@@ -145,7 +181,7 @@ func _dig_worms(game: GameState, host: Node) -> void:
 
 
 func on_new_day(_game: GameState) -> void:
-	set_contents(raw, mould, breed_worms(raw, mould, worms))
+	set_contents(raw, mould, breed_worms(raw, mould, worms, deluxe))
 	if raw < 2:
 		return
 	var r := rot(raw, mould)
@@ -214,7 +250,20 @@ func _build() -> void:
 	_steam.scale_amount_min = 0.8
 	_steam.scale_amount_max = 1.6
 	_steam.emitting = false
-	for i in 4:
+	# Run 93: iron hoops (hidden until bolted on): dark banded straps with bright rivets.
+	for row in 2:
+		for side in 4:
+			var hoop := Art.box(Vector3(w + 0.05, 0.05, 0.02), Color(0.22, 0.23, 0.26))
+			var ang2 := side * PI * 0.5
+			hoop.rotation.y = ang2
+			hoop.position = Vector3(sin(ang2), 0, cos(ang2)) * (w * 0.5 + 0.025) + Vector3(0, 0.2 + row * 0.55, 0)
+			var rivet := Art.sphere(0.018, Color(0.85, 0.7, 0.4), 3, 6)
+			rivet.position = Vector3(0, 0, 0.012)
+			hoop.add_child(rivet)
+			hoop.visible = deluxe
+			add_child(hoop)
+			_hoops.append(hoop)
+	for i in 6:
 		var pk := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
 		cm.top_radius = 0.022
@@ -268,8 +317,8 @@ func _show() -> void:
 	# Worms poke up out of the heap so you can see the bin has some (up to four show).
 	for i in _peekers.size():
 		var pk := _peekers[i]
-		pk.visible = lvl > 0.0 and i < worms
-		var a := TAU * float(i) / 4.0 + 0.6
+		pk.visible = lvl > 0.0 and i < worms and (deluxe or i < 4)
+		var a := TAU * float(i) / (6.0 if deluxe else 4.0) + 0.6
 		pk.position = Vector3(cos(a) * 0.2, 0.05 + hgt + 0.16, sin(a) * 0.2)
 
 

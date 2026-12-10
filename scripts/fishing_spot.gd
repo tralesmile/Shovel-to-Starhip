@@ -29,6 +29,8 @@ var _hook := {}                ## species / cm of what is on the line
 var _fight_start := Vector2.ZERO
 var _dunk := 0.0
 var _bobber: Node3D
+var _hook_rig: Node3D
+var _hook_worm_mat: ShaderMaterial
 var _line: MeshInstance3D
 var _line_mat: StandardMaterial3D
 var _target_ring: MeshInstance3D
@@ -361,6 +363,47 @@ func _build_visuals() -> void:
 	stick.position.y = 0.22
 	_bobber.add_child(stick)
 	add_child(_bobber)
+	# Run 93: when a worm is on, you SEE it: a little steel hook on a short leader under the
+	# float with a Wriggly Worm threaded on, squirming (same worm shader as the pick-ups).
+	_hook_rig = Node3D.new()
+	_hook_rig.position.y = -0.12
+	var leader := Art.cylinder(0.004, 0.004, 0.3, Color(0.85, 0.88, 0.9), 3)
+	leader.position.y = -0.15
+	_hook_rig.add_child(leader)
+	var hook := MeshInstance3D.new()
+	var hm := TorusMesh.new()
+	hm.inner_radius = 0.028
+	hm.outer_radius = 0.036
+	hm.rings = 10
+	hm.ring_segments = 4
+	hook.mesh = hm
+	hook.rotation.x = PI * 0.5
+	hook.position.y = -0.32
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.75, 0.78, 0.82)
+	steel.metallic = 0.9
+	steel.roughness = 0.25
+	hook.material_override = steel
+	_hook_rig.add_child(hook)
+	var wm := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.02
+	cm.bottom_radius = 0.02
+	cm.height = 0.2
+	cm.radial_segments = 6
+	cm.rings = 14
+	wm.mesh = cm
+	_hook_worm_mat = ShaderMaterial.new()
+	_hook_worm_mat.shader = WoodLog.WORM_SHADER
+	_hook_worm_mat.set_shader_parameter("length_m", 0.2)
+	_hook_worm_mat.set_shader_parameter("seed", 0.5)
+	_hook_worm_mat.set_shader_parameter("wiggle", 1.4)
+	wm.material_override = _hook_worm_mat
+	wm.position = Vector3(0.0, -0.34, 0.0)
+	wm.rotation.z = 0.5
+	_hook_rig.add_child(wm)
+	_hook_rig.visible = false
+	_bobber.add_child(_hook_rig)
 	_line = MeshInstance3D.new()
 	_line.top_level = true
 	_line.mesh = ImmediateMesh.new()
@@ -415,6 +458,16 @@ func _update_visuals(delta: float) -> void:
 		pos.y -= 0.14 if fight != null and fight.surging else 0.05
 	if _bobber.visible:
 		_bobber.global_position = pos
+	# The baited hook swings under the float in flight (trailing the arc) and sways once it
+	# settles; the worm squirms harder when something nibbles.
+	_hook_rig.visible = _bobber.visible and worm_bait and phase != Phase.FIGHT
+	if _hook_rig.visible:
+		var tt := Time.get_ticks_msec() * 0.001
+		if phase == Phase.FLYING:
+			_hook_rig.rotation = Vector3(-0.9 + sin(tt * 9.0) * 0.25, 0, sin(tt * 7.0) * 0.3)
+		else:
+			_hook_rig.rotation = Vector3(sin(tt * 1.3) * 0.12, 0, sin(tt * 1.7) * 0.15)
+		_hook_worm_mat.set_shader_parameter("wiggle", 2.2 if _dunk > 0.1 else 1.4)
 	_alert.visible = phase == Phase.LINE and fishing != null and fishing.state == "bite"
 	if _alert.visible:
 		var s := 1.0 + 0.18 * sin(Time.get_ticks_msec() * 0.025)

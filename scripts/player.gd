@@ -2177,7 +2177,10 @@ func _physics_process(delta: float) -> void:
 			orch.landed(Game, global_position, -_last_vy)
 		if _swing_flight_from != Vector3.INF:
 			_land_swing_leap()
-		stomp_puddle(-_last_vy)
+		if not stomp_puddle(-_last_vy) and mount == null and not belly:
+			var wc := get_tree().get_first_node_in_group("worm_charm") as WormCharm
+			if wc != null:
+				wc.landed(global_position, -_last_vy)
 		_try_bounce(-_last_vy)
 	_was_floor = is_on_floor()
 	var md := meadow()
