@@ -20,10 +20,35 @@ func _ready() -> void:
 	add_to_group("robin_watch")
 
 
-## Somebody's digging: a garden robin is soon along to see what turns up.
+## Somebody's digging: a garden robin is soon along to see what turns up. Run 95: if the
+## robin trusts you (2+ hearts) your friend comes straight away and stays to help.
 func dig_noticed() -> void:
 	_gap = minf(_gap, 1.5)
 	_scan = minf(_scan, 0.5)
+	var g := get_node_or_null("/root/Game") as GameState
+	if g == null or not RobinFriend.follows(g.robin_hearts):
+		return
+	var f := friend_robin()
+	if f != null:
+		f._bored = 0.0
+		return
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	if p == null or Police.is_night(g.time_of_day) or p.global_position.x >= 300.0 or Moon.inside(p.global_position):
+		return
+	var to := RobinFriend.follow_point(p.global_position, p.global_position + Vector3(randf() - 0.5, 0, randf() - 0.5), 2.2)
+	to.y = Critter.ground_y(to.x, to.z)
+	var r := send(to, null)
+	r.befriend()
+	if randf() < 0.5:
+		g.say("Your robin flits down to see what you're digging up.")
+
+
+func friend_robin() -> Robin:
+	for r in get_tree().get_nodes_in_group("robin"):
+		var rb := r as Robin
+		if rb != null and rb.friend and rb.state != Robin.State.FLY_OFF:
+			return rb
+	return null
 
 
 ## Pure (tested): may a robin come now?
@@ -44,6 +69,17 @@ func _process(delta: float) -> void:
 	var pp := p.global_position
 	var place_ok := pp.x < 300.0 and not Moon.inside(pp)
 	if not can_send(g.time_of_day, get_tree().get_nodes_in_group("robin").size(), _gap, place_ok):
+		return
+	# Run 95: a stocked Bird Table she has not eaten from today.
+	for t in get_tree().get_nodes_in_group("bird_table"):
+		var bt := t as BirdTableSpot
+		if bt == null or not BirdTableSpot.robin_visits(bt.food, g.robin_fed_day, g.day, g.time_of_day) or _heading_to(bt):
+			continue
+		if bt.global_position.distance_to(pp) > 60.0:
+			continue
+		var r := send(bt.perch_point(), null)
+		r.table = bt
+		_gap = GAP_FIDDLE
 		return
 	# A humming fiddle with no robin on it yet.
 	for f in get_tree().get_nodes_in_group("worm_fiddle"):
@@ -66,6 +102,13 @@ func _process(delta: float) -> void:
 			r.target = w
 			_gap = GAP
 			return
+
+
+func _heading_to(t: BirdTableSpot) -> bool:
+	for r in get_tree().get_nodes_in_group("robin"):
+		if (r as Robin).table == t:
+			return true
+	return false
 
 
 func _perched_on(f: WormFiddleSpot) -> bool:

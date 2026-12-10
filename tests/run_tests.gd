@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -10184,6 +10184,162 @@ func test_worm_fiddle_and_robins() -> bool:
 			break
 	check(went and rp.target == w2, "the perched robin spots a surfaced worm and goes for it")
 	host.free()
+	return true
+
+
+func test_bird_table_and_robin_friend() -> bool:
+	# Pure rules: trust, fleeing, following, shoulder, table stocking, song drift.
+	check(RobinFriend.after_meal(0, -1, 3) == 1 and RobinFriend.after_meal(2, 3, 3) == 2 and RobinFriend.after_meal(5, 2, 3) == 5, "one heart a day from the table, capped at 5")
+	check(RobinFriend.flee_distance(0, false, 3.0) == Robin.flee_distance(false, 3.0) and RobinFriend.flee_distance(1, false, 3.0) == 0.0 and RobinFriend.flee_distance(1, false, 8.0) > 0.0 and RobinFriend.flee_distance(3, true, 9.0) == 0.0, "a trusting robin lets you walk up; only a sprint on top of her makes her hop")
+	check(not RobinFriend.follows(1) and RobinFriend.follows(2) and not RobinFriend.brings_worms(2) and RobinFriend.brings_worms(3), "she follows from 2 hearts and brings worms from 3")
+	check(RobinFriend.may_shoulder(4, 3.0, true) and not RobinFriend.may_shoulder(4, 1.0, true) and not RobinFriend.may_shoulder(3, 9.0, true) and not RobinFriend.may_shoulder(5, 9.0, false), "shoulder perch at 4 hearts, standing still, on foot")
+	check(RobinFriend.follow_move(1.0) == 0 and RobinFriend.follow_move(4.0) == 1 and RobinFriend.follow_move(12.0) == 2, "close: stay, near: hop, far: fly")
+	var fp := RobinFriend.follow_point(Vector3.ZERO, Vector3(5, 0, 0), 2.0)
+	check(fp.is_equal_approx(Vector3(2, 0, 0)), "she keeps her gap on the side she is on")
+	check(BirdTableSpot.fill_with("", {"worm": 2, "apple": 1}) == "worm" and BirdTableSpot.fill_with("", {"apple": 1}) == "apple" and BirdTableSpot.fill_with("worm", {"worm": 2}) == "" and BirdTableSpot.fill_with("", {}) == "", "worms first, then an apple, one at a time")
+	check(BirdTableSpot.robin_visits("worm", -1, 2, 0.45) and not BirdTableSpot.robin_visits("", -1, 2, 0.45) and not BirdTableSpot.robin_visits("worm", 2, 2, 0.45) and not BirdTableSpot.robin_visits("worm", -1, 2, 0.95), "she visits a stocked table once a day, by daylight")
+	var v := SongNotes.drift(Vector3(0, 1, 0), 0.0, 0.5, 0.1)
+	check(v.y > 0.2 and v.y < 1.0, "song notes keep rising, slowing down")
+	var r := BookRules.recipe_for("bird_table")
+	check(r >= 0 and BookRules.chapter_of(r) == "Farm" and BuildWorld.PIECES.has("bird_table") and BuildWorld.is_furniture("bird_table"), "Bird Table recipe (Farm) and build piece")
+	check(RobinFriend.meal_line(4).contains("shoulder") and RobinFriend.meal_line(2).contains("hoe"), "heart lines say what each step unlocks")
+	# Saved.
+	var g: GameState = root.get_node("Game")
+	var old_h := g.robin_hearts
+	var old_d := g.robin_fed_day
+	var old_tod := g.time_of_day
+	g.robin_hearts = 3
+	g.robin_fed_day = 7
+	var data := g.to_dict()
+	g.robin_hearts = 0
+	g.robin_fed_day = -1
+	g.from_dict(data)
+	check(g.robin_hearts == 3 and g.robin_fed_day == 7, "robin trust is saved")
+	# A real table: set out a worm, a robin eats it, trust goes up, and she stays as a friend.
+	g.robin_fed_day = -1
+	g.time_of_day = 0.45
+	var host := Node3D.new()
+	root.add_child(host)
+	var spot := Vector3(-30.0, 0.0, -8.0)
+	spot.y = Critter.ground_y(spot.x, spot.z)
+	var others: Array = root.get_tree().get_nodes_in_group("player")
+	for o in others:
+		o.remove_from_group("player")
+	var pl = load("res://scripts/player.gd").new()
+	host.add_child(pl)
+	pl.add_to_group("player")
+	pl.global_position = spot + Vector3(0, 0, 3.0)
+	pl.set_physics_process(false)
+	pl.set_process(false)
+	var bt := BirdTableSpot.new()
+	bt.entry = {"id": "bird_table"}
+	host.add_child(bt)
+	bt.global_position = spot
+	g.add_item("worm", 1)
+	var worms0 := g.count("worm")
+	check(bt.get_prompt(g).contains("Set out"), "prompt offers to set out a worm")
+	bt.interact(g)
+	check(bt.food == "worm" and g.count("worm") == worms0 - 1 and str(bt.entry.get("f", "")) == "worm" and bt._worm_mesh.visible, "the worm sits on the tray (saved on the entry)")
+	var rb := Robin.new()
+	host.add_child(rb)
+	rb.set_process(false)
+	rb.table = bt
+	rb.global_position = bt.perch_point() + Vector3(0, 3, 4)
+	rb._go(rb.global_position, bt.perch_point(), 0.3, 0.5)
+	rb.state = Robin.State.FLY_IN
+	for k in 10:
+		rb._process(0.05)
+	check(rb.state == Robin.State.TABLE, "she lands on the table")
+	for k in 60:
+		rb._process(0.05)
+		if bt.food == "":
+			break
+	check(bt.food == "" and g.robin_hearts == 4 and g.robin_fed_day == g.day and not bt.entry.has("f"), "she eats it and trusts you more (4 hearts)")
+	check(rb.friend and rb.state == Robin.State.FLY_IN, "then flies down to be with you")
+	check(not BirdTableSpot.robin_visits("worm", g.robin_fed_day, g.day, 0.45), "no second meal today")
+	for k in 40:
+		rb._process(0.05)
+		if rb.state == Robin.State.FOLLOW:
+			break
+	check(rb.state == Robin.State.FOLLOW, "and hops about near you")
+	# Walk away: she follows.
+	pl.global_position = spot + Vector3(5.0, 0, 6.0)
+	var d0: float = Vector2(rb.global_position.x - pl.global_position.x, rb.global_position.z - pl.global_position.z).length()
+	for k in 120:
+		rb._process(0.05)
+	var d1: float = Vector2(rb.global_position.x - pl.global_position.x, rb.global_position.z - pl.global_position.z).length()
+	check(d1 < d0 and d1 < 3.5, "she keeps up with you (%.1f -> %.1f m)" % [d0, d1])
+	# Stand still: up onto the shoulder.
+	pl.velocity = Vector3.ZERO
+	for k in 120:
+		rb._process(0.05)
+		if rb.state == Robin.State.SHOULDER:
+			break
+	check(rb.state == Robin.State.SHOULDER, "standing still, she hops up onto your shoulder")
+	var sp: Vector3 = pl.shoulder_point()
+	check(rb.global_position.distance_to(sp) < 0.05 and sp.y > pl.global_position.y + 0.6 and sp.y < pl.global_position.y + 2.0, "she sits at shoulder height (%.2f m up)" % (sp.y - pl.global_position.y))
+	pl.velocity = Vector3(5.0, 0, 0)
+	rb._process(0.05)
+	check(rb.state == Robin.State.FLY_IN and rb.friend, "walk off and she hops down to follow")
+	pl.velocity = Vector3.ZERO
+	for k in 30:
+		rb._process(0.05)
+	# A worm about: a 4-heart friend brings it to your boots.
+	var wat: Vector3 = pl.global_position + Vector3(4.0, 0, 0)
+	wat.y = Critter.ground_y(wat.x, wat.z) + 0.05
+	var worm := Boulder.spawn_ore(host, g, "worm", wat, Vector3.ZERO)
+	worm.freeze = true
+	rb.state = Robin.State.FOLLOW
+	rb._wait = 0.0
+	rb._still = 0.0
+	var brought := false
+	for k in 300:
+		rb._process(0.05)
+		if worm.is_queued_for_deletion() and rb.state == Robin.State.FOLLOW and not rb.carrying:
+			brought = true
+			break
+	check(brought, "she fetches the worm and drops it for you")
+	var near := 99.0
+	for n in root.get_tree().get_nodes_in_group("pickup"):
+		if n is WoodLog and n.item_id == "worm" and not n.is_queued_for_deletion() and n != worm:
+			near = minf(near, Vector2(n.global_position.x - pl.global_position.x, n.global_position.z - pl.global_position.z).length())
+	check(near < 2.0, "the worm lands by your boots (%.1f m)" % near)
+	# Night falls: she goes home.
+	g.time_of_day = 0.95
+	rb.state = Robin.State.FOLLOW
+	rb._wait = 0.0
+	rb._process(0.05)
+	check(rb.state == Robin.State.FLY_OFF and not rb.friend, "at night she goes home")
+	# Robin watch: a stocked table calls a robin; digging calls your friend.
+	g.time_of_day = 0.45
+	g.robin_fed_day = -1
+	bt.set_food("apple")
+	var rw := RobinWatch.new()
+	host.add_child(rw)
+	rw.set_process(false)
+	rw._gap = 0.0
+	rw._scan = 0.0
+	for n in root.get_tree().get_nodes_in_group("robin"):
+		n.remove_from_group("robin")
+	rw._process(0.1)
+	var heading := false
+	for n in root.get_tree().get_nodes_in_group("robin"):
+		if (n as Robin).table == bt:
+			heading = true
+	check(heading, "a stocked table brings a robin")
+	for n in root.get_tree().get_nodes_in_group("robin"):
+		n.remove_from_group("robin")
+	rw.dig_noticed()
+	check(rw.friend_robin() != null, "digging brings your friend robin straight down")
+	var sn := SongNotes.sing(host, spot + Vector3(0, 1, 0), 3)
+	check(sn != null and sn.get_child_count() == 3, "a flurry of song notes")
+	g.robin_hearts = old_h
+	g.robin_fed_day = old_d
+	g.time_of_day = old_tod
+	host.free()
+	for o in others:
+		if is_instance_valid(o):
+			o.add_to_group("player")
 	return true
 
 

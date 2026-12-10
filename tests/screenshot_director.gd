@@ -54,6 +54,10 @@ func _run() -> void:
 		await _fiddle_shots(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=rb"):
+		await _robin_friend_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=wc"):
 		await _charm_shots(p)
 		get_tree().quit()
@@ -5868,6 +5872,73 @@ func _fiddle_shots(p: Player) -> void:
 	await _now("fr_ground.png")
 	cam.queue_free()
 	p.visible = true
+
+
+## Run 95: Robin's Bird Table, the robin eating there with song notes, your friend robin on
+## your shoulder, and bringing a worm to your boots.
+func _robin_friend_shots(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.42
+	Game.robin_hearts = 3
+	Game.robin_fed_day = -1
+	var rw := main.get_children().filter(func(n): return n is RobinWatch)[0] as RobinWatch
+	rw.set_process(false)
+	var at := Vector3(-30.0, 0, -8.0)
+	at.y = Critter.ground_y(at.x, at.z)
+	var bt := BirdTableSpot.new()
+	main.add_child(bt)
+	bt.global_position = at
+	bt.set_food("worm")
+	p.global_position = at + Vector3(-1.6, 0.3, 0.0)
+	var cam := _free_cam(at + Vector3(1.4, 1.9, 1.9), at + Vector3(0, 1.0, 0), 45.0)
+	await _wait(10)
+	await _now("rb_table.png")
+	var rb := rw.send(bt.perch_point(), null)
+	rb.table = bt
+	rb._t = 1.0
+	rb.global_position = bt.perch_point()
+	rb.state = Robin.State.TABLE
+	rb._wait = 1.0
+	rb._flap = 0.0
+	cam.queue_free()
+	cam = _free_cam(at + Vector3(0.7, 1.55, 1.0), at + Vector3(0, 1.15, 0), 40.0)
+	await _wait(8)
+	await _now("rb_peck.png")
+	rb._wait = 0.0
+	await _wait(14)
+	await _now("rb_eat.png")
+	print("robin hearts ", Game.robin_hearts, " state ", rb.state, " friend ", rb.friend)
+	cam.queue_free()
+	# Friend robin on the farmer's shoulder.
+	await _wait(60)
+	p.velocity = Vector3.ZERO
+	p._model.rotation.y = 0.6
+	rb.global_position = p.shoulder_point()
+	rb.state = Robin.State.SHOULDER
+	rb._flap = 0.0
+	rb._sing_cd = 0.4
+	var sh := p.shoulder_point()
+	cam = _free_cam(sh + Vector3(1.3, 0.35, 1.6), sh + Vector3(0, -0.15, 0), 45.0)
+	await _wait(30)
+	var sn := SongNotes.sing(main, rb.global_position + Vector3(0.0, 0.2, 0.0), 4)
+	await _wait(4)
+	await _now("rb_shoulder.png")
+	print("shoulder ", sh, " robin ", rb.global_position, " player ", p.global_position, " state ", rb.state)
+	cam.queue_free()
+	# Bringing a worm to your boots.
+	rb.state = Robin.State.BRING
+	rb.carrying = true
+	rb._beak_worm.visible = true
+	var g2 := p.global_position + Vector3(1.6, 0, 0.6)
+	g2.y = Critter.ground_y(g2.x, g2.z)
+	rb.global_position = g2
+	rb._t = 1.0
+	rb._wait = 5.0
+	rb.rotation.y = -1.3
+	cam = _free_cam(g2 + Vector3(0.9, 0.8, 1.5), g2 + Vector3(-0.4, 0.3, 0), 45.0)
+	await _wait(20)
+	await _now("rb_bring.png")
+	cam.queue_free()
 
 
 ## Run 93: thump wet grass to charm worms up; a deluxe bin; the worm on the hook mid-cast.

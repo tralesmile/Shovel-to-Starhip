@@ -184,6 +184,8 @@ func _ready() -> void:
 		add_child(CompostBinSpot.new())
 	elif def["style"] == "wormfiddle":
 		add_child(WormFiddleSpot.new())
+	elif def["style"] == "birdtable":
+		add_child(BirdTableSpot.new())
 	elif def["style"] == "sprinkler":
 		# Copper standpipe on a stone foot with a spinning four-nozzle head.
 		var foot := Art.cylinder(0.15, 0.2, 0.1, Color(0.62, 0.63, 0.68), 10)

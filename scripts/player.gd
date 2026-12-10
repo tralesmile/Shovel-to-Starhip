@@ -154,6 +154,33 @@ var _hoe_node: Node3D
 var _scythe_node: Node3D
 
 
+## Run 95: true while the farmer is walking about (not riding, driving, rafting or swinging).
+func on_foot() -> bool:
+	return mount == null and vehicle == null and bike == null and soapbox == null and raft == null and swing == null
+
+
+var _shoulder_bone := -2
+
+
+## Run 95: where a robin sits. The farmer is chibi-shaped (his big head and beard hide his
+## shoulders), so she perches on the crown of his head, the way robins sit on a spade handle.
+func shoulder_point() -> Vector3:
+	if _shoulder_bone == -2:
+		_shoulder_bone = -1
+		var sk0 := _skeleton()
+		if sk0 != null:
+			_shoulder_bone = sk0.find_bone("head")
+	var yaw := Basis(Vector3.UP, face_yaw)
+	var sk := _skeleton() if _shoulder_bone >= 0 else null
+	if sk != null:
+		var at := sk.global_transform * sk.get_bone_global_pose(_shoulder_bone).origin
+		return at + Vector3(0, HEAD_PERCH, 0) + yaw * Vector3(0.0, 0, 0.04)
+	return global_position + Vector3(0, 0.87 + HEAD_PERCH, 0)
+
+
+const HEAD_PERCH := 0.78   ## neck bone to the crown of the farmer's head, metres
+
+
 func _make_scythe() -> Node3D:
 	var s := Node3D.new()
 	_hand.add_child(s)
@@ -1704,6 +1731,9 @@ func _use() -> void:
 		var hunt := get_tree().get_first_node_in_group("treasure") as TreasureHunt
 		var orchard := get_tree().get_first_node_in_group("orchard") as Orchard
 		if hunt != null and _action_time <= 0.0:
+			var rw := get_tree().get_first_node_in_group("robin_watch") as RobinWatch
+			if rw != null:
+				rw.dig_noticed()   # run 95: a friendly robin comes to watch the spade
 			if orchard == null or not orchard.try_plant(self, Game, crouching):
 				hunt.dig(self)
 		return

@@ -234,6 +234,7 @@ const ITEMS := {
 	"worm": {"name": "Wriggly Worm", "buy": 0, "sell": 3},
 	"bin_hoops": {"name": "Iron Bin Hoops", "buy": 0, "sell": 0},
 	"worm_fiddle": {"name": "Gran's Worm Fiddle", "buy": 0, "sell": 0},
+	"bird_table": {"name": "Robin's Bird Table", "buy": 0, "sell": 0},
 	"ball_of_yarn": {"name": "Gran's Lost Ball of Yarn", "buy": 0, "sell": 30},
 	"old_wizard_hat": {"name": "Soggy Wizard Hat", "buy": 0, "sell": 60},
 	# Stolen goods: sell 0 at the bin; the fence buys them.
@@ -376,6 +377,7 @@ const RECIPES := [
 	{"id": "compost_bin", "name": "Compost Bin", "in": {"plank": 4, "wood": 1}, "out": {"compost_bin": 1}},
 	{"id": "bin_hoops", "name": "Iron Bin Hoops (deluxe worm bin)", "in": {"iron_ingot": 2, "plank": 1}, "out": {"bin_hoops": 1}},
 	{"id": "worm_fiddle", "name": "Gran's Worm Fiddle (stob + rooping iron)", "in": {"wood": 2, "copper_ingot": 1}, "out": {"worm_fiddle": 1}},
+	{"id": "bird_table", "name": "Robin's Bird Table (befriend a robin)", "in": {"plank": 2, "wood": 1}, "out": {"bird_table": 1}},
 	{"id": "stethoscope", "name": "Stethoscope (crack the Mayor's box)", "in": {"copper_ingot": 1, "hay": 3}, "out": {"stethoscope": 1}, "once": true},
 	{"id": "tow_chain", "name": "Tow Chain (drag the Mayor's box)", "in": {"copper_ingot": 3, "plank": 1}, "out": {"tow_chain": 1}, "once": true},
 	{"id": "hearth", "name": "Fieldstone Hearth", "in": {"stone": 8, "plank": 1}, "out": {"hearth": 1}},
@@ -390,7 +392,7 @@ const RECIPES := [
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"worm_fiddle": 2.0, "bin_hoops": 1.5, "hearth_rug": 2.0, "cat_bowl": 0.6, "compost_bin": 5.0, "leaf_mould": 0.4, "worm": 0.02, "hearth": 9.0, "chimney": 7.0, "charcoal": 0.3, "paint_red": 0.1, "paint_gold": 0.1, "paint_green": 0.1, "paint_blue": 0.1, "paint_plum": 0.1, "paint_white": 0.1, "paint_black": 0.1, "bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"bird_table": 2.5, "worm_fiddle": 2.0, "bin_hoops": 1.5, "hearth_rug": 2.0, "cat_bowl": 0.6, "compost_bin": 5.0, "leaf_mould": 0.4, "worm": 0.02, "hearth": 9.0, "chimney": 7.0, "charcoal": 0.3, "paint_red": 0.1, "paint_gold": 0.1, "paint_green": 0.1, "paint_blue": 0.1, "paint_plum": 0.1, "paint_white": 0.1, "paint_black": 0.1, "bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -455,6 +457,8 @@ var total_earned: int = 0
 var fish_log: Dictionary = {}   ## species -> {n, best (cm)}
 var cat_fed_day := -1            ## the day Gran's tabby was last fed (saved)
 var cat_food := ""               ## what she ate; a thank-you gift is owed while set (saved)
+var robin_hearts := 0            ## run 95: how much the garden robin trusts you, 0..5 (saved)
+var robin_fed_day := -1          ## the day she last ate from your Bird Table (saved)
 var crime_suspicion: float = 0.0   ## highest witness meter right now (HUD only)
 var fence_sold_today: int = 0   ## items fenced today (resets each morning)
 var ground_wet := 0.0    ## 0 dry .. 1 soaked; puddles follow it (saved)
@@ -1181,6 +1185,8 @@ func to_dict() -> Dictionary:
 		"fish_log": fish_log.duplicate(true),
 		"cat_fed_day": cat_fed_day,
 		"cat_food": cat_food,
+		"robin_hearts": robin_hearts,
+		"robin_fed_day": robin_fed_day,
 		"heat": heat,
 		"strongbox_empty_day": strongbox_empty_day,
 		"strongbox_jobs": strongbox_jobs,
@@ -1264,6 +1270,8 @@ func from_dict(data: Dictionary) -> void:
 		fish_log[str(k)] = {"n": int(fl[k].get("n", 1)), "best": int(fl[k].get("best", 0))}
 	cat_fed_day = int(data.get("cat_fed_day", -1))
 	cat_food = str(data.get("cat_food", ""))
+	robin_hearts = int(data.get("robin_hearts", 0))
+	robin_fed_day = int(data.get("robin_fed_day", -1))
 	heat = float(data.get("heat", 0.0))
 	strongbox_empty_day = int(data.get("strongbox_empty_day", 0))
 	strongbox_jobs = int(data.get("strongbox_jobs", 0))

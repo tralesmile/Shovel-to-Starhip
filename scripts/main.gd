@@ -281,6 +281,8 @@ func _ready() -> void:
 		_playtest_cosy()
 	if OS.get_cmdline_user_args().has("--fiddle"):
 		_playtest_fiddle()
+	if OS.get_cmdline_user_args().has("--robin"):
+		_playtest_robin()
 	if OS.get_cmdline_user_args().has("--safe"):
 		_playtest_safe()
 	if OS.get_cmdline_user_args().has("--silo"):
@@ -621,6 +623,24 @@ func _playtest_fiddle() -> void:
 	player.position = at + Vector3(0, 0.6, 1.4)
 	Game.time_of_day = 0.4
 	Game.say("Playtest: [E] at the stob, then tap [E] each time the top gleams (RUB NOW). A robin will come and watch.")
+
+
+## Playtest shortcut (run with  -- --robin): a Robin's Bird Table in the west meadow with a
+## worm on it, worms and the Hoe in your pockets, and the robin already trusting you (3 hearts),
+## so she eats, becomes your friend (4 hearts) and follows you; stand still for her to perch.
+func _playtest_robin() -> void:
+	var bw := get_node("BuildWorld") as BuildWorld
+	var at := Vector3(-30.0, 0, -8.0)
+	Game.add_item("bird_table", 2)
+	bw.place("bird_table", at, 0, Game)
+	Game.add_item("worm", 4)
+	for t in get_tree().get_nodes_in_group("bird_table"):
+		(t as BirdTableSpot).set_food("worm")
+	Game.robin_hearts = 3
+	Game.robin_fed_day = -1
+	player.position = at + Vector3(-1.6, 0.6, 0.0)
+	Game.time_of_day = 0.4
+	Game.say("Playtest: watch the robin eat at the Bird Table, then hoe or dig: she follows. Stand still to have her perch.")
 
 
 ## Playtest shortcut (run with  -- --raft): timber, hay and a quilt sail at Gran's Landing.
