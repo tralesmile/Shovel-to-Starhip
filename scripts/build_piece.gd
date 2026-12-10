@@ -178,6 +178,8 @@ func _ready() -> void:
 	elif def["style"] == "rainbarrel":
 		var barrel := RainBarrelSpot.new()
 		add_child(barrel)
+	elif def["style"] == "catbowl":
+		add_child(CatBowlSpot.new())
 	elif def["style"] == "sprinkler":
 		# Copper standpipe on a stone foot with a spinning four-nozzle head.
 		var foot := Art.cylinder(0.15, 0.2, 0.1, Color(0.62, 0.63, 0.68), 10)

@@ -5722,6 +5722,27 @@ func _cosy_shots(p: Player) -> void:
 	# Run 89: feed her a minnow, then the morning-after present on the rug.
 	var cat := smoke.cats.values()[0] as HearthCat if not smoke.cats.is_empty() else null
 	if cat != null:
+		# Run 90: a filled Cat Bowl beside the rug; she gets up, trots over and eats on her own.
+		Game.cat_fed_day = -1
+		Game.cat_food = ""
+		var bowl := CatBowlSpot.new()
+		main.add_child(bowl)
+		bowl.global_position = cat.global_position + Vector3(1.1, -0.1, 0.7)
+		Game.add_item("cat_treat", 1)
+		bowl.interact(Game)
+		cam.look_at_from_position(bowl.global_position + Vector3(0.6, 1.5, 2.0), bowl.global_position + Vector3(-0.4, 0, 0))
+		await _wait(10)
+		await _now("c1_bowl.png")
+		for i in 240:
+			await _wait(1)
+			if cat.eat_t > 0.0:
+				break
+		await _wait(15)
+		await _now("c1_bowl_eat.png")
+		print("bowl eaten: ", bowl.food == "", " fed day ", Game.cat_fed_day, " food ", Game.cat_food)
+		cat.eat_t = 0.0
+		Game.cat_fed_day = -1
+		Game.cat_food = ""
 		cam.look_at_from_position(cat.global_position + Vector3(1.2, 1.6, 1.8), cat.global_position)
 		Game.add_item("minnow", 1)
 		cat.interact(Game)
@@ -5773,3 +5794,15 @@ func _litter_shots(p: Player) -> void:
 		p.global_position += Vector3(0, 0, 0.15)
 		await _wait(1)
 	await _now("lf_kick.png")
+	# Run 90: scoop the leaves into compost; mid-swirl, then the compost pops out.
+	var lit: LeafLitter = null
+	for n in get_tree().get_nodes_in_group("leaf_litter"):
+		lit = n
+	if lit != null:
+		print("litter drift check: age ", lit._age)
+		p.global_position = at + dir * 3.0 + Vector3(0, 0.3, 6.0)   # out of magnet reach of the heap
+		lit.start_gather(at + dir * 3.0, true)
+		await _wait(3)
+		await _now("lf_scoop.png")
+		await _wait(25)
+		await _now("lf_compost.png")

@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -9820,6 +9820,9 @@ func test_hearth_cat() -> bool:
 	man.position = Vector3(1.0, 0.2, 1.0)
 	smoke.tick(0.1, man)
 	check(smoke.cats.size() == 1, "the cat moves in by the lit hearth with a rug")
+	if smoke.cats.size() == 1:
+		var c0: HearthCat = smoke.cats.values()[0]
+		check(c0.home().distance_to(c0.global_position) < 0.01 and c0.home().length() > 1.0, "the cat's home is her spot on the rug")
 	var spot: CampfireSpot = smoke.rooms.values()[0]["spot"]
 	spot.fuel = 0.0
 	smoke.tick(0.1, man)
@@ -9886,5 +9889,83 @@ func test_cat_feeding_and_leaf_litter() -> bool:
 		var far_leaf := lit.to_global(LeafLitter.scatter(1.0, 4.0, 0.25, 0.0, 0.0))
 		check(far_leaf.x > 7.0 and absf(far_leaf.z - 5.0) < 0.5, "patch faces the fall direction")
 		lit.free()
+	lhost.free()
+	return true
+
+
+func test_cat_bowl_and_leaf_scoop() -> bool:
+	# Cat Bowl rules
+	check(CatBowlSpot.fill_with("", {"minnow": 1}) == "minnow" and CatBowlSpot.fill_with("minnow", {"carp": 1}) == "", "fill an empty bowl only")
+	check(CatBowlSpot.fill_with("", {"turnip": 2}) == "", "she only eats fish and treats")
+	check(CatBowlSpot.cat_wants("minnow", 3, 4, 2.0) and not CatBowlSpot.cat_wants("minnow", 4, 4, 2.0), "bowl: one meal a day")
+	check(not CatBowlSpot.cat_wants("", 3, 4, 2.0) and not CatBowlSpot.cat_wants("minnow", 3, 4, CatBowlSpot.REACH + 1.0), "bowl: empty or too far, she stays put")
+	var st := HearthCat.bowl_stand(Vector3(2, 0, 0), Vector3(0, 0, 0))
+	check(absf(st.x - (2.0 - 0.32)) < 0.01 and absf(st.z) < 0.01, "she stands on her rug's side of the bowl")
+	check(BuildWorld.PIECES.has("cat_bowl") and BuildWorld.is_furniture("cat_bowl") and BuildWorld.PIECE_ORDER.has("cat_bowl"), "Cat Bowl is a furniture build piece")
+	var bowl_ok := false
+	for rcp in GameState.RECIPES:
+		if rcp["id"] == "cat_bowl":
+			bowl_ok = int(rcp["out"]["cat_bowl"]) == 1
+	check(bowl_ok and GameState.ITEMS.has("cat_bowl") and BookRules.chapter_of(BookRules.recipe_for("cat_bowl")) == "Build", "Cat Bowl recipe in the Build chapter")
+	# A real bowl and a real cat: fill it, she walks over and eats while you are elsewhere.
+	var autoload: GameState = root.get_node("Game")
+	autoload.inventory.clear()
+	autoload.add_item("cat_treat", 1)
+	autoload.cat_fed_day = -1
+	autoload.cat_food = ""
+	var host := Node3D.new()
+	root.add_child(host)
+	var bowl := CatBowlSpot.new()
+	bowl.entry = {"id": "cat_bowl"}
+	host.add_child(bowl)
+	bowl.global_position = Vector3(2.5, 0, 0)
+	check(bowl.get_prompt(autoload).find("Kipper") >= 0, "bowl prompt offers the treat")
+	bowl.interact(autoload)
+	check(bowl.food == "cat_treat" and autoload.count("cat_treat") == 0 and str(bowl.entry.get("f", "")) == "cat_treat", "treat tipped in and saved on the entry")
+	var cat := HearthCat.new()
+	host.add_child(cat)
+	cat._look_for_bowl(autoload, 2.0)
+	check(cat._bowl == bowl, "the cat notices the full bowl")
+	for i in 120:
+		cat._walk(0.05, null)
+		if cat.eat_t > 0.0:
+			break
+	check(cat.eat_t > 0.0 and bowl.food == "" and autoload.cat_fed_day == autoload.day and autoload.cat_food == "cat_treat", "she trots over and eats from the bowl")
+	check(not bowl.entry.has("f"), "empty bowl saved empty")
+	check(cat.global_position.distance_to(bowl.global_position) < 0.5, "she ate at the bowl")
+	cat.global_position = Vector3(0, 0, 3)
+	cat.set_home(cat.global_position)
+	check(cat.home() == Vector3(0, 0, 3), "home follows the rug she was moved onto")
+	cat._bowl_look = 0.0
+	autoload.add_item("minnow", 1)
+	bowl.interact(autoload)
+	cat.eat_t = 0.0
+	cat._look_for_bowl(autoload, 2.0)
+	check(cat._bowl == null and bowl.food == "minnow", "already fed today: the bowl waits for tomorrow")
+	host.free()
+	autoload.inventory.clear()
+	# Leaf scoop into compost
+	check(LeafLitter.compost_yield(160, 0.0, false) > LeafLitter.compost_yield(40, 0.0, false), "a bigger crown makes more compost")
+	check(LeafLitter.compost_yield(160, LeafLitter.LIFE, false) < LeafLitter.compost_yield(160, 0.0, false), "brown old leaves make less")
+	check(LeafLitter.compost_yield(10, 999.0, false) == 1 and LeafLitter.compost_yield(10, 0.0, true) == 2, "always at least one, the Shovel adds one")
+	var lhost := Node3D.new()
+	root.add_child(lhost)
+	var lit := LeafLitter.spawn(lhost, Vector3(5, 0, 5), Vector3(1, 0, 0), 4.0)
+	var scoop: LitterScoop = null
+	for ch in lit.get_children():
+		if ch is LitterScoop:
+			scoop = ch
+	check(scoop != null and scoop.get_prompt(autoload).find("compost") >= 0, "litter offers a scoop")
+	lit.start_gather(Vector3(7, 0, 5), false)
+	check(lit.gathering() and scoop.get_prompt(autoload) == "", "sweeping in; no second scoop")
+	var before := lhost.get_child_count()
+	for i in 4:
+		if is_instance_valid(lit) and not lit.is_queued_for_deletion():
+			lit._process(0.4)
+	var compost := 0
+	for ch in lhost.get_children():
+		if ch is WoodLog and ch.item_id == "compost":
+			compost += 1
+	check(compost == LeafLitter.compost_yield(LeafLitter.leaf_count(4.0), 1.6, false) and lit.is_queued_for_deletion(), "leaves heap up and pop out as compost pick-ups")
 	lhost.free()
 	return true

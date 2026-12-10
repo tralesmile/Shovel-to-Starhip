@@ -38,6 +38,8 @@ var walking := false
 var eat_t := 0.0
 var _nom_t := 0.0
 var _gift_day := -999   ## the day the gift check last ran
+var _bowl: CatBowlSpot = null   ## a filled Cat Bowl she is heading for
+var _bowl_look := 0.0
 
 
 ## Pure (tested): she lives where a lit fire has a rug within reach.
@@ -110,6 +112,15 @@ static func gift_for(food: String, roll: float) -> String:
 	return table[clampi(int(clampf(roll, 0.0, 0.999) * table.size()), 0, table.size() - 1)]
 
 
+## Pure (tested): where she stands to eat from a bowl: just on her rug's side of it.
+static func bowl_stand(bowl: Vector3, home: Vector3) -> Vector3:
+	var off := home - bowl
+	off.y = 0.0
+	if off.length() < 0.01:
+		off = Vector3.BACK
+	return bowl + off.normalized() * 0.32
+
+
 ## Pure (tested): pace of her walk, a trot while the farmer is moving off, a stroll near home.
 static func walk_speed(dist_to_target: float) -> float:
 	return clampf(0.6 + dist_to_target * 0.8, 0.6, 2.6)
@@ -119,6 +130,15 @@ func _ready() -> void:
 	_home = global_position
 	interact_radius = 1.3
 	_build()
+
+
+## Her rug spot (the place she curls up, follows you from and walks home to).
+func set_home(at: Vector3) -> void:
+	_home = at
+
+
+func home() -> Vector3:
+	return _home
 
 
 func get_prompt(game: GameState) -> String:
@@ -228,6 +248,7 @@ func _process(delta: float) -> void:
 	var g := get_node_or_null("/root/Game") as GameState
 	if g != null and g.day != _gift_day:
 		_deliver_gift()
+	_look_for_bowl(g, delta)
 	if eat_t > 0.0:
 		eat_t -= delta
 		mode_t = 0.0
@@ -249,7 +270,55 @@ func _process(delta: float) -> void:
 	pose(delta, d, pl)
 
 
+## Once a second: is there a filled bowl near her rug and has she not eaten today? Off she goes.
+func _look_for_bowl(g: GameState, delta: float) -> void:
+	if _bowl != null and (not is_instance_valid(_bowl) or _bowl.food == ""):
+		_bowl = null
+	_bowl_look -= delta
+	if g == null or _bowl != null or eat_t > 0.0 or _bowl_look > 0.0 or not is_inside_tree():
+		return
+	_bowl_look = 1.0
+	for n in get_tree().get_nodes_in_group("cat_bowl"):
+		var b := n as CatBowlSpot
+		if b != null and CatBowlSpot.cat_wants(b.food, g.cat_fed_day, g.day, b.global_position.distance_to(_home)):
+			_bowl = b
+			mode = Mode.SITTING
+			mode_t = 0.0
+			FX.float_text(self, global_position + Vector3(0, 0.8, 0), "mrrow?", Color(1.0, 0.9, 0.7))
+			Sfx.play_on(self, "blip", 1.9)
+			return
+
+
+## At the bowl: she eats it as if you had fed her by hand (one meal a day, present tomorrow).
+func _eat_from_bowl() -> void:
+	var g := get_node_or_null("/root/Game") as GameState
+	var food := _bowl.eaten()
+	_bowl = null
+	if g == null or food == "":
+		return
+	g.cat_fed_day = g.day
+	g.cat_food = food
+	eat_t = EAT_SECS
+	_nom_t = 0.0
+	Sfx.play_on(self, "pickup", 0.7)
+
+
 func _walk(delta: float, pl: Node3D) -> void:
+	if _bowl != null and eat_t <= 0.0:
+		var spot := bowl_stand(_bowl.global_position, _home)
+		var dvb := spot - global_position
+		dvb.y = 0.0
+		mode_t = 0.0
+		if dvb.length() < 0.06:
+			walking = false
+			var face := _bowl.global_position - global_position
+			rotation.y = atan2(face.x, face.z)
+			_eat_from_bowl()
+			return
+		walking = true
+		global_position += dvb.normalized() * minf(walk_speed(dvb.length()) * delta, dvb.length())
+		rotation.y = lerp_angle(rotation.y, atan2(dvb.x, dvb.z), 1.0 - exp(-8.0 * delta))
+		return
 	if eat_t > 0.0 or mode == Mode.CURLED or mode == Mode.STRETCH or pl == null:
 		walking = false
 		return

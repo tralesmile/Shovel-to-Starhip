@@ -403,6 +403,7 @@ func _house_cats() -> void:
 			add_child(cat)
 			cat.global_position = (rug as Node3D).global_position + Vector3(0.15, 0.12, 0.0)
 			cat.rotation.y = 0.6
+			cat.set_home(cat.global_position)   # she was added before being moved onto the rug
 			cats[key] = cat
 		elif not want and cat != null:
 			if is_instance_valid(cat):
