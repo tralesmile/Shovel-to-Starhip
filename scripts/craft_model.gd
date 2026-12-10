@@ -47,7 +47,7 @@ static func family(id: String) -> String:
 		return "coil"
 	if id in ["umbrella", "raft_sail"]:
 		return "canopy"
-	if id in ["rocket_plate", "rocket_booster", "turbo_engine", "bull_bar", "cart_spring", "cart_scoop", "cart_rails", "boot_meter", "miner_helmet", "repair_kit"]:
+	if id in ["rocket_plate", "rocket_booster", "turbo_engine", "bull_bar", "spring_hitch", "cart_spring", "cart_scoop", "cart_rails", "boot_meter", "miner_helmet", "repair_kit"]:
 		return "metal"
 	return "parcel"
 
@@ -233,6 +233,11 @@ static func _build_metal(root: Node3D, id: String) -> void:
 				_add(root, Art.cylinder(0.045, 0.045, 0.5, c), Vector3(x, 0, 0))
 			for y in [-0.16, 0.18]:
 				_add(root, Art.cylinder(0.05, 0.05, 0.9, c), Vector3(0, y, 0), Vector3(0, 0, PI * 0.5))
+		"spring_hitch":
+			_add(root, Art.box(Vector3(0.14, 0.12, 0.8), IRON.darkened(0.3)), Vector3(0, -0.05, -0.1))
+			for k in 5:
+				_add(root, _ring(0.13, 0.03, Color(0.86, 0.3, 0.16)), Vector3(0, 0.0, 0.05 + k * 0.07), Vector3(PI * 0.5 + 0.12 * (1 if k % 2 == 0 else -1), 0, 0))
+			_add(root, Art.cylinder(0.09, 0.09, 0.14, IRON.lightened(0.2), 12), Vector3(0, 0.1, 0.42))
 		"cart_spring":
 			for k in 6:
 				_add(root, _ring(0.22, 0.035, IRON.lightened(0.3)), Vector3(0, -0.26 + k * 0.1, 0), Vector3(0, 0, 0.08 * (1 if k % 2 == 0 else -1)))

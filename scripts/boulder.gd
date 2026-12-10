@@ -35,6 +35,11 @@ var _puff := 0.0
 var _strain := 0.0
 var _rut_from := Vector3.INF
 var _done := false
+var tow_car: Car = null    ## run 96: chained to the back of the car
+var _tow_rope := TowRules.ROPE
+var _tow_slack := 0.0
+var _tow_taut := false
+var _tow_line: TowLine
 
 
 ## The E target that rides along with the boulder (stays upright while the rock tumbles).
@@ -42,11 +47,24 @@ class Spot extends Interactable:
 	var rock: Boulder
 
 	func get_prompt(g: GameState) -> String:
+		if rock.tow_car != null:
+			return "[E] Unhook the Tow Chain.  Tow it into Gran's Rock Muncher"
+		if g.current_tool != GameState.Tool.PICKAXE and g.count("tow_chain") > 0 and TowLine.free_car(rock, rock.global_position) != null:
+			return "[E] Chain the %s to your car, then drive (it rolls along behind)" % Boulder.KINDS[rock.kind]["label"]
 		if g.current_tool == GameState.Tool.PICKAXE:
 			return "[E] Crack the %s by hand (%d/%d)  -  the Rock Muncher gets much more" % [Boulder.KINDS[rock.kind]["label"], rock.hand_hits, Boulder.HAND_HITS]
 		return "[E] Heave!  Or just walk into the %s to roll it" % Boulder.KINDS[rock.kind]["label"]
 
 	func interact(g: GameState) -> void:
+		if rock.tow_car != null:
+			rock.unhook_car()
+			g.say("Chain off. The boulder rolls to a stop.")
+			return
+		if g.current_tool != GameState.Tool.PICKAXE and g.count("tow_chain") > 0:
+			var c := TowLine.free_car(rock, rock.global_position)
+			if c != null and rock.hook_car(c):
+				g.say("Clink. One boulder on a lead. It will follow you anywhere, eventually.")
+				return
 		if g.current_tool == GameState.Tool.PICKAXE:
 			rock.crack_by_hand(g)
 		else:
@@ -208,8 +226,87 @@ func _build_visual() -> void:
 		_visual.add_child(knob)
 
 
+# ---------------------------------------------------------------- towing (run 96)
+
+func hook_car(c: Car) -> bool:
+	if c == null or captured or _done or tow_car != null:
+		return false
+	tow_car = c
+	var h := c.hitch_pos()
+	_tow_rope = maxf(TowRules.ROPE, Vector2(h.x - global_position.x, h.z - global_position.z).length())
+	_tow_slack = 1.0
+	_tow_taut = false
+	sleeping = false
+	TowLine.attach(c, self, self, TowRules.tow_top("boulder", 1, c.has_part("spring_hitch")))
+	if _tow_line == null:
+		_tow_line = TowLine.new()
+		add_child(_tow_line)
+	return true
+
+
+func unhook_car() -> void:
+	if tow_car == null:
+		return
+	TowLine.detach(tow_car, self, self)
+	tow_car = null
+	if _tow_line != null:
+		_tow_line.visible = false
+
+
+## The chain hauls the boulder in once it is tight; it rolls along behind, spinning to match.
+func _tow_tick(delta: float) -> void:
+	if not is_instance_valid(tow_car) or tow_car.towing != self:
+		if is_instance_valid(tow_car):
+			TowLine.detach(tow_car, self, self)
+		tow_car = null   # the car went away (or took another load): just drop the chain
+		if _tow_line != null:
+			_tow_line.visible = false
+		return
+	sleeping = false
+	var spring := tow_car.has_part("spring_hitch")
+	_tow_rope = move_toward(_tow_rope, TowRules.ROPE, 1.2 * delta)
+	var h := tow_car.hitch_pos()
+	var r := TowRules.roll_step(global_position, linear_velocity, h, tow_car.velocity, _tow_rope)
+	_tow_taut = r["stretch"] > 0.0
+	if TowRules.pops(r["stretch"], spring):
+		var c := tow_car
+		unhook_car()
+		c.yank(6.0 * (0.5 if spring else 1.0))
+		if is_inside_tree():
+			Sfx.play_on(self, "boing", 0.6)
+		if game != null:
+			game.say("PING! The boulder would not come and the hook flew off. Chain it again.")
+		return
+	var j: float = r["jerk"] if _tow_slack >= TowRules.SLACK_TIME else 0.0
+	_tow_slack = 0.0 if _tow_taut else _tow_slack + delta
+	var v: Vector3 = r["vel"]
+	linear_velocity = v
+	var roll := Vector3(v.z, 0.0, -v.x) / RADIUS
+	angular_velocity = angular_velocity.lerp(roll, minf(1.0, 10.0 * delta))
+	if j > TowRules.JERK_FREE:
+		tow_car.yank(TowRules.felt(j, spring))
+		linear_velocity.y += minf(3.0, j * 0.25)
+		_strain = 0.3
+		if is_inside_tree():
+			Sfx.play_on(self, "clang", clampf(1.2 - j * 0.03, 0.8, 1.2))
+			FX.burst(self, global_position + Vector3(0, -RADIUS + 0.1, 0), Color(0.75, 0.65, 0.48), int(clampf(j * 1.5, 4.0, 16.0)), 0.16, 2.4, -2.0, "sphere", 85.0)
+		if game != null:
+			game.shake.emit(clampf(j * 0.03, 0.05, 0.3))
+
+
+func _process(delta: float) -> void:
+	if tow_car != null and is_instance_valid(tow_car) and _tow_line != null:
+		var b := global_position
+		var floor_y := b.y - RADIUS + 0.06
+		var to_car := tow_car.hitch_pos() - b
+		to_car.y = 0.0
+		b += to_car.normalized() * RADIUS * 0.85 if to_car.length() > 0.01 else Vector3.ZERO
+		_tow_line.draw(tow_car.hitch_pos(), b, _tow_rope, floor_y, _tow_taut, delta)
+
+
 ## The crusher takes it: no physics, no prompt.
 func capture() -> void:
+	unhook_car()
 	captured = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true
@@ -330,7 +427,10 @@ func _physics_process(delta: float) -> void:
 		_spot.global_position = global_position + Vector3(0, -RADIUS, 0)
 	if captured or _done:
 		return
+	if tow_car != null:
+		_tow_tick(delta)
 	if game != null and GiantBall.lost(global_position, Terrain.is_water(global_position.x, global_position.z)):
+		unhook_car()
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
 		global_position = home

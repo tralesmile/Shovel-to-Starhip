@@ -57,6 +57,7 @@ var _lamps: Array[SpotLight3D] = []
 var _dust: CPUParticles3D
 var parts: Array = []            ## installed upgrade ids (see PARTS)
 var tow_drag: float = 1.0        ## below 1 while something heavy is chained on the back
+var towing: Node = null          ## run 96: what the Tow Chain is hooked to (trunk, boulder, strongbox)
 var boost: float = 1.0           ## rocket booster fuel 0..1
 var boosting: bool = false
 var _flame: CPUParticles3D
@@ -69,6 +70,7 @@ const PARTS := {
 	"rocket_booster": {"name": "Rocket Booster", "boost": 1.5},
 	"bull_bar": {"name": "Bull Bar"},       ## crashes dent far less, props fly further
 	"drift_tyres": {"name": "Drift Tyres"},  ## longer slides, faster turbo charge
+	"spring_hitch": {"name": "Spring Hitch"},  ## run 96: soaks up Tow Chain yanks, holds on through snags
 }
 const BOOST_DRAIN := 0.4
 const BOOST_RECHARGE := 0.18
@@ -445,6 +447,30 @@ func _show_part(id: String) -> void:
 					m.position = Vector3(side * 0.15, 0, 0)
 					m.rotation.x = ang
 					spin.add_child(m)
+		"spring_hitch":
+			# A tow bar under the back bumper with a fat coil spring and a ball on the end.
+			mat.albedo_color = Color(0.3, 0.31, 0.34)
+			mat.metallic = 0.8
+			mat.roughness = 0.4
+			var bar := MeshInstance3D.new()
+			var bbm := BoxMesh.new(); bbm.size = Vector3(0.16, 0.12, 0.55)
+			bar.mesh = bbm; bar.material_override = mat; bar.position = Vector3(0, 0.45, -2.25)
+			root.add_child(bar)
+			var coil_mat := StandardMaterial3D.new()
+			coil_mat.albedo_color = Color(0.86, 0.3, 0.16)
+			coil_mat.metallic = 0.5
+			coil_mat.roughness = 0.35
+			for k in 5:
+				var ring := MeshInstance3D.new()
+				var tm := TorusMesh.new(); tm.inner_radius = 0.07; tm.outer_radius = 0.11; tm.rings = 10; tm.ring_segments = 5
+				ring.mesh = tm; ring.material_override = coil_mat
+				ring.rotation.x = PI * 0.5 + (0.12 if k % 2 == 0 else -0.12)
+				ring.position = Vector3(0, 0.45, -2.08 - k * 0.07)
+				root.add_child(ring)
+			var ball := MeshInstance3D.new()
+			var sm := SphereMesh.new(); sm.radius = 0.09; sm.height = 0.18
+			ball.mesh = sm; ball.material_override = mat; ball.position = Vector3(0, 0.58, -2.5)
+			root.add_child(ball)
 		"rocket_booster":
 			mat.albedo_color = Color(0.7, 0.72, 0.8)
 			mat.metallic = 0.6
@@ -599,6 +625,12 @@ func release_drift() -> int:
 		Sfx.play_on(self, "turbo", 1.0 if tier == 1 else 1.3)
 		return tier
 	return 0
+
+
+## Run 96: where the Tow Chain hooks on, behind the back bumper.
+func hitch_pos() -> Vector3:
+	var fwd := Vector3(sin(heading), 0, cos(heading))
+	return global_position - fwd * 2.0 + Vector3(0, 0.45, 0)
 
 
 ## The chain snapped tight: the back end dips and a little speed is stolen.

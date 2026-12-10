@@ -128,6 +128,8 @@ func _near_car() -> Car:
 	var c := get_tree().get_first_node_in_group("car") as Car
 	if c == null or c.global_position.distance_to(box.global_position) > HOOK_REACH:
 		return null
+	if c.towing != null and c.towing != self:   # run 96: already towing a trunk or a boulder
+		return null
 	return c
 
 
@@ -203,6 +205,7 @@ func hook(to: Car) -> void:
 		return
 	stop_cracking()
 	car = to
+	car.towing = self
 	rope = maxf(StrongboxRules.ROPE, _flat_dist(hitch_pos(), box.global_position))
 	car.tow_drag = TOW_TOP
 	box.add_collision_exception_with(car)
@@ -215,6 +218,8 @@ func hook(to: Car) -> void:
 func unhook() -> void:
 	if car != null and is_instance_valid(car):
 		car.tow_drag = 1.0
+		if car.towing == self:
+			car.towing = null
 		box.remove_collision_exception_with(car)
 		car.remove_collision_exception_with(box)
 	car = null
@@ -652,10 +657,9 @@ func _build_extras() -> void:
 	link.outer_radius = 0.095
 	link.rings = 10
 	link.ring_segments = 5
-	var lm := StandardMaterial3D.new()
-	lm.albedo_color = Color(0.62, 0.64, 0.7)
-	lm.metallic = 0.8
-	lm.roughness = 0.35
+	var lm := ShaderMaterial.new()   # run 96: the same forged links as every Tow Chain
+	lm.shader = TowLine.SHADER
+	lm.set_shader_parameter("rustiness", 0.3)
 	link.material = lm
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

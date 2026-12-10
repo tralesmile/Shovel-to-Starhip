@@ -37,6 +37,13 @@ var _rut_from := Vector3.INF
 var _tracks: SkidMarks
 var _scrape: AudioStreamPlayer
 var _mats: Array[ShaderMaterial] = []
+var tow_car: Car = null      ## run 96: chained to the back of the car
+var _tow_head := Vector2.ZERO
+var _tow_rope := TowRules.ROPE
+var _tow_slack := 0.0
+var _tow_taut := false
+var _tow_line: TowLine
+var _tow_hop := 0.0           ## the chained end leaps up on a yank and settles
 
 
 # ---------------------------------------------------------------- pure helpers (tested)
@@ -153,13 +160,7 @@ func _haul_tick(delta: float) -> void:
 	var tail_y := Terrain.height_at(_tail.x, _tail.y) + RADIUS + 0.03
 	var want := Vector3(centre.x, (head_y + tail_y) * 0.5, centre.y)
 	var along := Vector3(-dir.x * length, head_y - tail_y, -dir.y * length).normalized() * grab_sign
-	var gap := want - body.global_position
-	body.linear_velocity = (gap * 16.0).limit_length(11.0)
-	var q := (tilt_basis(along) * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
-	var angle := q.get_angle()
-	if angle > PI:
-		angle -= TAU
-	body.angular_velocity = (q.get_axis() * angle * 12.0).limit_length(10.0) if absf(angle) > 0.005 else Vector3.ZERO
+	var gap := _steer_to(want, along)
 	# Caught on a tree or a wall?
 	var flat_gap := Vector2(gap.x, gap.z).length()
 	_snag = _snag + delta if flat_gap > SNAG_GAP and _grab_age > GRAB_GRACE else 0.0
@@ -173,6 +174,18 @@ func _haul_tick(delta: float) -> void:
 			game.say("SNAG! The trunk caught on something. Grab it again and swing wide.")
 		return
 	_drag_effects(delta)
+
+
+## Drive the body towards a centre and lie-along direction. Returns the gap still to close.
+func _steer_to(want: Vector3, along: Vector3) -> Vector3:
+	var gap := want - body.global_position
+	body.linear_velocity = (gap * 16.0).limit_length(16.0 if tow_car != null else 11.0)
+	var q := (tilt_basis(along) * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var angle := q.get_angle()
+	if angle > PI:
+		angle -= TAU
+	body.angular_velocity = (q.get_axis() * angle * 12.0).limit_length(10.0) if absf(angle) > 0.005 else Vector3.ZERO
+	return gap
 
 
 ## Furrow, dirt puffs and a scraping rumble from the end on the ground.
@@ -212,10 +225,127 @@ func _stop_scrape() -> void:
 		_scrape.stop()
 
 
+# ---------------------------------------------------------------- towing (run 96)
+
+## Chain the nearer end to the car's hitch. The trunk skids along on its far end behind it.
+func hook_car(c: Car) -> bool:
+	if c == null or captured != null or hauler != null or tow_car != null or sections <= 0:
+		return false
+	tow_car = c
+	grab_sign = nearer_end(body.global_position, axis(), c.global_position)
+	var near := end_point(grab_sign)
+	var far := end_point(-grab_sign)
+	_tow_head = Vector2(near.x, near.z)
+	_tail = Vector2(far.x, far.z)
+	var h := c.hitch_pos()
+	_tow_rope = maxf(TowRules.ROPE, Vector2(h.x - near.x, h.z - near.z).length())
+	_tow_slack = 1.0
+	_tow_taut = false
+	_snag = 0.0
+	_grab_age = 0.0
+	_rut_from = Vector3.INF
+	body.sleeping = false
+	body.gravity_scale = 0.0
+	TowLine.attach(c, self, body, TowRules.tow_top("trunk", sections, c.has_part("spring_hitch")))
+	if _tow_line == null:
+		_tow_line = TowLine.new()
+		add_child(_tow_line)
+	if is_inside_tree():
+		FX.burst(self, near, Color(0.74, 0.64, 0.48), 8, 0.12, 1.4, -1.5, "sphere", 85.0)
+	return true
+
+
+func unhook_car() -> void:
+	if tow_car == null:
+		return
+	TowLine.detach(tow_car, self, body)
+	tow_car = null
+	body.gravity_scale = 1.0
+	body.linear_velocity *= 0.35
+	body.angular_velocity *= 0.3
+	_stop_scrape()
+	if _tow_line != null:
+		_tow_line.visible = false
+
+
+func _tow_tick(delta: float) -> void:
+	if not is_instance_valid(tow_car) or tow_car.towing != self:
+		if is_instance_valid(tow_car):
+			TowLine.detach(tow_car, self, body)
+		tow_car = null   # the car went away (or took another load): just drop the chain
+		if _tow_line != null:
+			_tow_line.visible = false
+		body.gravity_scale = 1.0
+		_stop_scrape()
+		return
+	_grab_age += delta
+	body.sleeping = false
+	var spring := tow_car.has_part("spring_hitch")
+	var h3 := tow_car.hitch_pos()
+	var hitch := Vector2(h3.x, h3.z)
+	_tow_rope = move_toward(_tow_rope, TowRules.ROPE, 1.2 * delta)   # winds in to its proper length
+	var step := TowRules.head_step(_tow_head, hitch, _tow_rope)
+	_tow_head = step["head"]
+	_tow_taut = step["taut"]
+	var j := TowRules.jerk(step["pulled"], delta, _tow_slack)
+	_tow_slack = 0.0 if step["pulled"] > 0.0 else _tow_slack + delta
+	if j > TowRules.JERK_FREE:
+		_tow_yank(TowRules.felt(j, spring), j)
+	var length := sections * SECTION
+	var fwd := Vector2(sin(tow_car.heading), cos(tow_car.heading))
+	var pose := haul_pose(_tow_head, _tail, length, -fwd)
+	_tail = pose["tail"]
+	var centre: Vector2 = pose["centre"]
+	var dir: Vector2 = pose["dir"]
+	var speed := Vector2(body.linear_velocity.x, body.linear_velocity.z).length()
+	_tow_hop = move_toward(_tow_hop, 0.0, 2.2 * delta)
+	var head_y := Terrain.height_at(_tow_head.x, _tow_head.y) + RADIUS + TowRules.head_lift(_tow_taut, speed, Time.get_ticks_msec() * 0.001) + _tow_hop
+	var tail_y := Terrain.height_at(_tail.x, _tail.y) + RADIUS + 0.03
+	var want := Vector3(centre.x, (head_y + tail_y) * 0.5, centre.y)
+	var along := Vector3(-dir.x * length, head_y - tail_y, -dir.y * length).normalized() * grab_sign
+	var gap := _steer_to(want, along)
+	var flat_gap := Vector2(gap.x, gap.z).length()
+	_snag = _snag + delta if flat_gap > TowRules.SNAG_GAP and _grab_age > GRAB_GRACE else 0.0
+	if _snag > TowRules.snag_limit(spring) or flat_gap > 5.0:
+		var c := tow_car
+		unhook_car()
+		c.yank(8.0 * (0.5 if spring else 1.0))
+		Sfx.play_on(self, "boing", 0.6)
+		if game != null:
+			game.say("PING! The trunk snagged and the hook flew off. Back up and chain it again." + ("" if spring else "  (A Spring Hitch holds on longer.)"))
+			game.shake.emit(0.35)
+		return
+	_drag_effects(delta)
+
+
+## The chain snapped tight: the trunk lurches, bounces, sheds bark dust; the car dips.
+func _tow_yank(felt: float, raw: float) -> void:
+	tow_car.yank(felt)
+	_tow_hop = maxf(_tow_hop, minf(0.55, raw * 0.045))
+	if not is_inside_tree():
+		return
+	Sfx.play_on(self, "clang", clampf(1.25 - raw * 0.03, 0.8, 1.2))
+	if raw > 6.0:
+		Sfx.play_on(self, "thud", 0.7)
+	FX.burst(self, end_point(grab_sign), Color(0.62, 0.5, 0.34), int(clampf(raw * 1.5, 4.0, 18.0)), 0.1, 2.2, -4.0, "box", 110.0)
+	if game != null:
+		game.shake.emit(clampf(raw * 0.03, 0.05, 0.3))
+	_visual.scale = Vector3(1.08, 0.92, 1.0)
+	var tw := _visual.create_tween()
+	tw.tween_property(_visual, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _process(delta: float) -> void:
+	if tow_car != null and is_instance_valid(tow_car) and _tow_line != null and body != null:
+		var b := end_point(grab_sign)
+		_tow_line.draw(tow_car.hitch_pos(), b, _tow_rope, Terrain.height_at(b.x, b.z) + 0.06, _tow_taut, delta)
+
+
 # ---------------------------------------------------------------- on the sawmill
 
 ## The sawmill takes it: no physics, no prompt, no more dragging.
 func capture(by: Node3D) -> void:
+	unhook_car()
 	if hauler != null:
 		if hauler.has_method("release_trunk"):
 			hauler.release_trunk()
@@ -359,6 +489,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if hauler != null:
 		_haul_tick(delta)
+	elif tow_car != null:
+		_tow_tick(delta)
 	var at := body.global_position
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl != null:
@@ -370,6 +502,10 @@ func _physics_process(delta: float) -> void:
 
 
 func get_prompt(g: GameState) -> String:
+	if tow_car != null:
+		return "[E] Unhook the Tow Chain.  Tow it up the ramp of Gran's Sawmill (west of the Rockfall)"
+	if g.current_tool != GameState.Tool.AXE and g.count("tow_chain") > 0 and hauler == null and TowLine.free_car(self, body.global_position) != null:
+		return "[E] Chain the trunk to your car (%d logs long), then drive.  Park further off to drag it by hand." % sections
 	if hauler != null:
 		return "[E] Let go.  Drag it to the ramp of Gran's Sawmill (west of the Rockfall)"
 	if g.current_tool == GameState.Tool.AXE:
@@ -381,6 +517,15 @@ func interact(g: GameState) -> void:
 	if sections <= 0:
 		return
 	game = g
+	if tow_car != null:
+		unhook_car()
+		g.say("Chain off. The trunk thumps down where it is.")
+		return
+	if g.current_tool != GameState.Tool.AXE and g.count("tow_chain") > 0 and hauler == null:
+		var c := TowLine.free_car(self, body.global_position)
+		if c != null and hook_car(c):
+			g.say("Clink. Chained to the bumper. Drive off gently, or don't.")
+			return
 	if g.current_tool != GameState.Tool.AXE:
 		var pl := get_tree().get_first_node_in_group("player") if is_inside_tree() else null
 		if pl != null and pl.has_method("grab_trunk"):

@@ -1,0 +1,89 @@
+class_name TowRules
+extends RefCounted
+## Pure maths for towing heavy things behind the car on the Tow Chain (run 96): felled trunks
+## that skid along on one end, and boulders that roll. Snowrunner/Valheim-style: the chain hangs
+## slack until the car pulls it tight, then the load is yanked into motion with a clank and the
+## car's back end dips. Snag the load on a tree and the hook pings off. A Spring Hitch (car part)
+## soaks up the yanks and keeps hold through a snag. No scene state here, so it is all unit tested.
+
+const HOOK_REACH := 7.0       ## the car must be parked this close to hook up
+const ROPE := 3.2             ## slack chain from the hitch to the load
+const JERK_FREE := 2.5        ## gentler take-ups than this make no clank
+const JERK_CAP := 14.0
+const SLACK_TIME := 0.18      ## slack this long and the next take-up counts as a yank
+const SNAG_GAP := 1.6         ## a trunk this far from where the chain wants it is caught on something...
+const SNAG_TIME := 0.5        ## ...for this long and the hook pops off
+const SPRING_SNAG_TIME := 1.6 ## the Spring Hitch holds on through a snag for longer
+const PULL := 4.0             ## how hard a stretched chain hauls a rolling boulder in
+const SNAP_AT := 4.5          ## a boulder this far past the chain's length pops the hook
+const SPRING_SOFTEN := 0.45   ## the Spring Hitch passes on this much of every yank
+const LIFT := 0.12            ## the chained end of a trunk rides this high off the ground
+const LIFT_TAUT := 0.14       ## and this much more while the chain is pulling
+
+
+## One step of the chained end of a trunk: it stays where it is while the chain is slack and is
+## dragged along behind the hitch once the chain is tight. Returns {head, taut, pulled}: `pulled`
+## is how far the chain dragged it this step.
+static func head_step(head: Vector2, hitch: Vector2, rope: float) -> Dictionary:
+	var d := head - hitch
+	var dist := d.length()
+	if dist <= rope or dist < 0.001:
+		return {"head": head, "taut": dist >= rope - 0.05, "pulled": 0.0}
+	return {"head": hitch + d / dist * rope, "taut": true, "pulled": dist - rope}
+
+
+## How hard the chain snapped tight: only a take-up after slack counts (m/s of sudden speed).
+static func jerk(pulled: float, delta: float, slack_for: float) -> float:
+	if pulled <= 0.0 or delta <= 0.0 or slack_for < SLACK_TIME:
+		return 0.0
+	return minf(JERK_CAP, pulled / delta)
+
+
+## What the car feels of a yank.
+static func felt(j: float, spring: bool) -> float:
+	return j * (SPRING_SOFTEN if spring else 1.0)
+
+
+## The car's top speed (as a fraction) with this load on the back.
+static func tow_top(kind: String, sections: int, spring: bool) -> float:
+	var top := 0.8
+	if kind == "trunk":
+		top = 0.95 - 0.07 * float(clampi(sections, 1, 5))
+	elif kind == "boulder":
+		top = 0.78
+	if spring:
+		top += 0.06
+	return clampf(top, 0.5, 0.95)
+
+
+## How long a trunk may stay caught before the hook gives.
+static func snag_limit(spring: bool) -> float:
+	return SPRING_SNAG_TIME if spring else SNAG_TIME
+
+
+## One step of a rolling boulder on the chain (no ground friction: it rolls). Returns
+## {vel, jerk, stretch}.
+static func roll_step(pos: Vector3, vel: Vector3, hitch: Vector3, hitch_vel: Vector3, rope: float) -> Dictionary:
+	var flat := Vector2(vel.x, vel.z)
+	var to := Vector2(hitch.x - pos.x, hitch.z - pos.z)
+	var d := to.length()
+	var j := 0.0
+	if d > rope and d > 0.001:
+		var n := to / d
+		var want := Vector2(hitch_vel.x, hitch_vel.z).dot(n) + (d - rope) * PULL
+		var have := flat.dot(n)
+		if have < want:
+			flat += n * (want - have)
+			j = want - have
+	return {"vel": Vector3(flat.x, vel.y, flat.y), "jerk": minf(JERK_CAP, j), "stretch": maxf(0.0, d - rope)}
+
+
+static func pops(stretch: float, spring: bool) -> bool:
+	return stretch > SNAP_AT * (1.6 if spring else 1.0)
+
+
+## How high the chained end of a trunk rides: a little higher while the chain hauls it, with a
+## skipping bounce that grows with speed (it hops over every tussock).
+static func head_lift(taut: bool, speed: float, t: float) -> float:
+	var bounce := absf(sin(t * 11.0)) * clampf(speed / 12.0, 0.0, 1.0) * 0.12
+	return LIFT + (LIFT_TAUT if taut else 0.0) + bounce

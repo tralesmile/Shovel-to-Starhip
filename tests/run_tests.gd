@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -10495,4 +10495,121 @@ func test_leaf_pile_and_compost_bin() -> bool:
 	check(mould == 4 and bin.mould == 0, "shovel out four Leaf Mould pick-ups")
 	host.free()
 	g.inventory.clear()
+	return true
+
+
+# ---------------------------------------------------------------- run 96: towing on the Tow Chain
+
+func test_tow_rules() -> bool:
+	var r := TowRules.head_step(Vector2(0, 0), Vector2(2, 0), 3.0)
+	check(r["head"] == Vector2.ZERO and r["pulled"] == 0.0 and not r["taut"], "a slack chain leaves the trunk where it is")
+	r = TowRules.head_step(Vector2(0, 0), Vector2(5, 0), 3.0)
+	check(r["head"].is_equal_approx(Vector2(2, 0)) and is_equal_approx(r["pulled"], 2.0) and r["taut"], "a tight chain drags the end to rope length")
+	check(TowRules.jerk(0.2, 1.0 / 60.0, 1.0) > TowRules.JERK_FREE, "taking up slack fast is a yank")
+	check(TowRules.jerk(0.2, 1.0 / 60.0, 0.0) == 0.0, "a chain already pulling does not yank")
+	check(TowRules.jerk(5.0, 1.0 / 60.0, 1.0) <= TowRules.JERK_CAP, "yanks are capped")
+	check(TowRules.felt(10.0, true) < TowRules.felt(10.0, false), "the Spring Hitch softens yanks")
+	check(TowRules.tow_top("trunk", 3, false) < TowRules.tow_top("trunk", 1, false), "longer trunks slow the car more")
+	check(TowRules.tow_top("trunk", 3, true) > TowRules.tow_top("trunk", 3, false) and TowRules.tow_top("boulder", 1, true) <= 0.95, "the Spring Hitch helps, within limits")
+	check(TowRules.snag_limit(true) > TowRules.snag_limit(false), "the Spring Hitch holds through snags longer")
+	var rs := TowRules.roll_step(Vector3.ZERO, Vector3.ZERO, Vector3(5, 0, 0), Vector3(4, 0, 0), 3.0)
+	check(rs["vel"].x > 4.0 and rs["jerk"] > 0.0 and is_equal_approx(rs["stretch"], 2.0), "a tight chain hauls a boulder along")
+	rs = TowRules.roll_step(Vector3.ZERO, Vector3(1, 0, 0), Vector3(2, 0, 0), Vector3(4, 0, 0), 3.0)
+	check(rs["vel"].x == 1.0 and rs["jerk"] == 0.0, "a slack chain lets the boulder roll on its own")
+	check(TowRules.pops(TowRules.SNAP_AT + 0.1, false) and not TowRules.pops(TowRules.SNAP_AT + 0.1, true), "a stuck boulder pops the hook, unless sprung")
+	check(TowRules.head_lift(true, 0.0, 0.0) > TowRules.head_lift(false, 0.0, 0.0), "a pulling chain lifts the end")
+	check(TowRules.head_lift(false, 12.0, 0.15) > TowRules.head_lift(false, 0.0, 0.15), "it skips over tussocks at speed")
+	check("spring_hitch" in BookRules.WHEELS, "the Spring Hitch is in the Wheels chapter")
+	check(Car.PARTS.has("spring_hitch") and _recipe_index_of("spring_hitch") >= 0, "the Spring Hitch is a craftable car part")
+	check(CraftModel.family("spring_hitch") == "metal" and CraftModel.build("spring_hitch").get_child_count() > 3, "it has a bench model")
+	return true
+
+
+func test_tow_trunk_and_boulder() -> bool:
+	var holder := Node3D.new()
+	root.add_child(holder)
+	var car := Car.new()
+	root.add_child(car)
+	car.setup()
+	car.heading = PI * 0.5   # facing +x, so the hitch is behind it at -x
+	var t := FelledTrunk.new()
+	t.setup(Vector3(0, 0, 0), Vector3(0, 0, 1), 3, game)
+	holder.add_child(t)
+	car.global_position = t.body.global_position + Vector3(4.0, 0, 0)
+	game.set_tool(GameState.Tool.HOE)
+	check(not t.get_prompt(game).contains("Chain"), "no chain, no hook-up")
+	game.add_item("tow_chain", 1)
+	check(t.get_prompt(game).contains("Chain the trunk"), "a parked car offers the chain")
+	t.interact(game)
+	check(t.tow_car == car and car.towing == t and car.tow_drag < 1.0 and t.get_prompt(game).contains("Unhook"), "chained: the car feels the weight")
+	var b := Boulder.new()
+	b.game = game
+	holder.add_child(b)
+	b.global_position = car.global_position + Vector3(0, 1, 2.0)
+	check(TowLine.free_car(b, b.global_position) == null, "one load at a time")
+	var start := t.body.global_position
+	var dt := 1.0 / 60.0
+	car.speed = 8.0
+	car.velocity = Vector3(8, 0, 0)
+	var yanked := false
+	for i in 90:
+		car.global_position += Vector3(8.0 * dt, 0, 0)
+		var before := car.speed
+		t._tow_tick(dt)
+		if car.speed < before:
+			yanked = true
+		t.body.global_position += t.body.linear_velocity * dt   # no physics server stepping here: integrate by hand
+	check(t.body.global_position.x > start.x + 3.0, "driving off drags the trunk")
+	check(yanked, "the chain going tight yanks the car")
+	check(t._tow_line != null and t._tow_line.multimesh.instance_count == TowLine.LINKS, "the chain is drawn")
+	t._process(dt)
+	check(t._tow_line.visible, "and shown")
+	t.interact(game)
+	check(t.tow_car == null and car.towing == null and car.tow_drag == 1.0 and t.body.gravity_scale == 1.0, "[E] unhooks it")
+	# Another load stolen the car (or it went away): the chain just drops.
+	t.hook_car(car)
+	t._process(dt)
+	car.towing = null
+	t._tow_tick(dt)
+	check(t.tow_car == null and not t._tow_line.visible and t.body.gravity_scale == 1.0, "a car that went away drops the chain")
+	car.tow_drag = 1.0
+	# Snag it: the trunk cannot follow, so the hook pops.
+	t.hook_car(car)
+	for i in 80:
+		car.global_position += Vector3(0.2, 0, 0)
+		t._tow_tick(dt)
+	check(t.tow_car == null and car.towing == null, "a snagged trunk pops the hook")
+	# The sawmill takes a towed trunk and drops the chain.
+	car.global_position = t.body.global_position + Vector3(4.0, 0, 0)
+	t.hook_car(car)
+	t.capture(holder)
+	check(t.tow_car == null and car.towing == null, "the sawmill unhooks it")
+	# A boulder rolls along behind.
+	b.global_position = car.global_position + Vector3(-4.0, 0.7, 0)
+	var spot := b._spot
+	check(spot.get_prompt(game).contains("Chain the"), "a boulder can be chained too")
+	spot.interact(game)
+	check(b.tow_car == car and car.towing == b, "boulder on the chain")
+	car.global_position += Vector3(4.0, 0, 0)
+	b._tow_tick(dt)
+	check(b.linear_velocity.x > 1.0 and b.angular_velocity.length() > 0.1, "the chain hauls it in, rolling")
+	car.install_part("spring_hitch")
+	check(car._part_nodes.has("spring_hitch"), "the Spring Hitch bolts on the back")
+	b.capture()
+	check(b.tow_car == null and car.towing == null and car.tow_drag == 1.0, "the Rock Muncher unhooks it")
+	# The strongbox will not take a car that is already towing.
+	var s := Strongbox.new()
+	s.game = game
+	root.add_child(s)
+	car.global_position = s.box.global_position + Vector3(3.0, 0, 0)
+	car.towing = b
+	check(s._near_car() == null, "the strongbox waits for a free car")
+	car.towing = null
+	s.hook(car)
+	check(car.towing == s, "the strongbox marks the car as towing")
+	s.unhook()
+	check(car.towing == null, "and clears it")
+	s.free()
+	holder.free()
+	car.free()
 	return true

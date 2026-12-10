@@ -98,6 +98,10 @@ func _run() -> void:
 		await _safe_shots(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=tw"):
+		await _tow_play(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=s2"):
 		await _safe_play(p)
 		get_tree().quit()
@@ -6064,3 +6068,76 @@ func _litter_shots(p: Player) -> void:
 			cam = _free_cam(bin.global_position + Vector3(-1.6, 1.6, 1.8), bin.global_position + Vector3(0, 0.6, 0), 55.0)
 			await _wait(40)
 			await _now("lf_bin.png")
+
+
+## Run 96: a felled trunk and a boulder on the Tow Chain behind the car, driven by script.
+func _tow_play(p: Player) -> void:
+	main.get_children().filter(func(n): return n is Hud)[0].set_help_visible(false)
+	Game.time_of_day = 0.4
+	Game.add_item("tow_chain", 1)
+	var at := Sawmill.SPOT + Vector3(16.0, 0.0, 5.0)
+	at.y = Terrain.height_at(at.x, at.z)
+	var t := FelledTrunk.new()
+	t.setup(at, Vector3(0, 0, 1), 3, Game)
+	main.add_child(t)
+	Game.car_owned = true
+	Game.car_pos = [at.x - 4.5, 0.0, at.z + 1.5, -PI * 0.5]
+	main._spawn_player_car()
+	await _wait(10)
+	var car := get_tree().get_first_node_in_group("car") as Car
+	car.install_part("spring_hitch")
+	await _wait(30)
+	print("hook trunk: ", t.hook_car(car), " car=", car.global_position, " trunk=", t.body.global_position)
+	var cam := _free_cam(at + Vector3(-1.0, 3.2, -6.5), at + Vector3(-2.5, 0.4, 1.0), 55.0)
+	await _wait(20)
+	await _now("tw_hooked.png")
+	p.enter_car(car)
+	Input.action_press("move_forward")
+	var time := 0.0
+	var shot := 0
+	while time < 5.0:
+		await get_tree().physics_frame
+		time += get_physics_process_delta_time()
+		var c := car.global_position
+		cam.global_position = c + Vector3(4.0, 7.5, -7.0)
+		cam.look_at(c + Vector3(4.0, 0.3, 0))
+		if (shot == 0 and time > 1.2) or (shot == 1 and time > 3.0):
+			print("t=%.1f car=%s v=%.1f trunk=%s towed=%s" % [time, c, car.speed, t.body.global_position, t.tow_car != null])
+			await _now("tw_drag%d.png" % shot)
+			shot += 1
+	Input.action_release("move_forward")
+	print("after drive: car=%s trunk=%s towed=%s" % [car.global_position, t.body.global_position, t.tow_car != null])
+	# A boulder next.
+	t.unhook_car()
+	await _wait(10)
+	p.exit_car()
+	await _wait(5)
+	car.global_position = Vector3(at.x - 6.0, Terrain.height_at(at.x - 6.0, at.z - 8.0) + 0.1, at.z - 8.0)
+	car.heading = -PI * 0.5
+	car.rotation.y = car.heading
+	car.speed = 0.0
+	await _wait(10)
+	p.enter_car(car)
+	var b := Boulder.new()
+	b.game = Game
+	main.add_child(b)
+	b.home = car.global_position
+	var bp := car.global_position + Vector3(4.5, 0.0, 0.8)
+	b.global_position = Vector3(bp.x, Terrain.height_at(bp.x, bp.z) + Boulder.RADIUS + 0.05, bp.z)
+	await _wait(10)
+	print("hook boulder: ", b.hook_car(car))
+	Input.action_press("move_forward")
+	time = 0.0
+	while time < 2.2:
+		await get_tree().physics_frame
+		time += get_physics_process_delta_time()
+		var c := car.global_position
+		cam.global_position = c + Vector3(5.0, 5.0, -7.0)
+		cam.look_at(c + Vector3(4.0, 0.3, 0))
+	await _now("tw_boulder.png")
+	Input.action_release("move_forward")
+	print("boulder=%s towed=%s" % [b.global_position, b.tow_car != null])
+	cam.global_position = car.hitch_pos() + Vector3(1.6, 1.2, -1.8)
+	cam.look_at(car.hitch_pos() + Vector3(1.2, -0.2, 0))
+	await _wait(20)
+	await _now("tw_hitch.png")

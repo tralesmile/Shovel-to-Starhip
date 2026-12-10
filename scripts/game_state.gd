@@ -254,6 +254,7 @@ const ITEMS := {
 	"mayor_coins": {"name": "Bag of Mayor's Coins", "buy": 0, "sell": 45},
 	"stethoscope": {"name": "Stethoscope", "buy": 0, "sell": 0},
 	"tow_chain": {"name": "Tow Chain", "buy": 0, "sell": 0},
+	"spring_hitch": {"name": "Spring Hitch", "buy": 0, "sell": 0},
 	"hearth": {"name": "Fieldstone Hearth", "buy": 0, "sell": 0},
 	"chimney": {"name": "Stone Chimney", "buy": 0, "sell": 0},
 	"charcoal": {"name": "Charcoal", "buy": 0, "sell": 3},
@@ -379,7 +380,8 @@ const RECIPES := [
 	{"id": "worm_fiddle", "name": "Gran's Worm Fiddle (stob + rooping iron)", "in": {"wood": 2, "copper_ingot": 1}, "out": {"worm_fiddle": 1}},
 	{"id": "bird_table", "name": "Robin's Bird Table (befriend a robin)", "in": {"plank": 2, "wood": 1}, "out": {"bird_table": 1}},
 	{"id": "stethoscope", "name": "Stethoscope (crack the Mayor's box)", "in": {"copper_ingot": 1, "hay": 3}, "out": {"stethoscope": 1}, "once": true},
-	{"id": "tow_chain", "name": "Tow Chain (drag the Mayor's box)", "in": {"copper_ingot": 3, "plank": 1}, "out": {"tow_chain": 1}, "once": true},
+	{"id": "tow_chain", "name": "Tow Chain (tow trunks, boulders, the Mayor's box)", "in": {"copper_ingot": 3, "plank": 1}, "out": {"tow_chain": 1}, "once": true},
+	{"id": "spring_hitch", "name": "Spring Hitch (car: soft tows)", "in": {"iron_ingot": 2, "copper_ingot": 1}, "out": {"spring_hitch": 1}, "once": true},
 	{"id": "hearth", "name": "Fieldstone Hearth", "in": {"stone": 8, "plank": 1}, "out": {"hearth": 1}},
 	{"id": "chimney", "name": "Stone Chimney", "in": {"stone": 5, "copper_ingot": 1}, "out": {"chimney": 1}},
 	{"id": "paint_red", "name": "Barn Red Paint", "in": {"tomato": 2, "stone": 1}, "out": {"paint_red": 8}},
@@ -392,7 +394,7 @@ const RECIPES := [
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"bird_table": 2.5, "worm_fiddle": 2.0, "bin_hoops": 1.5, "hearth_rug": 2.0, "cat_bowl": 0.6, "compost_bin": 5.0, "leaf_mould": 0.4, "worm": 0.02, "hearth": 9.0, "chimney": 7.0, "charcoal": 0.3, "paint_red": 0.1, "paint_gold": 0.1, "paint_green": 0.1, "paint_blue": 0.1, "paint_plum": 0.1, "paint_white": 0.1, "paint_black": 0.1, "bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"bird_table": 2.5, "worm_fiddle": 2.0, "bin_hoops": 1.5, "hearth_rug": 2.0, "cat_bowl": 0.6, "compost_bin": 5.0, "leaf_mould": 0.4, "worm": 0.02, "hearth": 9.0, "chimney": 7.0, "charcoal": 0.3, "paint_red": 0.1, "paint_gold": 0.1, "paint_green": 0.1, "paint_blue": 0.1, "paint_plum": 0.1, "paint_white": 0.1, "paint_black": 0.1, "bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "spring_hitch": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -730,7 +732,7 @@ func drop_candidate() -> String:
 
 
 ## Items that stay in your pockets: tools, mounts, car parts and stolen loot (the law can find a chest).
-const NO_STASH := ["iron_pickaxe", "cart_spring", "cart_scoop", "copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell", "stethoscope", "tow_chain", "bicycle", "bike_basket", "bike_card", "bike_wings"]
+const NO_STASH := ["iron_pickaxe", "cart_spring", "cart_scoop", "copper_pickaxe", "gem_pickaxe", "copper_axe", "wheelbarrow", "saddle", "turbo_engine", "offroad_wheels", "rocket_booster", "magnet_gloves", "spring_boots", "glider", "slingshot", "loot_vacuum", "miner_helmet", "scythe", "bug_net", "umbrella", "glint_lens", "prism_lens", "chime_charm", "bull_bar", "drift_tyres", "velvet_picks", "saddle_bags", "goat_whistle", "barrow_boards", "barrow_spring", "bonk_bow", "longshot_string", "goat_cart", "cart_rails", "cart_net", "cowbell", "stethoscope", "tow_chain", "spring_hitch", "bicycle", "bike_basket", "bike_card", "bike_wings"]
 
 
 ## Pure (tested): can this item go in a chest?

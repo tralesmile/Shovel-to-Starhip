@@ -285,6 +285,8 @@ func _ready() -> void:
 		_playtest_robin()
 	if OS.get_cmdline_user_args().has("--safe"):
 		_playtest_safe()
+	if OS.get_cmdline_user_args().has("--tow"):
+		_playtest_tow()
 	if OS.get_cmdline_user_args().has("--silo"):
 		_playtest_silo()
 	if OS.get_cmdline_user_args().has("--stew"):
@@ -705,6 +707,30 @@ func _playtest_safe() -> void:
 	_spawn_player_car()
 	player.position = Strongbox.SPOT + Vector3(1.4, 1.0, -1.6)
 	Game.say("Playtest: [E] at the box listens (or chains it, with the car this close). Quiet or loud: your call.")
+
+
+## Playtest shortcut (run with  -- --tow): a Tow Chain and a Spring Hitch, the sawmill mended,
+## a felled trunk lying east of it and the car parked beside it. It changes the save it is used on.
+func _playtest_tow() -> void:
+	Game.add_item("tow_chain", 1)
+	Game.add_item("spring_hitch", 1)
+	Game.set_tool(GameState.Tool.HOE)
+	var mill: Sawmill = null
+	for n in get_children():
+		if n is Sawmill:
+			mill = n
+	if mill != null:
+		mill.set_repaired(true)
+	var at := Sawmill.SPOT + Vector3(16.0, 0.0, 5.0)
+	at.y = Terrain.height_at(at.x, at.z)
+	var t := FelledTrunk.new()
+	t.setup(at, Vector3(0, 0, 1), 3, Game)
+	add_child(t)
+	Game.car_owned = true
+	Game.car_pos = [at.x - 4.5, 0.0, at.z + 1.5, -PI * 0.5]   # facing the sawmill, hitch by the trunk
+	_spawn_player_car()
+	player.position = at + Vector3(2.0, 1.0, -1.2)
+	Game.say("Playtest: [E] at the trunk chains it to the car (bolt on the Spring Hitch at the car first if you like). Drive it up the sawmill ramp. Boulders by the Rockfall tow too.")
 
 
 ## Playtest shortcut (run with  -- --silo): mending parts and hay, you at the Hay Silo.
