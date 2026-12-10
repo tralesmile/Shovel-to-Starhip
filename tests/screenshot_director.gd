@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=gs"):
+		await _good_strike_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=fr"):
 		await _fiddle_shots(p)
 		get_tree().quit()
@@ -5380,6 +5384,49 @@ func _tap_key(code: Key) -> void:
 		await _wait(3)
 
 
+## Run 97: Gran's Good Strikes. A one-off axe hammered out with real [E] presses on the beat.
+func _good_strike_shots(p: Player) -> void:
+	get_tree().get_first_node_in_group("hud").set_help_visible(false)
+	Game.time_of_day = 0.42
+	Game.add_item("copper_ingot", 2)
+	Game.add_item("plank", 2)
+	var wb := main.get_node("Workbench") as Station
+	p.global_position = wb.global_position + Vector3(0.0, 0.2, 1.6)
+	for i in 10:
+		await get_tree().physics_frame
+	_free_cam(wb.global_position + Vector3(1.6, 1.9, 2.0), wb.global_position + Vector3(0.1, 0.95, 0), 46.0)
+	await _wait(20)
+	wb.make(Game, PinCard.pinned_index("copper_axe"), 1)
+	var show: CraftShow = null
+	for c in wb.get_children():
+		if c is CraftShow:
+			show = c
+	show.set_process(false)
+	var per := CraftShow.FINE_STRIKE
+	show.step(CraftShow.FLY + per * 0.45)
+	await _now("gs_ring.png")
+	show.step(per * 0.5)
+	await _now("gs_close.png")
+	await _tap_key(KEY_E)   # real key press, graded at the show's clock
+	print("grade 1: ", show.grades)
+	show.step(0.07)
+	await _now("gs_perfect.png")
+	for k in 2:
+		show.step(CraftShow.FLY + per * (k + 2) - show.t - 0.01)
+		await _tap_key(KEY_E)
+		show.step(0.03)
+	print("grades: ", show.grades, " struck ", show.struck)
+	_free_cam(wb.global_position + Vector3(1.4, 2.1, 2.3), wb.global_position + Vector3(0.0, 1.45, 0), 46.0)
+	show.step(CraftShow.duration(true) - show.t + 0.01)
+	print("stars ", show.stars, " marked ", show.marked, " best ", Game.craft_stars)
+	await _wait(2)
+	await _now("gs_mark.png")
+	for i in 25:
+		await get_tree().physics_frame
+	await _now("gs_saved.png")
+	print("planks ", Game.count("plank"))
+
+
 ## Run 81: open the Pattern Book with real key presses, pin, make, watch the bench, notch a tree.
 func _book_play(p: Player) -> void:
 	for pair in [["wood", 14], ["plank", 8], ["stone", 6], ["copper_ingot", 1], ["hay", 7]]:
@@ -5463,7 +5510,7 @@ func _book_play(p: Player) -> void:
 		if c is CraftShow:
 			show = c
 	show.set_process(false)
-	show.step(CraftShow.duration() + 0.01)
+	show.step(CraftShow.duration(show.fine) + 0.01)
 	await _wait(3)
 	await _now("b1_trophy.png")
 	print("pin after making it: '", Game.pinned_recipe, "' axes ", Game.count("copper_axe"))

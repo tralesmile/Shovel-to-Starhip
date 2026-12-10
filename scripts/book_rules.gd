@@ -87,6 +87,17 @@ static func source_hint(item_id: String) -> String:
 	return "make it from this book" if recipe_for(item_id) >= 0 else "keep exploring"
 
 
+## Pure (tested): the Good Strikes line for a hand-hammered piece ("" for quick, pop-out goods).
+static func strike_note(game: GameState, idx: int) -> String:
+	if not CraftShow.is_fine(GameState.RECIPES[idx]["out"], 1):
+		return ""
+	var id := out_id(idx)
+	if not game.craft_stars.has(id):
+		return "Hammered by hand: tap [E] as each blow lands"
+	var n := int(game.craft_stars[id])
+	return "Gran's Mark (3/3 good strikes)" if n >= 3 else "Best make: %d/3 good strikes" % n
+
+
 static func owned(game: GameState, idx: int) -> bool:
 	if not bool(GameState.RECIPES[idx].get("once", false)):
 		return false

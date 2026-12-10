@@ -333,6 +333,9 @@ func _detail() -> void:
 		_note.text = "You already have this one."
 	else:
 		_note.text = "Makes %d  -  %s  -  you have %d%s" % [count, BookRules.chapter_of(selected), game.count(id), "  -  one-off upgrade" if r.get("once", false) else ""]
+	var strikes := BookRules.strike_note(game, selected)
+	if strikes != "":
+		_note.text += "\n" + strikes
 	for c in _needs.get_children():
 		_needs.remove_child(c)
 		c.queue_free()

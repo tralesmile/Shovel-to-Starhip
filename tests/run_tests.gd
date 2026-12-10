@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -10612,4 +10612,74 @@ func test_tow_trunk_and_boulder() -> bool:
 	s.free()
 	holder.free()
 	car.free()
+	return true
+
+
+func test_good_strikes() -> bool:
+	var per := CraftShow.FINE_STRIKE
+	check(CraftShow.duration(true) > CraftShow.duration(false) * 2.0, "the timed show is slower")
+	check(CraftShow.blows_by(per * 1.01, true) == 1 and CraftShow.blows_by(per * 3.5, true) == 3, "slow blows land once per period")
+	check(CraftShow.hammer_angle(per * 0.6, true) < -1.5, "the slow hammer hangs at the top")
+	check(absf(CraftShow.hammer_angle(per * 0.999, true)) < 0.05, "then lands on the beat")
+	check(CraftShow.strike_grade(per, true) == Vector2i(0, 2), "on the landing = perfect")
+	check(CraftShow.strike_grade(per * 2.0 + 0.09, true) == Vector2i(1, 1), "a little late = good")
+	check(CraftShow.strike_grade(per * 3.0 - 0.3, true) == Vector2i(2, 0), "well early = miss on the nearest blow")
+	check(CraftShow.strike_grade(0.0, true).x == 0, "pressing at once counts against the first blow")
+	check(CraftShow.ring_close(0.0) == 0.0 and CraftShow.ring_close(per * 0.5) > 0.45 and CraftShow.ring_close(-0.1) == 0.0, "gold ring closes in")
+	check(CraftShow.count_stars([2, 1, 0]) == 2 and CraftShow.count_stars([-1, -1, 2]) == 1, "stars count good blows")
+	check(CraftShow.is_fine({"copper_axe": 1}, 1) and not CraftShow.is_fine({"copper_axe": 1}, 2), "one-off pieces get the timed show")
+	check(not CraftShow.is_fine({"plank": 4}, 1), "pop-out goods keep the quick show")
+	check(CraftShow.thrifty_refund({"copper_ingot": 2, "plank": 2}) == "plank", "Gran's Mark saves the cheaper part")
+	# A real timed make at the bench: three perfect presses.
+	var axe := -1
+	for i in GameState.RECIPES.size():
+		if GameState.RECIPES[i]["id"] == "copper_axe":
+			axe = i
+	check(axe >= 0, "copper axe recipe")
+	game.inventory.clear()
+	game.craft_stars.clear()
+	game.add_item("copper_ingot", 2)
+	game.add_item("plank", 2)
+	check(BookRules.strike_note(game, axe).contains("tap [E]"), "the book explains the strikes")
+	check(game.craft(axe), "crafted")
+	var host := Node3D.new()
+	root.add_child(host)
+	var bench := WorkbenchModel.new()
+	host.add_child(bench)
+	var show := CraftShow.new()
+	show.start(game, bench, axe, 1, Vector3(0, 0, 1.5))
+	host.add_child(show)
+	check(show.fine and show._ring != null and show._pips.size() == 3, "chalk ring and three pips on the bench")
+	show.step(0.0)
+	check(show.press() == -1, "too early to strike")
+	for k in 3:
+		show.step(CraftShow.FLY + per * (k + 1) - show.t - 0.01)
+		check(show.press() == 2, "perfect strike %d" % (k + 1))
+		check(show.press() == -1, "no second go at blow %d" % (k + 1))
+		show.step(0.02)
+		check(show.struck == k + 1, "blow %d lands" % (k + 1))
+	for k in 10:
+		show.step(0.1)
+	check(show.done and show.stars == 3 and show.marked, "three true strikes: Gran's Mark")
+	check(int(game.craft_stars.get("copper_axe", 0)) == 3, "best make remembered")
+	var saved := host.get_children().filter(func(n): return n is WoodLog and n.item_id == "plank")
+	check(saved.size() == 1, "a saved plank hops off the bench")
+	check(BookRules.strike_note(game, axe).contains("Gran's Mark"), "the book shows Gran's Mark")
+	var data := game.to_dict()
+	game.craft_stars.clear()
+	game.from_dict(data)
+	check(int(game.craft_stars.get("copper_axe", 0)) == 3, "stars are saved")
+	# A careless make: no presses, so every blow lands plain; the best make is kept.
+	game.inventory.clear()
+	game.add_item("copper_ingot", 2)
+	game.add_item("plank", 2)
+	game.craft(axe)
+	var lazy := CraftShow.new()
+	lazy.start(game, bench, axe, 1, Vector3(0, 0, 1.5))
+	host.add_child(lazy)
+	for k in 40:
+		lazy.step(0.1)
+	check(lazy.done and lazy.stars == 0 and not lazy.marked and lazy.grades == [0, 0, 0], "no presses: plain blows, no stars")
+	check(int(game.craft_stars["copper_axe"]) == 3, "a worse make keeps the best")
+	host.free()
 	return true

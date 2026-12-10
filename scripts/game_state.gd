@@ -453,6 +453,7 @@ var current_tool: int = Tool.HOE
 var best_swing_leap := 0.0   ## furthest jump off a rope swing (m)
 var selected_recipe: int = 0         ## workbench picker choice (not saved)
 var pinned_recipe := ""              ## recipe id pinned to the HUD from the Pattern Book (saved)
+var craft_stars := {}                ## run 97: best Good Strikes (0-3) per one-off item made at the bench (saved)
 var selected_crop: String = "turnip"   ## which seed the Seeds tool plants
 var clock_running: bool = true
 var total_earned: int = 0
@@ -1173,6 +1174,7 @@ func to_dict() -> Dictionary:
 	return {
 		"version": 1,
 		"pinned_recipe": pinned_recipe,
+		"craft_stars": craft_stars.duplicate(),
 		"money": money,
 		"inventory": inventory,
 		"built": built.duplicate(true),
@@ -1323,6 +1325,11 @@ func from_dict(data: Dictionary) -> void:
 	talking = false
 	map_open = false
 	pinned_recipe = str(data.get("pinned_recipe", ""))
+	craft_stars.clear()
+	var cs = data.get("craft_stars", {})
+	if cs is Dictionary:
+		for k in cs:
+			craft_stars[str(k)] = clampi(int(cs[k]), 0, 3)
 	map_seen = MapRules.decode(str(data.get("map_seen", "")))
 	map_found = []
 	for id in data.get("map_found", []):
