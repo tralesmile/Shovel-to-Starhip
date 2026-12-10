@@ -68,6 +68,11 @@ static func rain_interval(raining: bool, wet: float) -> float:
 	return INF
 
 
+## Pure (tested): chance that tilling a patch turns a worm up (damp soil is livelier).
+static func hoe_chance(wet: float) -> float:
+	return 0.45 if wet >= MIN_WET else 0.2
+
+
 ## Pure (tested): worms left to give today.
 static func allowance(given: int) -> int:
 	return maxi(0, DAILY_CAP - given)

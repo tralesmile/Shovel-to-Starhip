@@ -114,6 +114,7 @@ func interact(game: GameState) -> void:
 				game.say("Tilled! Your back says hello.")
 				FX.burst(self, global_position + Vector3(0, 0.1, 0), Art.DIRT, 18, 0.12, 3.0)
 				_refresh()
+				_turn_up_worm(game)
 		GameState.Tool.SEEDS:
 			if state == State.TILLED:
 				if game.remove_item(game.crop_seed_id()):
@@ -329,6 +330,22 @@ func on_new_day(_game: GameState) -> void:
 	_refresh()
 	if grew:
 		_pop_crop()
+
+
+## Run 94: fresh-turned soil sometimes turns up a worm (more often when it is damp), and
+## a robin who saw you digging comes to have a look, as garden robins do.
+func _turn_up_worm(game: GameState) -> void:
+	if not is_inside_tree():
+		return
+	var rw := get_tree().get_first_node_in_group("robin_watch") as RobinWatch
+	if rw != null:
+		rw.dig_noticed()
+	var wc := get_tree().get_first_node_in_group("worm_charm") as WormCharm
+	if wc == null or randf() >= WormCharm.hoe_chance(game.ground_wet):
+		return
+	var w := wc.surface_worm(global_position + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)), 0.6)
+	if w != null:
+		game.say("A worm wriggles out of the fresh soil. Bait! Quick, before a bird spots it.")
 
 
 ## Rain overnight: planted/tilled soil is already wet in the morning.

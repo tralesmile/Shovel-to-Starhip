@@ -10127,6 +10127,13 @@ func test_worm_fiddle_and_robins() -> bool:
 	check(Robin.pick_worm(Vector3.ZERO, worms, Vector3(1.5, 0, 0), 7.0) == 0, "not ones right by the farmer")
 	check(Robin.pick_worm(Vector3.ZERO, worms, Vector3(20, 0, 0), 0.5) == -1, "nor ones out of sight")
 	check(Robin.arc(Vector3.ZERO, Vector3(4, 0, 0), 2.0, 0.0).is_equal_approx(Vector3.ZERO) and Robin.arc(Vector3.ZERO, Vector3(4, 0, 0), 2.0, 1.0).is_equal_approx(Vector3(4, 0, 0)) and Robin.arc(Vector3.ZERO, Vector3(4, 0, 0), 2.0, 0.5).y > 0.5, "flight arcs swoop between the points")
+	check(WormCharm.hoe_chance(0.8) > WormCharm.hoe_chance(0.0) and WormCharm.hoe_chance(0.0) > 0.0, "tilling turns up worms, more in damp soil")
+	var rwt := RobinWatch.new()
+	host.add_child(rwt)
+	rwt.set_process(false)
+	rwt._gap = 15.0
+	rwt.dig_noticed()
+	check(rwt._gap <= 1.5 and rwt.is_in_group("robin_watch"), "digging calls a robin over sooner")
 	check(RobinWatch.can_send(0.45, 0, 0.0, true) and not RobinWatch.can_send(0.9, 0, 0.0, true) and not RobinWatch.can_send(0.45, 2, 0.0, true) and not RobinWatch.can_send(0.45, 0, 3.0, true) and not RobinWatch.can_send(0.45, 0, 0.0, false), "robins come by day, two at most, with a gap, not in the mine")
 	# A real robin hops to a loose worm, pecks it up and flies off with it.
 	var wat := spot + Vector3(3.0, 0, 3.0)

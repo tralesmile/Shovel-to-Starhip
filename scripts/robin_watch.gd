@@ -16,6 +16,16 @@ var _scan := 1.0
 var _gap := 6.0
 
 
+func _ready() -> void:
+	add_to_group("robin_watch")
+
+
+## Somebody's digging: a garden robin is soon along to see what turns up.
+func dig_noticed() -> void:
+	_gap = minf(_gap, 1.5)
+	_scan = minf(_scan, 0.5)
+
+
 ## Pure (tested): may a robin come now?
 static func can_send(tod: float, robins: int, gap_left: float, place_ok: bool) -> bool:
 	return place_ok and not Police.is_night(tod) and robins < MAX_ROBINS and gap_left <= 0.0
@@ -49,7 +59,7 @@ func _process(delta: float) -> void:
 		var w := n as WoodLog
 		if w == null or w.item_id != "worm" or w.carried or w.is_queued_for_deletion() or w._worm_sink >= 0.0:
 			continue
-		if w._worm_rest < WORM_REST or w.global_position.distance_to(pp) < 4.0 or w.global_position.distance_to(pp) > 40.0:
+		if w._worm_rest < WORM_REST or w.global_position.distance_to(pp) < 2.6 or w.global_position.distance_to(pp) > 40.0:
 			continue
 		if randf() < 0.35:
 			var r := send(_land_near(w.global_position, pp), null)
