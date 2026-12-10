@@ -5806,3 +5806,37 @@ func _litter_shots(p: Player) -> void:
 		await _now("lf_scoop.png")
 		await _wait(25)
 		await _now("lf_compost.png")
+		# Run 91: the heap is now a leaf pile. Look at it, dive in from above, fork it into a bin.
+		var pile: LeafPile = null
+		for n in get_tree().get_nodes_in_group("leaf_pile"):
+			pile = n
+		if pile != null:
+			var pc := pile.global_position
+			cam.queue_free()
+			cam = _free_cam(pc + Vector3(0.4, 3.6, 1.6), pc + Vector3(0, 0.3, 0), 60.0)
+			await _wait(10)
+			await _now("lf_pile.png")
+			var bin := CompostBinSpot.new()
+			main.add_child(bin)
+			bin.global_position = pc + Vector3(2.4, 0, -0.6)
+			p.global_position = pc + Vector3(0, 3.2, 0)
+			p.velocity = Vector3.ZERO
+			for i in 40:
+				await _wait(1)
+				if p.is_on_floor():
+					break
+			await _wait(1)
+			await _now("lf_dive.png")
+			print("pile dived: ", pile.dived, " fluff ", pile.fluff)
+			await _wait(40)
+			p.global_position = pc + Vector3(-1.2, 0.3, 1.0)
+			pile.interact(Game)
+			await _wait(6)
+			await _now("lf_fork.png")
+			await _wait(30)
+			bin.on_new_day(Game)
+			print("bin after night: raw ", bin.raw, " mould ", bin.mould)
+			cam.queue_free()
+			cam = _free_cam(bin.global_position + Vector3(-1.6, 1.6, 1.8), bin.global_position + Vector3(0, 0.6, 0), 55.0)
+			await _wait(40)
+			await _now("lf_bin.png")

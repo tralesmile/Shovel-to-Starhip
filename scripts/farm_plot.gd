@@ -57,6 +57,11 @@ func is_ripe() -> bool:
 	return state == State.PLANTED and growth >= grow_days()
 
 
+## Pure (tested): Leaf Mould pushes a crop one night ahead (never past ripe).
+static func mould_growth(g: int, days: int) -> int:
+	return mini(g + 1, days)
+
+
 ## Can compost still do something here?
 func wants_compost() -> bool:
 	return state == State.PLANTED and not composted and not giant
@@ -73,6 +78,8 @@ func get_prompt(game: GameState) -> String:
 		GameState.Tool.SEEDS:
 			if state == State.TILLED:
 				return "[E] Plant %s seed (%d left)" % [game.selected_crop, game.count(game.crop_seed_id())]
+			if wants_compost() and game.count("leaf_mould") > 0:
+				return "[E] Feed it Leaf Mould (%d left): composted + a night ahead" % game.count("leaf_mould")
 			if wants_compost() and game.count("compost") > 0:
 				return "[E] Feed it compost (%d left)" % game.count("compost")
 		GameState.Tool.WATER:
@@ -121,6 +128,16 @@ func interact(game: GameState) -> void:
 					_pop_crop()
 				else:
 					game.say("Out of %s seeds. The General Store sells them. [2] switches seeds." % game.selected_crop)
+			elif wants_compost() and game.remove_item("leaf_mould"):
+				composted = true
+				growth = mould_growth(growth, grow_days())
+				game.say("Leaf Mould! The %s stretches like it slept a whole extra night." % crop)
+				FX.burst(self, global_position + Vector3(0, 0.25, 0), Color(0.18, 0.13, 0.08), 18, 0.08, 2.4)
+				FX.burst(self, global_position + Vector3(0, 0.45, 0), Color(0.6, 1.0, 0.4), 12, 0.06, 2.0, -2.0, "sphere", 70.0, true)
+				_apply_soil(false)
+				_refresh()
+				_pop_crop()
+				kick(Vector2(0.45, 0.3))
 			elif wants_compost() and game.remove_item("compost"):
 				composted = true
 				game.say("Composted. It smells like ambition.")

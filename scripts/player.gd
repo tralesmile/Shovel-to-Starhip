@@ -2160,6 +2160,11 @@ func _physics_process(delta: float) -> void:
 		var real := Vector2(get_real_velocity().x, get_real_velocity().z).length()
 		barrow.follow(global_position, real, delta)
 		_push_from = global_position
+	if is_on_floor() and not _was_floor and _last_vy < -2.5 and mount == null:
+		var pile := _leaf_pile_under(-_last_vy)
+		if pile != null:
+			_last_vy = -pile.dive(Game, -_last_vy, self)   # the leaves eat the landing
+			_squash = 1.25
 	if is_on_floor() and not _was_floor and _last_vy < -3.0:
 		_squash = FX.landing_squash(-_last_vy)
 		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.78, 0.7, 0.55), 10, 0.14, 2.2, -1.0, "sphere", 80.0)
@@ -2425,6 +2430,15 @@ func _update_lean(delta: float, speed: float) -> void:
 
 
 ## Landed on something springy? Boing. Hay bales, crafted Spring Cap pads and the giant caps.
+## A leaf pile right where we came down (a real drop, not walking in).
+func _leaf_pile_under(fall: float) -> LeafPile:
+	for n in get_tree().get_nodes_in_group("leaf_pile"):
+		var lp := n as LeafPile
+		if lp != null and LeafPile.is_dive(global_position - lp.global_position, fall):
+			return lp
+	return null
+
+
 func _try_bounce(fall: float) -> bool:
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)

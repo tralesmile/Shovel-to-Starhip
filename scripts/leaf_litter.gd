@@ -121,12 +121,11 @@ func _finish_gather() -> void:
 	var g := get_node_or_null("/root/Game") as GameState
 	var n := compost_yield(multimesh.instance_count, _age, _shovel)
 	var host := get_parent()
-	if g != null and host != null:
-		for i in n:
-			var a := TAU * float(i) / float(n) + randf() * 0.5
-			Boulder.spawn_ore(host, g, "compost", _heap + Vector3(0, 0.4, 0), Vector3(cos(a) * 1.6, 3.2, sin(a) * 1.6), 0.35)
-		FX.float_text(host, _heap + Vector3(0, 1.0, 0), "+%d Compost" % n, Color(0.75, 0.6, 0.35))
-	FX.burst(self, _heap + Vector3(0, 0.3, 0), Color(0.6, 0.55, 0.25), 14, 0.09, 2.2, -4.0, "box", 160.0)
+	if host != null:
+		# The leaves stay as a springy pile: jump in it, then bag it or fork it into a bin.
+		LeafPile.spawn(host, _heap, n, g.day if g != null else 0)
+		FX.float_text(host, _heap + Vector3(0, 1.4, 0), "Leaf pile! (%d Compost)" % n, Color(0.85, 0.6, 0.3))
+	FX.leaf_flutter(self, _heap + Vector3(0, 0.4, 0), 12, 1.5)
 	FX.shock_ring(self, _heap, Color(0.7, 0.6, 0.35), 1.6, 0.4)
 	Sfx.play_on(self, "thud", 1.3)
 	queue_free()

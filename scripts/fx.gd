@@ -68,6 +68,93 @@ static func burst(parent: Node, pos: Vector3, color: Color, amount: int = 14, si
 	p.get_tree().create_timer(p.lifetime + 0.5).timeout.connect(p.queue_free)
 
 
+## Pure (tested): leaf flutter settings for a burst of `power` (m/s): leaves fly up fast, then
+## air drag takes over and they see-saw down slowly. Returns {up, drag, fall, life}.
+static func flutter_params(power: float) -> Dictionary:
+	var p := clampf(power, 0.5, 12.0)
+	return {"up": p, "drag": 2.2 + p * 0.35, "fall": -2.4, "life": clampf(1.6 + p * 0.25, 1.6, 4.0)}
+
+
+## A small white leaf cut-out (alpha), tinted per particle. Built once.
+static func _leaf_tex() -> Texture2D:
+	if _mats.has("leaf_tex"):
+		return _mats["leaf_tex"]
+	var img := Image.create(16, 24, false, Image.FORMAT_RGBA8)
+	for y in 24:
+		for x in 16:
+			var px := (float(x) + 0.5) / 8.0 - 1.0
+			var py := (float(y) + 0.5) / 12.0 - 1.0
+			var inside := absf(px) < (1.0 - py * py) * 0.95
+			var vein := absf(px) < 0.12
+			var v := 0.82 if vein else 1.0
+			img.set_pixel(x, y, Color(v, v, v, 1.0 if inside else 0.0))
+	var t := ImageTexture.create_from_image(img)
+	_mats["leaf_tex"] = t
+	return t
+
+
+## Autumn leaves bursting out (a dive into a leaf pile, forking a pile into a bin): billboard
+## leaf cut-outs in mixed greens/golds/rusts that shoot up, then flutter and spin down slowly.
+## `toward` tilts the burst (e.g. at a compost bin).
+static func leaf_flutter(parent: Node, pos: Vector3, amount: int = 24, power: float = 3.0, toward: Vector3 = Vector3.ZERO) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var prm := flutter_params(power)
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = maxi(4, amount)
+	p.lifetime = prm["life"]
+	var q := QuadMesh.new()
+	q.size = Vector2(0.16, 0.22)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _leaf_tex()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 1.0
+	q.material = m
+	p.mesh = q
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.45
+	var dir := Vector3.UP
+	if toward.length() > 0.01:
+		dir = (Vector3.UP + Vector3(toward.x, 0, toward.z).normalized() * 0.8).normalized()
+	p.direction = dir
+	p.spread = 55.0 if toward.length() > 0.01 else 75.0
+	p.initial_velocity_min = float(prm["up"]) * 0.5
+	p.initial_velocity_max = float(prm["up"]) * 1.2
+	p.damping_min = float(prm["drag"]) * 0.7
+	p.damping_max = float(prm["drag"])
+	p.gravity = Vector3(0, prm["fall"], 0)
+	p.angle_min = -180
+	p.angle_max = 180
+	p.angular_velocity_min = -420   # spin like see-sawing leaves
+	p.angular_velocity_max = 420
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.3
+	var g := Gradient.new()
+	g.set_color(0, Color(0.5, 0.62, 0.22))
+	g.set_color(1, Color(0.55, 0.33, 0.15))
+	g.add_point(0.35, Color(0.95, 0.7, 0.2))
+	g.add_point(0.7, Color(0.82, 0.35, 0.12))
+	p.color_initial_ramp = g
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1))
+	curve.add_point(Vector2(0.8, 1))
+	curve.add_point(Vector2(1, 0))
+	p.scale_amount_curve = curve
+	var host: Node = parent.get_tree().current_scene
+	if host == null:
+		host = parent
+	host.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.get_tree().create_timer(p.lifetime + 0.5).timeout.connect(p.queue_free)
+
+
 ## A pour of water arcing from the can to the soil, ending in a splash.
 static func pour(parent: Node, from: Vector3, to: Vector3) -> void:
 	if parent == null or not parent.is_inside_tree():

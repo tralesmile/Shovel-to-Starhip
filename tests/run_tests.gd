@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -9962,10 +9962,80 @@ func test_cat_bowl_and_leaf_scoop() -> bool:
 	for i in 4:
 		if is_instance_valid(lit) and not lit.is_queued_for_deletion():
 			lit._process(0.4)
-	var compost := 0
+	var pile: LeafPile = null
 	for ch in lhost.get_children():
-		if ch is WoodLog and ch.item_id == "compost":
-			compost += 1
-	check(compost == LeafLitter.compost_yield(LeafLitter.leaf_count(4.0), 1.6, false) and lit.is_queued_for_deletion(), "leaves heap up and pop out as compost pick-ups")
+		if ch is LeafPile:
+			pile = ch
+	check(pile != null and pile.compost == LeafLitter.compost_yield(LeafLitter.leaf_count(4.0), 1.6, false) and lit.is_queued_for_deletion(), "leaves heap up into a leaf pile worth their compost")
 	lhost.free()
+	return true
+
+
+func test_leaf_pile_and_compost_bin() -> bool:
+	# Leaf pile rules
+	check(LeafPile.pile_leaves(6) > LeafPile.pile_leaves(1) and LeafPile.pile_leaves(99) <= 220, "richer piles have more leaves, capped")
+	check(LeafPile.is_dive(Vector3(0.4, 0.5, 0.3), 5.0) and not LeafPile.is_dive(Vector3(0.4, 0, 0.3), 1.0), "a real drop into the middle is a dive; walking in is not")
+	check(not LeafPile.is_dive(Vector3(2.0, 0, 0), 8.0), "landing beside the pile is not a dive")
+	check(LeafPile.cushioned(10.0) < 3.0, "the pile cushions a hard landing below the thud threshold")
+	check(LeafPile.burst_count(12.0) > LeafPile.burst_count(3.0) and LeafPile.burst_count(999.0) == 60, "harder dives fling more leaves, capped")
+	var fl := LeafPile.fluff_after_dive(1.0, 5.0)
+	check(fl < 1.0 and LeafPile.fluff_after_dive(0.36, 30.0) == 0.35, "dives slump the pile but it never vanishes")
+	check(LeafPile.surprise_for(3, Vector3(4, 0, 9)) == LeafPile.surprise_for(3, Vector3(4, 0, 9)), "the surprise is stable for a pile")
+	for id in LeafPile.SURPRISES:
+		check(id in ["coin", "beetle", "nothing"] or GameState.ITEMS.has(id), "surprise %s is a real item" % id)
+	var fp := FX.flutter_params(4.0)
+	check(float(fp["drag"]) > 2.0 and float(fp["fall"]) > -5.0 and float(fp["life"]) >= 1.6, "leaves flutter: high drag, gentle fall")
+	# Compost bin rules
+	check(CompostBinSpot.room_for(0, 0) == CompostBinSpot.CAP and CompostBinSpot.room_for(5, 3) == 0, "bin capacity counts ready mould")
+	check(CompostBinSpot.rot(5, 0) == [1, 2] and CompostBinSpot.rot(4, 1) == [0, 3], "two loads rot into one Leaf Mould overnight")
+	check(CompostBinSpot.fill_level(0, 0) == 0.0 and CompostBinSpot.fill_level(8, 0) == 1.0 and CompostBinSpot.fill_level(0, 4) < CompostBinSpot.fill_level(4, 0), "mould sits lower than fresh leaves")
+	check(FarmPlot.mould_growth(1, 3) == 2 and FarmPlot.mould_growth(3, 3) == 3, "Leaf Mould pushes a crop a night ahead, never past ripe")
+	check(BuildWorld.PIECES.has("compost_bin") and BuildWorld.is_furniture("compost_bin") and BuildWorld.PIECE_ORDER.has("compost_bin"), "Compost Bin is a furniture build piece")
+	check(GameState.ITEMS.has("leaf_mould") and BookRules.chapter_of(BookRules.recipe_for("compost_bin")) == "Build", "Compost Bin recipe in the Build chapter")
+	# A real pile next to a real bin: dive in, fork it into the bin, sleep, shovel out mould.
+	var g: GameState = root.get_node("Game")
+	g.inventory.clear()
+	var host := Node3D.new()
+	root.add_child(host)
+	var bin := CompostBinSpot.new()
+	bin.entry = {"id": "compost_bin"}
+	host.add_child(bin)
+	bin.global_position = Vector3(3, 0, 0)
+	var pile := LeafPile.spawn(host, Vector3(0, 0, 0), 5, 2)
+	pile.surprise = "pinecone"
+	var felt := pile.dive(g, 9.0, null)
+	check(felt < 3.0 and pile.dived and pile.fluff < 1.0, "diving in cushions you and slumps the pile")
+	var cones := 0
+	for ch in host.get_children():
+		if ch is WoodLog and ch.item_id == "pinecone":
+			cones += 1
+	check(cones == 1, "the first dive shakes out the hidden pinecone")
+	pile.dive(g, 9.0, null)
+	cones = 0
+	for ch in host.get_children():
+		if ch is WoodLog and ch.item_id == "pinecone":
+			cones += 1
+	check(cones == 1, "only the first dive finds a surprise")
+	check(pile.near_bin() == bin and pile.get_prompt(g).find("Compost Bin") >= 0, "pile offers to go in the nearby bin")
+	pile.interact(g)
+	check(bin.raw == 5 and int(bin.entry["c"]) == 5, "leaves forked into the bin and saved")
+	for i in 5:
+		pile._process(0.2)
+	check(pile.is_queued_for_deletion(), "the pile is gone once forked in")
+	g.add_item("compost", 9)
+	bin.interact(g)
+	check(bin.raw == CompostBinSpot.CAP and g.count("compost") == 6, "loose compost tops the bin up to capacity")
+	bin.on_new_day(g)
+	check(bin.mould == 4 and bin.raw == 0 and int(bin.entry["m"]) == 4, "overnight: Leaf Mould ready")
+	check(bin.get_prompt(g).find("Leaf Mould") >= 0, "bin offers the mould")
+	bin.interact(g)
+	var mould := 0
+	var where: Node = host.get_tree().current_scene if host.get_tree().current_scene != null else host
+	for ch in where.get_children():
+		if ch is WoodLog and ch.item_id == "leaf_mould":
+			mould += 1
+			ch.queue_free()
+	check(mould == 4 and bin.mould == 0, "shovel out four Leaf Mould pick-ups")
+	host.free()
+	g.inventory.clear()
 	return true
