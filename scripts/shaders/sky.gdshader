@@ -1,5 +1,5 @@
 shader_type sky;
-// Day / sunset / night sky with a sun, a moon and twinkling stars.
+// Day / sunset / night sky with a sun, a cratered moon with phases, a Milky Way and shooting stars.
 
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float day = 1.0;
@@ -9,6 +9,11 @@ uniform float flash = 0.0;       // lightning: 0..1 whole-sky flash
 uniform float space = 0.0;      // 0 on the ground .. 1 above the air (and on the Moon)
 uniform float rainbow = 0.0;    // after the rain: 0 none .. 1 bright arc
 uniform float overcast = 0.0;   // rain: 0 clear .. 1 grey storm
+
+uniform float moon_phase = 0.0;  // 0 full .. 0.5 new .. 1 full again
+uniform vec3 meteor_from = vec3(1.0, 1.0, 0.0);
+uniform vec3 meteor_to = vec3(0.0, 1.0, 1.0);
+uniform float meteor_p = -1.0;   // shooting star: 0..1 along its path, < 0 none
 
 uniform vec3 day_top : source_color = vec3(0.30, 0.55, 0.92);
 uniform vec3 day_horizon : source_color = vec3(0.72, 0.84, 0.95);
@@ -22,6 +27,14 @@ float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
 	p *= 17.0;
 	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float noise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
 void sky() {
@@ -57,16 +70,56 @@ void sky() {
 			}
 		}
 	}
-	// Moon opposite the sun.
-	float md = dot(d, -normalize(sun_dir));
-	float moon = smoothstep(0.9988, 0.9992, md);
-	col = mix(col, vec3(0.92, 0.94, 1.0), moon * night);
-	col += vec3(0.6, 0.7, 1.0) * pow(max(md, 0.0), 200.0) * 0.3 * night;
+	// Moon opposite the sun: a shaded ball with dark seas, craters and a phase.
+	vec3 m = -normalize(sun_dir);
+	float md = dot(d, m);
+	float phi = moon_phase * 6.28318;
+	float shine = 0.25 + 0.75 * (0.5 + 0.5 * cos(phi));
+	col += vec3(0.6, 0.7, 1.0) * pow(max(md, 0.0), 200.0) * 0.35 * night * shine * (1.0 - overcast);
+	vec3 mu = normalize(cross(m, vec3(0.0, 0.0, 1.0)));
+	vec3 mv = cross(mu, m);
+	vec2 l = vec2(dot(d, mu), dot(d, mv)) / 0.052;
+	float r2 = dot(l, l);
+	float disc = 0.0;
+	if (md > 0.0 && r2 < 1.0) {
+		disc = (1.0 - smoothstep(0.9, 1.0, r2)) * night * (1.0 - overcast);
+		vec3 n = vec3(l, sqrt(1.0 - r2));
+		float lit = smoothstep(-0.08, 0.18, dot(n, vec3(sin(phi), 0.0, cos(phi))));
+		float seas = smoothstep(0.35, 0.75, noise3(n * 2.3 + 4.0));
+		vec3 surf = mix(vec3(0.95, 0.95, 0.99), vec3(0.62, 0.65, 0.76), seas);
+		for (int k = 0; k < 6; k++) {
+			vec3 c = normalize(vec3(hash(vec3(float(k), 1.0, 2.0)) - 0.5, hash(vec3(float(k), 3.0, 4.0)) - 0.5, 0.35));
+			float cr = 0.09 + 0.11 * hash(vec3(float(k), 5.0, 6.0));
+			float q = length(n - c) / cr;
+			surf *= 1.0 - 0.18 * (1.0 - smoothstep(0.55, 0.85, q));
+			surf += vec3(0.14) * smoothstep(0.75, 0.95, q) * (1.0 - smoothstep(0.95, 1.2, q));
+		}
+		surf *= 0.85 + 0.15 * n.z;
+		col = mix(col, mix(col + vec3(0.02, 0.025, 0.04), surf, lit), disc);
+	}
+	// The Milky Way: a soft dusty river across the night.
+	float up = smoothstep(0.0, 0.25, d.y) * night * (1.0 - overcast);
+	float band = pow(max(1.0 - abs(dot(d, normalize(vec3(0.55, 0.35, -0.75)))), 0.0), 7.0);
+	if (up > 0.001) {
+		float dust = noise3(d * 9.0) * 0.65 + noise3(d * 27.0) * 0.35;
+		col += vec3(0.10, 0.09, 0.17) * band * smoothstep(0.25, 0.85, dust) * up;
+	}
+	// A shooting star: bright head, tail thinning away behind it.
+	if (meteor_p >= 0.0 && night > 0.0) {
+		vec3 head = normalize(mix(meteor_from, meteor_to, meteor_p));
+		vec3 tail = normalize(mix(meteor_from, meteor_to, max(meteor_p - 0.35, 0.0)));
+		vec3 seg = head - tail;
+		float t = clamp(dot(d - tail, seg) / max(dot(seg, seg), 0.00001), 0.0, 1.0);
+		float dist = length(d - tail - seg * t);
+		float streak = (1.0 - smoothstep(0.0, 0.0008 + 0.0028 * t, dist)) * t * t;
+		float glow = pow(max(dot(d, head), 0.0), 9000.0);
+		col += (vec3(0.8, 0.88, 1.0) * streak * 1.6 + vec3(1.0, 0.95, 0.8) * glow) * sin(3.14159 * meteor_p) * night * (1.0 - overcast);
+	}
 	// Stars.
 	vec3 cell = floor(d * 220.0);
 	float s = hash(cell);
-	float star = step(0.9965, s) * (0.6 + 0.4 * sin(TIME * 2.0 + s * 100.0));
-	col += vec3(star) * night * smoothstep(0.02, 0.2, d.y);
+	float star = step(0.9965 - band * 0.006, s) * (0.6 + 0.4 * sin(TIME * 2.0 + s * 100.0));
+	col += vec3(star) * night * smoothstep(0.02, 0.2, d.y) * (1.0 - disc) * (1.0 - overcast);
 	// Below the horizon fade to a dark ground colour (hidden by terrain anyway).
 	col = mix(col, ground * (0.3 + 0.7 * (1.0 - night)), smoothstep(0.0, -0.08, d.y));
 	// Above the air: black sky, a dense star field and a faint river of light.

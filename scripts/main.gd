@@ -7,6 +7,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var _clouds: Array[Node3D] = []
 var _sky_mat: ShaderMaterial
+var _starfall: StarFall
 var _lamps: Array[OmniLight3D] = []
 var _lamp_mat: ShaderMaterial
 var _fireflies: Array[CPUParticles3D] = []
@@ -925,6 +926,7 @@ func _process(delta: float) -> void:
 		if c.position.x > 110.0:
 			c.position.x = -110.0
 	_update_daylight()
+	_update_starfall(delta)
 	if space != null:
 		space.apply_environment(env, sun, _sky_mat)
 		if space.away():
@@ -963,6 +965,18 @@ func _process(delta: float) -> void:
 		var r := Game.arrest()
 		player.global_position = Vector3(0, 2, 8)
 		Game.say("Busted! Fined $%d and %d stolen item(s) confiscated. Heat: %s" % [r["fine"], r["loot"], Game.heat_name()])
+
+
+## Shooting stars, and the one a night that comes down near the farmer.
+func _update_starfall(delta: float) -> void:
+	if _starfall == null:
+		_starfall = StarFall.new()
+		_starfall.name = "StarFall"
+		_starfall.sky_mat = _sky_mat
+		add_child(_starfall)
+	var outside: bool = player != null and not (space != null and space.away()) and not MineCave.inside(player.global_position) \
+		and not MineRun.inside(player.global_position) and not Game.building and not Game.in_closet
+	_starfall.tick(delta, Game, player.global_position if player != null else Vector3.ZERO, outside)
 
 
 ## Watchers fill a suspicion meter while the player picks a lock in their view.

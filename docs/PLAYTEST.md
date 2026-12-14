@@ -105,3 +105,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 101 note) Back Patch stumps untested by hand: `-- --stumps` puts you beside the patch east of the field with lever parts. [E] grabs a stump, HOLD to heave, let go, grab again when the prompt says NOW. Check: is the rock-back rhythm readable, is about 8 heaves a stump (fewer with good timing or the lever) too much or too little, is the backside slip funny, and do the new plots feel like a reward?
 
 (Run 102 note) Pond Derby untested by hand: `-- --derby` starts on a derby morning with Stink Balls and worms. [E] at the scale signs on, then fish at the jetty; Crouch + [E] there throws a Stink Ball, cast into the cloud. Check: is 150 s about right, are Pip/Gertrude/Bork beatable but not easy, is the weigh-in bounce fun to watch from the jetty (or do you want the camera to glance at it)?
+
+(Run 103 note) Night sky untested by hand: stay outdoors on a clear night. Shooting stars cross every 5-14 s; between about 8:30 and 11 PM one falls near you. Check the fireball is easy to notice if you are looking the other way, and the shards are easy to find.

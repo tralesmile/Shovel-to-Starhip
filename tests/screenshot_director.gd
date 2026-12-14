@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=sf"):
+		await _starfall_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=pd"):
 		await _pond_derby_shots(p)
 		get_tree().quit()
@@ -6501,3 +6505,49 @@ func _pond_derby_shots(p: Player) -> void:
 			break
 	await _wait(20)
 	await _now("pd_winner.png")
+
+
+func _starfall_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.day = 3
+	Game.star_night = 99
+	Game.time_of_day = 0.93
+	p.global_position = Vector3(0, 0.2, 14)
+	await _wait(30)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 60.0
+	cam.position = Vector3(0, 3, 14)
+	var elev := (Game.time_of_day - 0.25) * TAU
+	var moon_dir := -Vector3(cos(elev), sin(elev), -0.35).normalized()
+	cam.look_at(cam.position + moon_dir + Vector3(0.35, -0.1, 0))
+	var star := main.get_node("StarFall") as StarFall
+	star._wait = 0.0
+	await _wait(12)
+	var fwd := -cam.global_transform.basis.z
+	var side := cam.global_transform.basis.x
+	var up := cam.global_transform.basis.y
+	star.sky_mat.set_shader_parameter("meteor_from", (fwd - side * 0.5 + up * 0.3).normalized())
+	star.sky_mat.set_shader_parameter("meteor_to", (fwd - side * 0.1 + up * 0.05).normalized())
+	star._streak = 0.55
+	await _wait(2)
+	star._streak = 0.55
+	await _wait(1)
+	await _shot_now("sf_sky.png")
+	var at := star.pick_spot(Vector3(-30, 0, -4))
+	cam.position = at + Vector3(1.5, 6.0, 4.0)
+	cam.look_at(at + Vector3(0, 0.4, 0))
+	star.start_fall(at)
+	while star.falling >= 0.0:
+		await get_tree().process_frame
+	await _wait(50)
+	await _shot_now("sf_crater.png")
+
+
+func _shot_now(file: String) -> void:
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out_dir.path_join(file))
+	print("saved ", file)

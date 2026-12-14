@@ -122,6 +122,7 @@ const ITEMS := {
 	# Crafted at the workbench.
 	"plank": {"name": "Plank", "buy": 0, "sell": 4},
 	"copper_ingot": {"name": "Copper Ingot", "buy": 0, "sell": 50},
+	"star_shard": {"name": "Fallen Star Shard", "buy": 0, "sell": 60},
 	"polished_gem": {"name": "Polished Gem", "buy": 0, "sell": 220},
 	"fence_panel": {"name": "Fence Panel", "buy": 0, "sell": 28},
 	"stone_wall": {"name": "Stone Wall", "buy": 0, "sell": 20},
@@ -405,7 +406,7 @@ const RECIPES := [
 ]
 
 ## Carry weight per item (kg-ish, Valheim-style encumbrance). Missing = 0.2 (light stuff, seeds, fish).
-const ITEM_WEIGHT := {"woodpile": 3.0, "dry_firewood": 0.4, "show_jump": 3.0, "bird_table": 2.5, "worm_fiddle": 2.0, "bin_hoops": 1.5, "hearth_rug": 2.0, "cat_bowl": 0.6, "compost_bin": 5.0, "leaf_mould": 0.4, "worm": 0.02, "hearth": 9.0, "chimney": 7.0, "charcoal": 0.3, "paint_red": 0.1, "paint_gold": 0.1, "paint_green": 0.1, "paint_blue": 0.1, "paint_plum": 0.1, "paint_white": 0.1, "paint_black": 0.1, "bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "spring_hitch": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
+const ITEM_WEIGHT := {"star_shard": 0.3, "woodpile": 3.0, "dry_firewood": 0.4, "show_jump": 3.0, "bird_table": 2.5, "worm_fiddle": 2.0, "bin_hoops": 1.5, "hearth_rug": 2.0, "cat_bowl": 0.6, "compost_bin": 5.0, "leaf_mould": 0.4, "worm": 0.02, "hearth": 9.0, "chimney": 7.0, "charcoal": 0.3, "paint_red": 0.1, "paint_gold": 0.1, "paint_green": 0.1, "paint_blue": 0.1, "paint_plum": 0.1, "paint_white": 0.1, "paint_black": 0.1, "bicycle": 0.0, "bike_basket": 0.0, "bike_card": 0.0, "bike_wings": 0.0, "kicker_ramp": 3.0, "stethoscope": 0.0, "tow_chain": 0.0, "spring_hitch": 0.0, "mayor_coins": 0.5, "thunder_egg": 1.2, "plum_quartz": 0.4, "sky_agate": 0.4, "honey_calcite": 0.4, "ember_heart": 0.4, "fossil_sock": 0.4, "moon_tear": 0.2, "crystal_chime": 3.0, "gem_bit": 0.0, "raft_sail": 0.0, "iron_ore": 2.5, "iron_ingot": 1.5, "iron_pickaxe": 0.0, "cart_spring": 0.0, "cart_scoop": 0.0, "whisker_wobbler": 0.0, "bragging_board": 3.0, "apple": 0.2, "pinecone": 0.1, "honeycomb": 0.4, "sap_tap": 1.0, "rope_swing": 2.0, "tree_sap": 0.6, "tree_syrup": 0.6, "honey_flapjack": 0.4, "buttermilk": 0.6, "buttered_bread": 0.5, "cow_milk": 0.8, "butter": 0.3, "cowbell": 0.0, "goat_milk": 0.8, "crumbly_cheese": 0.5, "goat_cheese": 0.7, "prize_wheel": 0.9, "moon_cheese": 0.5, "moon_rock": 1.5, "wood": 2.0, "stone": 3.0, "copper_ore": 2.5, "gem": 0.5, "plank": 1.0, "copper_ingot": 1.5,
 	"stone_wall": 6.0, "fence_panel": 3.0, "wood_floor": 4.0, "wood_wall": 5.0, "wood_door": 5.0, "wood_roof": 5.0, "wood_window": 5.0, "wood_stairs": 7.0, "wood_table": 4.0, "wood_chair": 2.0, "wood_bed": 6.0, "lantern": 2.0, "storage_chest": 6.0, "campfire": 4.0, "furnace": 8.0, "anvil": 10.0, "invention_bench": 9.0, "saddle": 1.0, "turbo_engine": 4.0, "offroad_wheels": 4.0, "rocket_booster": 5.0, "rocket_plate": 5.0, "turnip": 0.5, "carrot": 0.4, "tomato": 0.3,
 	"copper_pickaxe": 0.0, "gem_pickaxe": 0.0, "copper_axe": 0.0, "wheelbarrow": 0.0, "water_cart": 0.0, "grub_lever": 0.0, "magnet_gloves": 0.0, "spring_boots": 0.0, "glider": 0.0, "slingshot": 0.0, "loot_vacuum": 0.0,
 	"glow_crystal": 0.5, "boom_turnip": 0.5, "miner_helmet": 0.0,
@@ -459,6 +460,7 @@ var drench := 0.0   ## Drench: 0 dry .. 1 soaked (not saved; sleeping dries you)
 var buffs: Dictionary = {}   ## FoodBuffs: kind -> seconds left (saved)
 var rested := 0   ## comfort of the bed you woke in (0..4): easier sprinting
 var day: int = 1
+var star_night := 0   ## last night a star came down (saved)
 var time_of_day: float = START_TIME
 var current_tool: int = Tool.HOE
 var best_swing_leap := 0.0   ## furthest jump off a rope swing (m)
@@ -725,7 +727,7 @@ static func invention_ready(inv: Dictionary) -> Dictionary:
 
 
 ## Items that exist as physical things you can drop on the ground (seeds, tools and pieces cannot).
-const DROPPABLE := ["wood", "plank", "stone", "iron_ore", "iron_ingot", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge", "cow_milk", "butter", "buttermilk", "buttered_bread"]
+const DROPPABLE := ["star_shard", "wood", "plank", "stone", "iron_ore", "iron_ingot", "copper_ore", "copper_ingot", "gem", "carrot", "rabbit_meat", "rabbit_pelt", "turnip", "tomato", "rabbit_stew", "cooked_meat", "egg", "glow_crystal", "hay", "sunmint", "goose_feather", "truffle", "golden_truffle", "truffle_omelette", "truffle_souffle", "boar_bristle", "plunger_arrow", "venison", "roast_venison", "deer_hide", "antler", "sporecap", "toasted_cap", "glowspore", "golden_spore", "stew_speed_speed", "stew_speed_stamina", "stew_speed_spring", "stew_speed_nose", "stew_stamina_stamina", "stew_stamina_spring", "stew_stamina_nose", "stew_spring_spring", "stew_spring_nose", "stew_nose_nose", "stew_sludge", "cow_milk", "butter", "buttermilk", "buttered_bread"]
 
 
 ## Pure (tested): which item G drops: the one adding the most weight to your pockets (ties: alphabetical).
@@ -1193,6 +1195,7 @@ func to_dict() -> Dictionary:
 		"rested": rested,
 		"buffs": buffs.duplicate(),
 		"day": day,
+		"star_night": star_night,
 		"time_of_day": time_of_day,
 		"current_tool": current_tool,
 		"selected_crop": selected_crop,
@@ -1275,6 +1278,7 @@ func from_dict(data: Dictionary) -> void:
 		if typeof(d) == TYPE_DICTIONARY:
 			built.append(d)
 	day = int(data.get("day", 1))
+	star_night = int(data.get("star_night", 0))
 	time_of_day = float(data.get("time_of_day", START_TIME))
 	current_tool = int(data.get("current_tool", 0))
 	selected_crop = str(data.get("selected_crop", "turnip"))

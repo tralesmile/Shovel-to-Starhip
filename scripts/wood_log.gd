@@ -932,6 +932,7 @@ static func drop_color(id: String) -> Color:
 		"copper_ore": return Color(0.85, 0.5, 0.28)
 		"iron_ore": return Color(0.74, 0.4, 0.26)
 		"gem": return Color(0.4, 0.9, 1.0)
+		"star_shard": return Color(1.0, 0.86, 0.45)
 		"glow_crystal": return Color(0.55, 0.95, 0.9)
 		"copper_ingot": return Color(0.95, 0.62, 0.32)
 		"turnip": return Color(0.92, 0.85, 0.95)
@@ -1071,13 +1072,13 @@ func _build_roast_veg() -> void:
 
 ## Pure (tested): things that come out of a rock and look like it.
 static func is_mineral(id: String) -> bool:
-	return id in ["stone", "iron_ore", "copper_ore", "gem", "glow_crystal", "moon_rock"]
+	return id in ["stone", "iron_ore", "copper_ore", "gem", "glow_crystal", "moon_rock", "star_shard"]
 
 
 ## What lies on the ground: a faceted stone, a nugget streaked with ore, or a little crystal cluster.
 static func nugget(id: String, color: Color, size: float) -> Node3D:
 	var seed_value := absi(hash(id)) + randi() % 90
-	if id == "gem" or id == "glow_crystal":
+	if id in ["gem", "glow_crystal", "star_shard"]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_value
 		var cluster := MineCave.crystal_cluster(color, 3, size * 1.5, rng)
@@ -1135,7 +1136,7 @@ func _build_chunk() -> void:
 	if item_id != "stone" and not is_organic(item_id):
 		var sp := FX.emitter(self, chunk_color.lightened(0.5), 4, 0.9, 0.05, Vector3(0.15, 0.1, 0.15), Vector3(0, 0.4, 0), true, "sphere")
 		sp.emitting = true
-	if item_id == "gem" or item_id == "glow_crystal":
+	if item_id in ["gem", "glow_crystal", "star_shard"]:
 		var glow := OmniLight3D.new()
 		glow.light_color = chunk_color
 		glow.light_energy = 0.8
