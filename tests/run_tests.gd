@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_water_cart", "test_blue_ribbon", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_water_cart", "test_stump_rules", "test_back_patch", "test_blue_ribbon", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_jump_rules", "test_show_jump_leaps", "test_ostrich", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -11000,4 +11000,92 @@ func test_blue_ribbon() -> bool:
 	p.from_dict(d)
 	check(p.parched, "thirst is remembered in the save")
 	p.free()
+	return true
+
+
+## Run 101: heaving stumps.
+func _heave(roots: Array, pattern: Array, lever: bool = false) -> Dictionary:
+	# pattern: [held seconds, let-go seconds] repeated until the stump is out, slipped, or 40 heaves.
+	var s := StumpRules.fresh()
+	var tally := {"heaves": 0, "snaps": 0, "slips": 0, "rocks": 0, "out": false, "momentum": 0}
+	var dt := 1.0 / 60.0
+	for n in 40:
+		tally["heaves"] = n + 1
+		for phase in [[true, pattern[0]], [false, pattern[1]]]:
+			for i in int(float(phase[1]) / dt):
+				var ev := StumpRules.step(s, roots, phase[0], lever, dt)
+				tally["momentum"] = maxi(tally["momentum"], int(s["momentum"]))
+				tally["rocks"] += 1 if ev["rocked"] else 0
+				tally["snaps"] += 1 if ev["snapped"] >= 0 else 0
+				tally["slips"] += 1 if ev["slipped"] else 0
+				if ev["out"]:
+					tally["out"] = true
+					return tally
+				if ev["slipped"]:
+					break
+	return tally
+
+
+func test_stump_rules() -> bool:
+	var fresh := func() -> Array: return [StumpRules.ROOT_HP, StumpRules.ROOT_HP, StumpRules.ROOT_HP, StumpRules.ROOT_HP]
+	check(StumpRules.cap(3) > StumpRules.cap(0) and StumpRules.pull_rate(3) > StumpRules.pull_rate(0), "momentum pulls harder")
+	check(not StumpRules.in_rock_window(0.05) and StumpRules.in_rock_window(0.4) and not StumpRules.in_rock_window(1.0), "the rock-back window")
+	check(StumpRules.weakest([0.4, 0.0, 0.2, 0.3]) == 2 and StumpRules.weakest([0.0, 0.0, 0.0, 0.0]) == -1, "the weakest root goes next")
+	var rocking := _heave(fresh.call(), [1.1, 0.4])
+	var plain := _heave(fresh.call(), [1.1, 1.2])
+	check(rocking["out"] and rocking["snaps"] == 4 and rocking["momentum"] == 3, "rocking it frees the stump")
+	check(plain["out"] and plain["momentum"] == 0 and plain["heaves"] > rocking["heaves"], "plain heaving works, only slower (%d vs %d)" % [plain["heaves"], rocking["heaves"]])
+	var greedy := _heave([9.0, 9.0, 9.0, 9.0], [4.0, 0.4])
+	check(greedy["slips"] > 0, "hang on too long and your grip slips")
+	check(_heave([9.0, 9.0, 9.0, 9.0], [4.0, 0.4], true)["slips"] == 0, "the lever never slips")
+	check(_heave(fresh.call(), [1.1, 0.4], true)["heaves"] <= rocking["heaves"], "the lever is no slower")
+	return true
+
+
+func test_back_patch() -> bool:
+	var g: GameState = root.get_node("Game")
+	g.inventory.clear()
+	var rec := GameState.RECIPES.filter(func(r): return r["id"] == "grub_lever")
+	check(rec.size() == 1 and GameState.ITEMS.has("grub_lever") and not GameState.stashable("grub_lever"), "lever recipe and tool item exist")
+	check(BackPatch.in_yard(7.0, 0.0) and not BackPatch.in_yard(0.0, 0.0) and not Meadow.spot_ok(8.0, 0.0), "the yard keeps the meadow out")
+	var host := Node3D.new()
+	root.add_child(host)
+	var patch := BackPatch.new()
+	host.add_child(patch)
+	check(patch.stumps.size() == 4 and patch.plots.size() == 4, "four stumps, four plots")
+	check(patch.plots.all(func(p): return not p.visible) and not patch.is_cleared(), "no plots while the stumps stand")
+	var names := patch.plots.map(func(p): return str(p.name))
+	check(names == ["Plot_16", "Plot_17", "Plot_18", "Plot_19"], "plot save names follow on from the field")
+	var s := patch.stumps[0]
+	s.take_hold(s.position + Vector3(0, 0, 2))
+	check(s.pull_dir.z > 0.9 and s.stand_point().z > s.position.z, "tips toward the farmer")
+	for i in 90:
+		s.pull(true, false, 1.0 / 60.0)
+	check(float(s.heave["tension"]) > 0.6, "holding heaves")
+	var saved := patch.to_dict()
+	check(float(saved["stumps"][0]["roots"].min()) < StumpRules.ROOT_HP, "root wear is saved")
+	for i in 3:
+		patch.stumps[i].set_state([], true)
+	patch._refresh()
+	check(not patch.plots[0].visible, "one stump left, still no plots")
+	var last := patch.stumps[3]
+	last.roots = [0.0, 0.0, 0.0, 0.001]
+	last.take_hold(last.position + Vector3(1, 0, 0))
+	for i in 120:
+		if last.out:
+			break
+		last.pull(true, false, 1.0 / 60.0)
+	check(last.out and patch.is_cleared() and patch.plots.all(func(p): return p.visible), "the last root frees four new plots")
+	check(last.get_node("Crater") != null, "a crater is left where it stood")
+	var done := patch.to_dict()
+	var patch2 := BackPatch.new()
+	host.remove_child(patch)
+	host.add_child(patch2)
+	patch2.from_dict(done)
+	check(patch2.is_cleared() and patch2.plots[0].visible, "a cleared patch stays cleared after loading")
+	check(not (patch2.stumps[0].get_node("Crater") as Node3D).visible, "no craters under the new plots")
+	patch2.from_dict({})
+	check(patch2.is_cleared(), "a missing entry changes nothing")
+	patch.free()
+	host.queue_free()
 	return true

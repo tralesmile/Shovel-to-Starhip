@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=bp"):
+		await _back_patch_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=cw"):
 		await _water_cart_shots(p)
 		get_tree().quit()
@@ -6371,3 +6375,69 @@ func _woodpile_shots(p: Player) -> void:
 	pile.barge(8.0, Vector3(0.2, 0, 1.0))
 	await _wait(9)
 	await _now("wp_clatter.png")
+
+
+func _back_patch_shots(p: Player) -> void:
+	get_tree().get_first_node_in_group("hud").set_help_visible(false)
+	Game.time_of_day = 0.42
+	for c in main.find_children("*", "", true, false):
+		if c is Critter or c is Bug:
+			c.visible = false
+	var patch := main.get_node("BackPatch") as BackPatch
+	var s := patch.stumps[2]
+	var hog := get_tree().get_first_node_in_group("boar") as Boar
+	if hog != null:   # keep Sir Snortsalot out of the shot
+		hog.process_mode = Node.PROCESS_MODE_DISABLED
+		hog.visible = false
+	print("boar ", hog.position, " ", hog.state, " lair ", hog.lair)
+	p.global_position = s.position + Vector3(-0.3, 0.2, 1.3)
+	var cam := _free_cam(Vector3(11.8, 4.6, 6.4), Vector3(7.4, 0.2, -0.6), 48.0)
+	await _wait(40)
+	await _now("bp_before.png")
+	Game.add_item("grub_lever", 1)
+	p.grab_stump(s)
+	p.stump_scripted = 1
+	cam.global_position = s.position + Vector3(3.2, 1.9, 1.2)
+	cam.look_at(s.position + Vector3(0, 0.45, 0.5))
+	cam.fov = 45.0
+	await _wait(26)
+	await _now("bp_heave.png")
+	for i in 900:   # rock it until the first root goes
+		p.stump_scripted = 0 if float(s.heave["strain"]) > 0.5 else (1 if p.stump_scripted == 1 or StumpRules.in_rock_window(s.heave["since"]) and float(s.heave["since"]) > 0.35 else 0)
+		if p.stump == null and not s.out:
+			p.grab_stump(s)
+			p.stump_scripted = 1
+		p.stamina = 1.0
+		await get_tree().process_frame
+		if StumpRules.living(s.roots) <= 2 and float(s.heave["tension"]) > 0.6:
+			break
+	print("roots ", s.roots, " momentum ", s.heave["momentum"])
+	await _now("bp_snap.png")
+	s.roots = [0.0, 0.0, 0.0, 0.001]
+	if p.stump == null:
+		p.grab_stump(s)
+	p.stump_scripted = 1
+	cam.global_position = s.position + Vector3(4.2, 2.8, 2.6)
+	cam.look_at(s.position + Vector3(0, 0.9, 0))
+	cam.look_at(s.position + Vector3(0, 1.3, 0))
+	cam.fov = 68.0
+	for i in 200:
+		p.stamina = 1.0
+		await get_tree().process_frame
+		if s.out:
+			break
+	await _wait(3)
+	await _now("bp_pop.png")
+	p.stump_scripted = -1
+	for i in [0, 1, 3]:
+		patch.stumps[i].roots = [0.0, 0.0, 0.0, 0.0]
+		patch.stumps[i].set_state([], true)
+	patch._refresh()
+	for i in 2:
+		patch.plots[i].state = FarmPlot.State.TILLED
+		patch.plots[i]._refresh()
+	cam.global_position = Vector3(11.8, 4.6, 6.4)
+	cam.look_at(Vector3(7.4, 0.2, -0.6))
+	cam.fov = 48.0
+	await _wait(420)
+	await _now("bp_after.png")

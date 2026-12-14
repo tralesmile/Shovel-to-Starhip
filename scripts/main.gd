@@ -49,6 +49,7 @@ func _ready() -> void:
 	var barrow := Barrow.new()
 	barrow.name = "Barrow"
 	add_child(barrow)
+	add_child(BackPatch.new())
 	var water_cart := WaterCart.new()
 	water_cart.name = "WaterCart"
 	add_child(water_cart)
@@ -276,6 +277,8 @@ func _ready() -> void:
 		_playtest_watercart()
 	if OS.get_cmdline_user_args().has("--woodpile"):
 		_playtest_woodpile()
+	if OS.get_cmdline_user_args().has("--stumps"):
+		_playtest_stumps()
 	if OS.get_cmdline_user_args().has("--book"):
 		for pair in [["wood", 14], ["plank", 8], ["stone", 6], ["copper_ingot", 3], ["hay", 7], ["gem", 1]]:
 			Game.add_item(pair[0], pair[1])
@@ -738,6 +741,14 @@ func _playtest_watercart() -> void:
 	cart.set_water(WaterCart.TANK)
 	player.position = Vector3(0.0, 1.0, 8.4)
 	Game.say("Playtest: [E] takes the handles, walk north over the field. Refill at the pond (west). [G] dumps.")
+
+
+## Playtest shortcut (run with  -- --stumps): beside the back patch, lever parts in pocket.
+func _playtest_stumps() -> void:
+	Game.add_item("plank", 2)
+	Game.add_item("copper_ingot", 1)
+	player.position = BackPatch.SPOTS[2] + Vector3(-0.2, 1.0, 1.4)
+	Game.say("Playtest: [E] grabs a stump. HOLD to heave, let go, grab again on the rock-back. The workbench makes a Grubbing Lever.")
 
 
 ## Playtest shortcut (run with  -- --woodpile): a Woodpile by the Chopping Block, pockets full of logs.

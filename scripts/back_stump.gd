@@ -1,0 +1,368 @@
+class_name BackStump
+extends Interactable
+## Run 101: an old stump in Gran's back patch, held down by four roots. [E] takes hold; HOLD to
+## heave (the stump tips toward you and the roots stretch), let go and it rocks back, and grab
+## again on the rock-back to heave harder. Snap all four and it pops out of the ground.
+
+const ROOT_SHADER := preload("res://scripts/shaders/root.gdshader")
+const EARTH_SHADER := preload("res://scripts/shaders/turned_earth.gdshader")
+const BODY_H := 0.55
+const BODY_R := 0.38
+const TIP := 0.34             ## radians at full tension
+const STAND := 0.95           ## how far out the farmer's boots go
+const WOOD := 3
+
+var index := 0
+var patch: Node               ## BackPatch
+var roots: Array = []
+var heave := StumpRules.fresh()
+var out := false
+var pull_dir := Vector3(0, 0, 1)   ## toward the farmer who holds it
+
+var _pivot: Node3D            ## tips the body
+var _body: Node3D
+var _solid: StaticBody3D
+var _root_meshes: Array[MeshInstance3D] = []
+var _root_mats: Array[ShaderMaterial] = []
+var _dirs: Array[Vector3] = []
+var _angle := 0.0
+var _angle_vel := 0.0
+var _creak := 0.0
+var _cued := false
+
+
+func _ready() -> void:
+	add_to_group("back_stump")
+	interact_radius = 1.35
+	if roots.size() != StumpRules.ROOTS:
+		roots = [StumpRules.ROOT_HP, StumpRules.ROOT_HP, StumpRules.ROOT_HP, StumpRules.ROOT_HP]
+	_build()
+	_show()
+
+
+func _build() -> void:
+	_pivot = Node3D.new()
+	add_child(_pivot)
+	_body = make_body(index)
+	_pivot.add_child(_body)
+	for i in StumpRules.ROOTS:
+		var a := TAU * i / StumpRules.ROOTS + 0.5 + index * 0.37
+		var dir := Vector3(cos(a), 0, sin(a))
+		_dirs.append(dir)
+		var m := ShaderMaterial.new()
+		m.shader = ROOT_SHADER
+		var mi := MeshInstance3D.new()
+		mi.material_override = m
+		add_child(mi)
+		_root_meshes.append(mi)
+		_root_mats.append(m)
+	_solid = StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = BODY_R
+	sh.height = BODY_H
+	cs.shape = sh
+	cs.position.y = BODY_H * 0.5
+	_solid.add_child(cs)
+	add_child(_solid)
+
+
+## The stump itself: a fat round of bark with rings on top and a jagged splinter or two.
+static func make_body(seed_index: int) -> Node3D:
+	var n := Node3D.new()
+	var mi := MeshInstance3D.new()
+	mi.mesh = SplitWood.mesh(BODY_H, PI, BODY_R)
+	for s in 3:
+		mi.set_surface_override_material(s, SplitWood.mat(s, 0.55, seed_index % 3))
+	mi.position.y = BODY_H * 0.5
+	mi.rotation.y = seed_index * 1.9
+	n.add_child(mi)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 40 + seed_index
+	for k in 4:
+		var a := rng.randf() * TAU
+		var spike := Art.cylinder(0.0, 0.07, rng.randf_range(0.14, 0.3), Art.WOOD.darkened(0.15), 5)
+		spike.position = Vector3(cos(a) * BODY_R * 0.75, BODY_H + 0.05, sin(a) * BODY_R * 0.75)
+		spike.rotation = Vector3(sin(a) * 0.25, 0, -cos(a) * 0.25)
+		n.add_child(spike)
+	var moss := Art.sphere(0.17, Color(0.36, 0.55, 0.18), 5, 8)
+	moss.scale = Vector3(1.2, 0.3, 1.0)
+	moss.position = Vector3(-0.13, BODY_H + 0.01, 0.08)
+	n.add_child(moss)
+	return n
+
+
+## A tapered root tube along the points; UV.x runs out from the stump.
+static func tube(pts: Array, r0: float, r1: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 7
+	var rings: Array = []
+	for i in pts.size():
+		var f := float(i) / (pts.size() - 1)
+		var fwd: Vector3 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var right := fwd.cross(Vector3.UP).normalized()
+		var up := right.cross(fwd).normalized()
+		var ring: Array = []
+		for k in sides + 1:
+			var a := TAU * k / sides
+			var n := right * cos(a) + up * sin(a)
+			ring.append([pts[i] + n * lerpf(r0, r1, f), n, Vector2(f, float(k) / sides)])
+		rings.append(ring)
+	for i in pts.size() - 1:
+		for k in sides:
+			for v in [rings[i][k], rings[i + 1][k], rings[i + 1][k + 1], rings[i][k], rings[i + 1][k + 1], rings[i][k + 1]]:
+				st.set_normal(v[1])
+				st.set_uv(v[2])
+				st.add_vertex(v[0])
+	return st.commit()
+
+
+## Where root `i` runs, given how far the stump has tipped: the stump end lifts with it.
+func _root_points(i: int) -> Array:
+	var dir := _dirs[i]
+	var side := Vector3(-dir.z, 0, dir.x)
+	var start := _pivot.transform * (dir * (BODY_R * 0.75) + Vector3(0, 0.2, 0))
+	if float(roots[i]) <= 0.0:   # snapped: a short splintered stub that lifts with the stump
+		var tip := _pivot.transform * (dir * (BODY_R + 0.2) + Vector3(0, 0.1, 0))
+		return [start, start.lerp(tip, 0.5), tip]
+	var mid := dir * (BODY_R + 0.34) + side * 0.09 + Vector3(0, 0.12 + maxf(start.y - 0.2, 0.0) * 0.5, 0)
+	var knee := dir * (BODY_R + 0.62) - side * 0.05 + Vector3(0, 0.05, 0)
+	var end := dir * (BODY_R + 0.95) + side * 0.04 + Vector3(0, -0.08, 0)
+	return [start, mid, knee, end]
+
+
+func _rebuild_roots() -> void:
+	for i in _root_meshes.size():
+		var alive := float(roots[i]) > 0.0
+		_root_meshes[i].mesh = tube(_root_points(i), 0.13, 0.045 if alive else 0.03)
+		var wear := 1.0 - clampf(float(roots[i]) / StumpRules.ROOT_HP, 0.0, 1.0)
+		var pull := float(heave["tension"])
+		_root_mats[i].set_shader_parameter("stress", 1.0 if not alive else clampf(wear * 0.55 + pull * 0.6, 0.0, 1.0))
+
+
+func _apply_tip() -> void:
+	# Tip about the foot of the stump on the farmer's side of the far root.
+	var axis := Vector3.UP.cross(pull_dir).normalized()
+	var b := Basis(axis, _angle)
+	var foot := pull_dir * BODY_R
+	_pivot.transform = Transform3D(b, foot - b * foot + Vector3(0, maxf(_angle, 0.0) * 0.22, 0))
+
+
+func get_prompt(_game: GameState) -> String:
+	if out:
+		return ""
+	var left := StumpRules.living(roots)
+	# Untyped on purpose: naming Player here would tie this script to the Game autoload.
+	var p: Node = get_tree().get_first_node_in_group("player") if is_inside_tree() else null
+	if p != null and p.get("stump") == self:
+		if heave["held"]:
+			return "HEAVE! Let go and catch it on the rock-back (%d roots)" % left
+		if StumpRules.in_rock_window(heave["since"]):
+			return "NOW! Grab again!"
+		return "It's rocking... [E] to heave (%d roots)" % left
+	return "[E] Grab the old stump: HOLD to heave, rock it loose (%d roots)" % left
+
+
+func interact(game: GameState) -> void:
+	if out or not is_inside_tree():
+		return
+	var p: Node = get_tree().get_first_node_in_group("player")
+	if p != null:
+		p.call("grab_stump", self)
+
+
+## The farmer takes hold from wherever he is standing.
+func take_hold(from: Vector3) -> void:
+	var d := from - global_position
+	d.y = 0.0
+	pull_dir = d.normalized() if d.length() > 0.05 else Vector3(0, 0, 1)
+	heave = StumpRules.fresh()
+	heave["since"] = StumpRules.ROCK_MAX + 0.05   # no free rock on the first pull
+	_cued = false
+
+
+func stand_point() -> Vector3:
+	return global_position + pull_dir * STAND
+
+
+## One tick of the farmer's grip. Returns the StumpRules events.
+func pull(held: bool, lever: bool, delta: float) -> Dictionary:
+	var ev := StumpRules.step(heave, roots, held, lever, delta)
+	var t: float = heave["tension"]
+	if ev["rocked"]:
+		_angle_vel += 1.2
+		Sfx.play_on(self, "clack", 0.7 + 0.15 * int(heave["momentum"]))
+		if is_inside_tree():
+			FX.float_text(self, global_position + Vector3(0, 1.2, 0), "ROCK x%d" % int(heave["momentum"]), Color(1.0, 0.9, 0.4))
+		_cued = false
+	if held:
+		_cued = false
+		_creak -= delta
+		if _creak <= 0.0 and t > 0.3:
+			_creak = 0.5 - 0.25 * t
+			Sfx.play_on(self, "creak", 0.55 + 0.7 * t)
+			if is_inside_tree() and t > StumpRules.BITE:
+				FX.burst(self, global_position + _dirs[maxi(StumpRules.weakest(roots), 0)] * 0.6 + Vector3(0, 0.1, 0), Color(0.34, 0.22, 0.13), 3, 0.06, 1.6, -9.0, "box", 70.0)
+	elif not _cued and StumpRules.in_rock_window(heave["since"]):
+		_cued = true
+		Sfx.play_on(self, "tick", 1.3)
+	if ev["snapped"] >= 0:
+		_snap(ev["snapped"])
+	if ev["out"]:
+		_pop()
+	return ev
+
+
+func _snap(i: int) -> void:
+	_angle_vel += 2.5
+	Sfx.play_on(self, "crack", 0.75 + 0.1 * (StumpRules.ROOTS - StumpRules.living(roots)))
+	if not is_inside_tree():
+		return
+	var at := global_position + _dirs[i] * (BODY_R + 0.3) + Vector3(0, 0.18, 0)
+	FX.burst(self, at, Color(0.93, 0.8, 0.55), 12, 0.07, 3.5, -10.0, "box", 75.0)
+	FX.burst(self, at, Color(0.34, 0.22, 0.13), 14, 0.09, 2.8, -10.0, "box", 60.0)
+	if StumpRules.living(roots) > 0:   # the last one says POP instead
+		FX.float_text(self, global_position + Vector3(0, 1.45, 0), "SNAP!", Color(1.0, 0.65, 0.3))
+	var g := get_node_or_null("/root/Game") as GameState
+	if g != null:
+		g.shake.emit(0.25)
+	FX.hit_stop(get_tree(), 0.35)
+
+
+## The last root goes: the stump leaps out, tumbles and breaks into logs.
+func _pop() -> void:
+	out = true
+	heave = StumpRules.fresh()
+	_show()
+	if not is_inside_tree():
+		return
+	Sfx.play_on(self, "thud", 0.8)
+	Sfx.play_on(self, "boing", 0.7)
+	var host: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+	var body := RigidBody3D.new()
+	body.mass = 8.0
+	var cs := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = BODY_R
+	sh.height = BODY_H
+	cs.shape = sh
+	cs.position.y = BODY_H * 0.5
+	body.add_child(cs)
+	body.add_child(make_body(index))
+	# The root ball comes up with it: torn stubs and a clump of earth.
+	for i in StumpRules.ROOTS:
+		var mi := MeshInstance3D.new()
+		var d := _dirs[i]
+		mi.mesh = tube([d * 0.2 + Vector3(0, 0.08, 0), d * 0.5 + Vector3(0, -0.04, 0), d * 0.68 + Vector3(0, -0.22, 0)], 0.11, 0.02)
+		var m := ShaderMaterial.new()
+		m.shader = ROOT_SHADER
+		m.set_shader_parameter("stress", 0.8)
+		mi.material_override = m
+		body.add_child(mi)
+	var clod := Art.sphere(0.3, Color(0.24, 0.15, 0.08), 5, 8)
+	clod.scale = Vector3(1.1, 0.55, 1.1)
+	body.add_child(clod)
+	host.add_child(body)
+	body.global_position = global_position + Vector3(0, 0.1, 0)
+	# Over the farmer's shoulder, so the hole and the flying stump are both in view.
+	var aside := pull_dir.cross(Vector3.UP).normalized()
+	body.linear_velocity = Vector3(0, 6.2, 0) + aside * 2.0 + pull_dir * 0.8
+	body.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5))
+	FX.burst(self, global_position + Vector3(0, 0.2, 0), Color(0.26, 0.16, 0.09), 40, 0.14, 5.5, -12.0, "box", 65.0)
+	FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(0.72, 0.6, 0.42, 0.8), 14, 0.24, 2.0, -0.5, "sphere", 90.0)
+	FX.shock_ring(self, global_position, Color(0.6, 0.48, 0.32), 2.6, 0.5)
+	FX.float_text(self, global_position + Vector3(0, 1.7, 0), "POP!", Color(1.0, 0.85, 0.3))
+	var g := get_node_or_null("/root/Game") as GameState
+	if g != null:
+		g.shake.emit(0.55)
+	FX.hit_stop(get_tree(), 0.6)
+	get_tree().create_timer(2.6).timeout.connect(_break_up.bind(body))
+	if patch != null:
+		patch.stump_out(self)
+
+
+func _break_up(body: RigidBody3D) -> void:
+	if not is_instance_valid(body) or not body.is_inside_tree():
+		return
+	var at := body.global_position
+	var host := body.get_parent()
+	var g := get_node_or_null("/root/Game") as GameState
+	for i in WOOD:
+		var w := WoodLog.new()
+		w.game = g
+		host.add_child(w)
+		w.global_position = at + Vector3(randf_range(-0.3, 0.3), 0.3 + 0.25 * i, randf_range(-0.3, 0.3))
+		w.pop(Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5)))
+	Sfx.play_on(self, "crunch", 1.0)
+	FX.burst(host, at + Vector3(0, 0.3, 0), Color(0.8, 0.62, 0.4), 18, 0.08, 3.5, -10.0, "box", 140.0)
+	body.queue_free()
+
+
+## The patch is cleared: rake the crater over so the new plots lie on clean ground.
+func heal(after: float) -> void:
+	var c := get_node_or_null("Crater") as Node3D
+	if c == null:
+		return
+	if after <= 0.0:
+		c.visible = false
+		return
+	var tw := c.create_tween()
+	tw.tween_interval(after)
+	tw.tween_property(c, "scale", Vector3(0.01, 1.0, 0.01), 1.2)
+	tw.tween_callback(c.hide)
+
+
+## Restore from a save.
+func set_state(r: Array, is_out: bool) -> void:
+	if r.size() == StumpRules.ROOTS:
+		roots = []
+		for v in r:
+			roots.append(clampf(float(v), 0.0, StumpRules.ROOT_HP))
+	out = is_out or StumpRules.living(roots) == 0
+	if out:
+		roots = [0.0, 0.0, 0.0, 0.0]
+	_show()
+
+
+func _show() -> void:
+	if _body == null:
+		return
+	_pivot.visible = not out
+	for mi in _root_meshes:
+		mi.visible = not out
+	_solid.process_mode = Node.PROCESS_MODE_DISABLED if out else Node.PROCESS_MODE_INHERIT
+	if out and get_node_or_null("Crater") == null:
+		var crater := MeshInstance3D.new()
+		crater.name = "Crater"
+		var q := QuadMesh.new()
+		q.size = Vector2(2.1, 2.1)
+		q.orientation = PlaneMesh.FACE_Y
+		crater.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = EARTH_SHADER
+		crater.material_override = m
+		crater.position.y = 0.09 + 0.002 * index
+		add_child(crater)
+	elif not out:
+		_angle = 0.0
+		_apply_tip()
+		_rebuild_roots()
+
+
+func _process(delta: float) -> void:
+	if out or _pivot == null:
+		return
+	var t: float = heave["tension"]
+	var held: bool = heave["held"]
+	# Underdamped spring: lets go, swings past, rocks back toward the farmer. That is the cue.
+	var target := t * TIP
+	var dt := minf(delta, 1.0 / 30.0)
+	_angle_vel += ((target - _angle) * (160.0 if held else 110.0) - _angle_vel * (14.0 if held else 2.6)) * dt
+	_angle = clampf(_angle + _angle_vel * dt, -0.22, TIP + 0.1)
+	if absf(_angle) < 0.001 and absf(_angle_vel) < 0.01 and t <= 0.0:
+		return
+	_apply_tip()
+	var strain := clampf(float(heave["strain"]) / StumpRules.SLIP, 0.0, 1.0)
+	_pivot.position.x += sin(Time.get_ticks_msec() * 0.06) * 0.018 * strain
+	_rebuild_roots()

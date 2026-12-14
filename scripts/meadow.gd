@@ -44,6 +44,8 @@ var _shock_at := Vector2.ZERO
 static func spot_ok(x: float, z: float) -> bool:
 	if absf(x) < 6.5 and absf(z) < 13.5:
 		return false   # farm + path
+	if BackPatch.in_yard(x, z):
+		return false   # the back patch grows its own weeds
 	if x > 7.5 and x < 21.5 and z > -2.5 and z < 11.0:
 		return false   # store
 	if x > 21.0 and z < -13.0:

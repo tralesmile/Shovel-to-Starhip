@@ -101,3 +101,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 
 (Run 100 note) Watering Cart untested by hand: `-- --watercart` puts it full at the field gate with a thirsty field. [E] grabs, walk north up the middle then come back, Shift corner hard to slop it, fill at the pond edge, [G] dumps. Check: does it steer comfortably inside the fence, does the two-pass watering feel better than the can, is the rainbow pleasant or too much, and is the ribbon tip (25%) worth it?
 
+
+(Run 101 note) Back Patch stumps untested by hand: `-- --stumps` puts you beside the patch east of the field with lever parts. [E] grabs a stump, HOLD to heave, let go, grab again when the prompt says NOW. Check: is the rock-back rhythm readable, is about 8 heaves a stump (fewer with good timing or the lever) too much or too little, is the backside slip funny, and do the new plots feel like a reward?

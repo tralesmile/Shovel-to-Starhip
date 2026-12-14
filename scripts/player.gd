@@ -36,6 +36,7 @@ var soapbox: Soapbox = null   ## the home-built contraption you are sitting in
 var _ride_from := Vector3.ZERO
 var _model_home := Transform3D.IDENTITY
 var mount: Critter = null
+var stump: BackStump = null   ## run 101: the old stump you have hold of
 var held_pet: Critter = null   ## a chicken riding on your head
 var floating := false          ## chicken-parachuting right now
 var barrow: Barrow = null      ## the wheelbarrow in your hands
@@ -160,7 +161,7 @@ var _scythe_node: Node3D
 
 ## Run 95: true while the farmer is walking about (not riding, driving, rafting or swinging).
 func on_foot() -> bool:
-	return mount == null and vehicle == null and bike == null and soapbox == null and raft == null and swing == null
+	return mount == null and vehicle == null and bike == null and soapbox == null and raft == null and swing == null and stump == null
 
 
 var _shoulder_bone := -2
@@ -705,7 +706,7 @@ func _make_shovel() -> Node3D:
 
 ## True when the farmer is standing about with empty-enough hands (not riding, driving or hauling).
 func is_on_foot_and_free() -> bool:
-	if zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null or bike != null:
+	if stump != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null or bike != null:
 		return false
 	return soapbox == null and vehicle == null and mount == null and barrow == null and hauling == null and held_pet == null and not _rod_out
 
@@ -870,7 +871,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				deep.swing()
 			elif bike != null:
 				bike.ring()
-			elif soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
+			elif stump != null or soapbox != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null:
 				pass   # no accidental bail-outs
 			elif mount != null:
 				headbutt()
@@ -881,12 +882,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif Game.talking:
 		return   # the talk box has the floor
 	elif event.is_action_pressed("interact"):
-		_use()
+		if stump == null:   # while gripping, [E] is the heave itself (read in _ride_stump)
+			_use()
 	elif event.is_action_pressed("pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif bike != null and event.is_action_pressed("whistle"):
 		bike.ring()
-	elif zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null or bike != null:
+	elif stump != null or zipping() or sail_mill != null or swing != null or wheel != null or raft != null or deep != null or bike != null:
 		return   # both hands are busy hanging on
 	elif event.is_action_pressed("drop_item"):
 		if mount != null and _cart() != null and _cart().saddle_action(Game, mount):
@@ -2118,6 +2120,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if sail_mill != null:
 		_ride_sail(delta)
+		return
+	if stump != null:
+		_ride_stump(delta)
 		return
 	if swing != null:
 		_ride_swing(delta)
@@ -3766,3 +3771,119 @@ func _reach(sk: Skeleton3D, upper: String, lower: String, end: String, target_po
 	var mid := BikeRules.bend_joint(root, target_pos, len_u, len_l, pole)
 	_aim_bone(sk, u, root, mid)
 	_aim_bone(sk, l, mid, mid + (target_pos - mid).normalized() * len_l)
+
+
+# ---------------------------------------------------------------- old stumps (run 101)
+
+var stump_scripted := -1      ## screenshot runs and tests: 1 heave, 0 let go, -1 read the buttons
+var _lever: Node3D
+
+
+func _heave_held() -> bool:
+	if stump_scripted >= 0:
+		return stump_scripted == 1
+	return Input.is_action_pressed("interact") or Input.is_action_pressed("interact_click") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+func grab_stump(s: BackStump) -> bool:
+	if s == null or s.out or stump != null or not is_on_foot_and_free() or Game.in_closet or gravity_scale < 1.0:
+		return false
+	stump = s
+	s.take_hold(global_position)
+	velocity = Vector3.ZERO
+	var held: Node3D = _hand_items.get(Game.current_tool)
+	if held != null:
+		held.visible = false
+	if Game.count("grub_lever") > 0:
+		if _lever == null:
+			_lever = _make_lever()
+			add_child(_lever)
+		_lever.visible = true
+	Sfx.play_on(self, "creak", 0.8)
+	return true
+
+
+func release_stump() -> void:
+	if stump == null:
+		return
+	if is_instance_valid(stump):
+		stump.heave = StumpRules.fresh()
+	stump = null
+	_model.rotation.x = 0.0
+	_model.position = Vector3.ZERO
+	if _lever != null:
+		_lever.visible = false
+	_on_tool_changed(Game.current_tool)
+
+
+## Gran's Grubbing Lever: an iron-shod pole jammed under the stump, over a stone to pivot on.
+func _make_lever() -> Node3D:
+	var n := Node3D.new()
+	var pole := Art.cylinder(0.045, 0.055, 1.7, Art.WOOD, 7)
+	pole.name = "Pole"
+	pole.position.z = 0.1
+	pole.rotation.x = PI * 0.5
+	n.add_child(pole)
+	var shoe := Art.cylinder(0.02, 0.075, 0.24, Color(0.82, 0.5, 0.3), 7)
+	shoe.position.z = 0.98
+	shoe.rotation.x = PI * 0.5
+	n.add_child(shoe)
+	var rock := Art.sphere(0.14, Color(0.6, 0.6, 0.64), 4, 6)
+	rock.position = Vector3(0, -0.14, 0.45)
+	n.add_child(rock)
+	return n
+
+
+func _ride_stump(delta: float) -> void:
+	var move := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var s := stump
+	if not is_instance_valid(s) or s.out or Game.in_closet or Game.talking or gravity_scale < 1.0 or move.length() > 0.5 \
+			or Input.is_action_just_pressed("jump") or global_position.distance_to(s.global_position) > 3.0 or float(s.heave["since"]) > StumpRules.LET_GO:
+		release_stump()
+		return
+	var lever := Game.count("grub_lever") > 0
+	var held := _heave_held()
+	var ev := s.pull(held, lever, delta)
+	if not held:   # get your breath back between heaves
+		stamina = FX.stamina_step(stamina, false, false, winded, delta)["stamina"]
+	var t: float = s.heave["tension"]
+	if held:
+		stamina = maxf(0.0, stamina - delta * (9.0 if lever else 18.0) * t * FoodBuffs.stamina_drain_mult(Game.buffs))
+	if ev["slipped"] or (held and stamina <= 0.0):
+		_stump_slip(s)
+		return
+	if ev["out"]:
+		release_stump()
+		_squash = 0.7
+		return
+	# Boots planted, leaning back against it.
+	var at := s.stand_point()
+	var go := at - global_position
+	velocity = Vector3(go.x * 10.0, velocity.y - gravity * delta, go.z * 10.0)
+	move_and_slide()
+	var face := s.global_position - global_position
+	_model.rotation.y = atan2(face.x, face.z)
+	_model.rotation.x = lerpf(_model.rotation.x, -0.5 * t + (0.12 if held else 0.18), 12.0 * delta)
+	var shiver := sin(Time.get_ticks_msec() * 0.05) * 0.025 * clampf(float(s.heave["strain"]) / StumpRules.SLIP, 0.0, 1.0)
+	_model.position = Vector3(shiver, 0, 0)
+	_squash = lerpf(_squash, 1.0 - 0.12 * t, 10.0 * delta)
+	_model.scale.y = _squash
+	if _anim.current_animation != "Idle":
+		_anim.play("Idle", 0.15)
+	crouching = false
+	if _lever != null and _lever.visible:
+		_lever.global_position = s.global_position + s.pull_dir * 0.65 + Vector3(0, 0.42 + 0.0, 0)
+		_lever.look_at(s.global_position + Vector3(0, 0.12, 0), Vector3.UP, true)
+		_lever.rotation.x += t * 0.25
+
+
+func _stump_slip(s: BackStump) -> void:
+	var back := s.pull_dir
+	release_stump()
+	velocity = back * 4.5 + Vector3(0, 2.5, 0)
+	move_and_slide()
+	_squash = 0.55
+	Sfx.play_on(self, "thud", 1.2)
+	FX.burst(self, global_position + Vector3(0, 0.15, 0), Color(0.72, 0.6, 0.42, 0.8), 8, 0.16, 1.8, -1.0, "sphere", 90.0)
+	Game.shake.emit(0.2)
+	Game.say("Your grip slips. Oof, straight onto your backside. Let go and rock it instead!")

@@ -35,7 +35,7 @@ static func family(id: String) -> String:
 		return "axe"
 	if id == "scythe":
 		return "scythe"
-	if id in ["springy_rod", "bug_net"]:
+	if id in ["springy_rod", "bug_net", "grub_lever"]:
 		return "pole"
 	if id in ["glint_lens", "prism_lens", "stethoscope"]:
 		return "lens"
