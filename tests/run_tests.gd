@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_water_cart", "test_blue_ribbon", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_jump_rules", "test_show_jump_leaps", "test_ostrich", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -10896,4 +10896,108 @@ func test_ostrich() -> bool:
 	root.add_child(o2)
 	o2.from_dict(d)
 	check(o2.tamed and o2.hearts == o.hearts, "friendship saved")
+	return true
+
+
+func test_water_cart() -> bool:
+	check(WaterCart.under_rose(Vector3(1.0, 0, 1.0)) and WaterCart.under_rose(Vector3(-1.8, 0, 2.0)), "plots under the rose drink")
+	check(not WaterCart.under_rose(Vector3(0, 0, -1.0)) and not WaterCart.under_rose(Vector3(3.0, 0, 1.0)), "plots behind or far to the side stay dry")
+	check(WaterCart.slop_amount(0.43, 20.0) >= 1.0 and WaterCart.slop_amount(0.7, 20.0) > WaterCart.slop_amount(0.45, 20.0), "a harder lean slops more")
+	check(WaterCart.slop_amount(0.7, 0.5) == 0.5, "cannot spill more than you carry")
+	check(WaterCart.by_pond(Vector3(Terrain.POND_CENTER.x + Terrain.POND_RADIUS + 1.0, 0, Terrain.POND_CENTER.y)) and not WaterCart.by_pond(Vector3.ZERO), "fills only at the pond edge")
+	var s := Vector2.ZERO
+	var v := Vector2.ZERO
+	for i in 20:
+		var r := WaterCart.slosh_step(s, v, Vector2(0, 12.0), 1.0 / 60.0)
+		s = r[0]
+		v = r[1]
+	check(s.y < -0.05, "pushing off piles the water at the back")
+	for i in 400:
+		var r := WaterCart.slosh_step(s, v, Vector2.ZERO, 1.0 / 60.0)
+		s = r[0]
+		v = r[1]
+	check(s.length() < 0.01, "the water settles again")
+	var g: GameState = root.get_node("Game")
+	g.inventory.clear()
+	var i := GameState.RECIPES.filter(func(r): return r["id"] == "water_cart")
+	check(i.size() == 1 and GameState.ITEMS.has("water_cart") and not GameState.stashable("water_cart"), "recipe and tool item exist")
+	var host := Node3D.new()
+	root.add_child(host)
+	var cart := WaterCart.new()
+	host.add_child(cart)
+	check(not cart.visible, "no cart until crafted")
+	g.add_item("water_cart", 1)
+	check(cart.visible, "crafting it rolls it out")
+	check(not cart.accepts("stone") and cart.load_frac() == 0.0, "it carries water, not rocks")
+	var plots: Array = []
+	for k in 3:
+		var p := FarmPlot.new()
+		host.add_child(p)
+		p.state = FarmPlot.State.TILLED
+		plots.append(p)
+	cart.position = Vector3(40, 0, 40)
+	cart.heading = 0.0
+	cart.rotation.y = 0.0
+	plots[0].position = Vector3(41, 0, 41)
+	plots[1].position = Vector3(39, 0, 41.5)
+	plots[2].position = Vector3(40, 0, 38)
+	check(cart.water_under_rose() == 0, "a dry tank waters nothing")
+	cart.set_water(5.0)
+	check(cart.water_under_rose() == 2 and plots[0].watered and plots[1].watered and not plots[2].watered, "the rose waters what is ahead")
+	check(absf(cart.water - 3.0) < 0.001 and cart.water_under_rose() == 0, "one unit a plot, wet ones are skipped")
+	var hen := Critter.new()
+	hen.kind = Critter.Kind.CHICKEN
+	hen.position = Vector3(40.5, 0, 41)
+	host.add_child(hen)
+	check(cart.spray_animals() == 1 and cart.spray_animals() == 0, "a hen under the rose gets one soaking, not a stream of them")
+	hen.free()
+	cart.tilt = 0.6
+	check(cart.spill(0, 1.0) == 1 and cart.water < 3.0, "a hard corner slops over the side")
+	cart.set_water(4.0)
+	plots[2].watered = false
+	check(cart.tip(g, false) >= 1 and plots[2].watered and cart.water == 0.0, "dumping drenches all around")
+	cart.position = Vector3(Terrain.POND_CENTER.x + Terrain.POND_RADIUS + 1.0, 0, Terrain.POND_CENTER.y)
+	cart.refill(1.0)
+	check(cart.water >= WaterCart.POND_FILL - 0.01, "the pond fills it")
+	cart.refill(10.0)
+	check(cart.water == WaterCart.TANK, "tank caps at full")
+	var d := cart.to_dict()
+	cart.set_water(0.0)
+	cart.from_dict(d)
+	check(cart.water == WaterCart.TANK, "water level saves")
+	host.free()
+	g.inventory.clear()
+	return true
+
+
+func test_blue_ribbon() -> bool:
+	check(FarmPlot.ribbon_bonus(35, 1, false) == 9 and FarmPlot.ribbon_bonus(35, 2, false) == 18, "a quarter of the value as a tip")
+	check(FarmPlot.ribbon_bonus(35, 1, true) == 0 and FarmPlot.ribbon_bonus(0, 1, false) == 0, "no ribbon once thirsty")
+	var g: GameState = root.get_node("Game")
+	var p := FarmPlot.new()
+	root.add_child(p)
+	p.state = FarmPlot.State.PLANTED
+	p.crop = "turnip"
+	for night in p.grow_days():
+		p.watered = true
+		p.on_new_day(g)
+	check(p.is_ripe() and not p.parched and p.has_ribbon(), "watered every night earns the rosette")
+	p._process(0.1)
+	check(p._rosette != null and p._rosette.visible, "the rosette shows")
+	p.on_new_day(g)
+	check(not p.parched, "a ripe plant is not judged for thirst")
+	var money := g.money
+	p.interact(g)
+	check(g.money > money, "Gran tips on harvest")
+	p.state = FarmPlot.State.PLANTED
+	p.growth = 0
+	p.parched = false
+	p.watered = false
+	p.on_new_day(g)
+	check(p.parched and not p.has_ribbon(), "one dry night loses the ribbon")
+	var d := p.to_dict()
+	p.parched = false
+	p.from_dict(d)
+	check(p.parched, "thirst is remembered in the save")
+	p.free()
 	return true

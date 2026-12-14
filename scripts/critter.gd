@@ -23,6 +23,7 @@ const RABBIT_ALERT := 9.0      ## ears up (and a freeze) inside this
 const RABBIT_RESPAWN := 70.0   ## seconds until a bonked rabbit hops back in
 var _alert_t := 0.0
 var _alert_pose := false
+var _dry_at := 0              ## ticks (ms) before the cart can splash this animal again
 var _flee_dir := Vector3.ZERO
 var _hop := 0.0
 var _gone := 0.0
@@ -503,6 +504,25 @@ func _hearts_burst(n: int) -> void:
 
 
 # ---------------------------------------------------------------- carried and thrown
+
+## Caught in the Watering Cart's spray: a startled squash, a squawk and a shower of drops.
+## Returns false while still dripping from the last one.
+func splashed() -> bool:
+	var now := Time.get_ticks_msec()
+	if _body == null or now < _dry_at or (kind != Kind.CHICKEN and kind != Kind.GOAT and kind != Kind.OSTRICH):
+		return false
+	_dry_at = now + 4000
+	var tw := create_tween()
+	tw.tween_property(_body, "scale", Vector3(1.25, 0.65, 1.25), 0.08)
+	tw.tween_property(_body, "scale", Vector3(0.82, 1.3, 0.82), 0.12)
+	tw.tween_property(_body, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	if is_inside_tree():
+		Sfx.play_on(self, "squeak", voice_pitch() * 1.3)
+		FX.burst(self, global_position + Vector3(0, 0.55, 0), SplashFx.WATER, 16, 0.06, 2.8, -9.0, "sphere", 80.0)
+		var word: String = {Kind.CHICKEN: "BAWK!", Kind.GOAT: "MEHHH!", Kind.OSTRICH: "HONK?!"}[kind]
+		FX.float_text(self, global_position + Vector3(0, 1.1, 0), word, Color(0.75, 0.9, 1.0))
+	return true
+
 
 func can_be_carried() -> bool:
 	return kind == Kind.CHICKEN and tamed and not held and not thrown

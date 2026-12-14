@@ -41,7 +41,7 @@ static func family(id: String) -> String:
 		return "lens"
 	if id in ["cowbell", "chime_charm", "goat_whistle"]:
 		return "bell"
-	if id in ["offroad_wheels", "drift_tyres", "barrow_spring", "wheelbarrow", "goat_cart", "crusher_jaws", "crusher_sieve", "sawmill_blade", "millstone_stone", "gem_bit"]:
+	if id in ["offroad_wheels", "drift_tyres", "barrow_spring", "wheelbarrow", "water_cart", "goat_cart", "crusher_jaws", "crusher_sieve", "sawmill_blade", "millstone_stone", "gem_bit"]:
 		return "wheel"
 	if id in ["rope_swing", "tow_chain", "longshot_string", "cart_net", "whisker_wobbler"]:
 		return "coil"

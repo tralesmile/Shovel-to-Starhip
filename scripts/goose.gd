@@ -234,6 +234,24 @@ func _feathers(amount: int) -> void:
 		FX.burst(get_parent(), global_position + Vector3(0, 0.6, 0), Color(0.97, 0.96, 0.92), amount, 0.07, 2.6, -2.2, "box", 160.0)
 
 
+## Sprayed by the Watering Cart: geese claim to love water. Not like this.
+func drench(g: GameState) -> bool:
+	if not bonkable() or state == State.FLY:
+		return false
+	var had := loot
+	loot = ""
+	_set_loot_model("")
+	_feathers(10)
+	_honk(1.8)
+	if is_inside_tree():
+		if had != "":
+			_drop(g, had)
+		FX.burst(self, global_position + Vector3(0, 0.6, 0), SplashFx.WATER, 24, 0.08, 3.5, -9.0, "sphere", 75.0)
+	g.say("SPLOSH! Lady Honksworth did not ask for a shower.%s" % (" She drops your %s!" % had if had != "" else ""))
+	_fly_off()
+	return true
+
+
 ## Swatted by a tool or a pebble: loot pops out onto the ground, a feather too.
 func bonk(g: GameState) -> void:
 	if not bonkable():

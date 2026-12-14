@@ -10,6 +10,7 @@ enum State { GRASS, TILLED, PLANTED }
 const SIZE := 1.8
 const PULL_TIME := 0.24
 const RUSTLE_RADIUS := 0.85
+const RIBBON_SHARE := 0.25
 
 var state: int = State.GRASS
 var watered: bool = false
@@ -19,6 +20,9 @@ var composted := false
 var picks := 0               ## harvests already taken from a regrowing plant
 var giant := false           ## this plot is part of a giant crop (FarmField owns it)
 var slept_wet := false       ## was watered when the last night fell
+var parched := false         ## this plant has gone to bed thirsty at least once (no ribbon)
+var _rosette: Node3D
+var _rosette_t := 0.0
 
 var _grass: MeshInstance3D
 var _soil: MeshInstance3D
@@ -123,6 +127,7 @@ func interact(game: GameState) -> void:
 					growth = 0
 					picks = 0
 					composted = false
+					parched = false
 					FX.burst(self, global_position + Vector3(0, 0.1, 0), Color(0.85, 0.75, 0.45), 6, 0.06, 1.5)
 					game.say("Planted a %s. Grow, little buddy." % crop)
 					_refresh()
@@ -170,6 +175,63 @@ func pour_water() -> void:
 	kick(Vector2(randf_range(-0.2, 0.2), 0.25))
 
 
+## Water without the can's pour arc (the Watering Cart's rose does its own showing).
+func soak() -> void:
+	if state == State.GRASS or watered:
+		return
+	watered = true
+	_apply_soil(true)
+	kick(Vector2(randf_range(-0.2, 0.2), 0.25))
+
+
+## Pure (tested): Gran's Blue Ribbon tip for a plant that never once went to bed thirsty.
+static func ribbon_bonus(sell: int, amount: int, was_parched: bool) -> int:
+	if was_parched or sell <= 0 or amount <= 0:
+		return 0
+	return maxi(1, int(round(sell * amount * RIBBON_SHARE)))
+
+
+func has_ribbon() -> bool:
+	return state == State.PLANTED and not giant and not parched and is_ripe()
+
+
+func _award_ribbon(game: GameState, what: String, amount: int) -> void:
+	var tip := ribbon_bonus(int(GameState.ITEMS.get(what, {}).get("sell", 0)), amount, parched)
+	if tip <= 0:
+		return
+	game.earn(tip)
+	game.say("Blue Ribbon %s! Never thirsty once. Gran tips you $%d." % [what, tip])
+	if is_inside_tree():
+		FX.float_text(self, global_position + Vector3(0, 1.0, 0), "BLUE RIBBON +$%d" % tip, Color(0.55, 0.8, 1.0))
+		FX.burst(self, global_position + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.3), 16, 0.07, 3.2, -5.0, "box", 80.0, true)
+		Sfx.play_on(self, "coin", 1.35)
+
+
+## A spinning rosette hovers over a ripe plant that earned it.
+func _show_rosette(on: bool) -> void:
+	if not on:
+		if _rosette != null:
+			_rosette.visible = false
+		return
+	if _rosette == null:
+		_rosette = Node3D.new()
+		add_child(_rosette)
+		var blue := Color(0.2, 0.45, 0.95)
+		for k in 8:
+			var petal := Art.sphere(0.05, blue.lightened(0.25 * (k % 2)), 4, 6)
+			petal.position = Vector3(cos(k * TAU / 8.0), sin(k * TAU / 8.0), 0) * 0.09
+			_rosette.add_child(petal)
+		var middle := Art.sphere(0.065, Color(1.0, 0.82, 0.25), 5, 8)
+		middle.scale.z = 0.6
+		_rosette.add_child(middle)
+		for s in [-1.0, 1.0]:
+			var tail := Art.box(Vector3(0.045, 0.15, 0.015), blue)
+			tail.position = Vector3(0.04 * s, -0.16, 0)
+			tail.rotation.z = 0.3 * s
+			_rosette.add_child(tail)
+	_rosette.visible = true
+
+
 ## Pure (tested): crops produced by one harvest. `lucky` is the old 1-in-5 bonus; compost always doubles.
 static func harvest_amount(has_compost: bool, lucky: bool) -> int:
 	return 2 if has_compost or lucky else 1
@@ -188,6 +250,8 @@ func _harvest(game: GameState) -> void:
 	# Small bonus chance keeps harvests exciting. Deterministic per plot+day for tests.
 	var amount := harvest_amount(composted, hash(str(name) + str(game.day)) % 5 == 0)
 	var picked := crop
+	_award_ribbon(game, picked, amount)
+	parched = false   # a regrowing vine earns its next ribbon afresh
 	picks += 1
 	var again := regrow_growth(crop, picks)
 	var old_plant: Node3D = _crop.get_child(0) if _crop.get_child_count() > 0 else null
@@ -293,6 +357,12 @@ func kick(push: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	var ribbon := has_ribbon()
+	_show_rosette(ribbon)
+	if ribbon:
+		_rosette_t += delta
+		_rosette.position = Vector3(0, 0.95 + 0.05 * sin(_rosette_t * 2.4), 0)
+		_rosette.rotation.y = _rosette_t * 1.6
 	if state != State.PLANTED or giant or _crop == null:
 		return
 	var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
@@ -326,6 +396,8 @@ func on_new_day(_game: GameState) -> void:
 	if state == State.PLANTED and watered and growth < grow_days() and not giant:
 		growth += 1
 		grew = true
+	elif state == State.PLANTED and not watered and growth < grow_days() and not giant:
+		parched = true
 	watered = false
 	_refresh()
 	if grew:
@@ -373,7 +445,7 @@ func clear_giant() -> void:
 
 func to_dict() -> Dictionary:
 	return {"state": state, "watered": watered, "growth": growth, "crop": crop,
-		"composted": composted, "picks": picks, "giant": giant}
+		"composted": composted, "picks": picks, "giant": giant, "parched": parched}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -384,6 +456,7 @@ func from_dict(d: Dictionary) -> void:
 	composted = bool(d.get("composted", false))
 	picks = int(d.get("picks", 0))
 	giant = bool(d.get("giant", false))
+	parched = bool(d.get("parched", false))
 	slept_wet = false
 	if not GameState.CROPS.has(crop):
 		crop = "turnip"

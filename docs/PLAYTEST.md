@@ -98,3 +98,6 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 98 note) Ostrich and show jumps untested by hand: `-- --ostrich` puts you beside a saddled-up-ready Duchess west of Gran's Paddock Jumps (east of the spaceport). [E] to ride, sprint east, press Space when the chalk chevrons turn gold, hold Space to flutter. Check: is the take-off window fair, is the heavier jump better for the goat too, do the fences sit well apart at sprint speed, is Duchess easy to see past from behind, and is the flutter too strong (it can carry you over the next fence)?
 
 (Run 99 note) Woodpile and splitting untested by hand: `-- --woodpile`. Split a log at the Chopping Block just west and watch the halves; [E] at the pile to stack, sleep, [E] to take the Seasoned Firewood; then sprint into the pile. Check: does the clatter trigger reliably at a sprint and never at a walk?
+
+(Run 100 note) Watering Cart untested by hand: `-- --watercart` puts it full at the field gate with a thirsty field. [E] grabs, walk north up the middle then come back, Shift corner hard to slop it, fill at the pond edge, [G] dumps. Check: does it steer comfortably inside the fence, does the two-pass watering feel better than the can, is the rainbow pleasant or too much, and is the ribbon tip (25%) worth it?
+

@@ -49,6 +49,9 @@ func _ready() -> void:
 	var barrow := Barrow.new()
 	barrow.name = "Barrow"
 	add_child(barrow)
+	var water_cart := WaterCart.new()
+	water_cart.name = "WaterCart"
+	add_child(water_cart)
 	var cart := GoatCart.new()
 	cart.name = "GoatCart"
 	add_child(cart)
@@ -269,6 +272,8 @@ func _ready() -> void:
 		_playtest_whiskers()
 	if OS.get_cmdline_user_args().has("--chop"):
 		_playtest_chop()
+	if OS.get_cmdline_user_args().has("--watercart"):
+		_playtest_watercart()
 	if OS.get_cmdline_user_args().has("--woodpile"):
 		_playtest_woodpile()
 	if OS.get_cmdline_user_args().has("--book"):
@@ -714,6 +719,25 @@ func _playtest_chop() -> void:
 	Game.add_item("wood", 8)
 	player.position = ChoppingBlock.SPOT + Vector3(1.5, 1.0, 2.5)
 	Game.say("Playtest: [E] stands a log on the block, then [E] again when the marker is in the green. Firewood stokes the oven.")
+
+
+## Playtest shortcut (run with  -- --watercart): the cart full at the field gate, a thirsty field.
+func _playtest_watercart() -> void:
+	Game.add_item("water_cart", 1)
+	for i in 16:
+		var plot := get_node("Farm/Plot_%02d" % i) as FarmPlot
+		plot.state = FarmPlot.State.PLANTED
+		plot.crop = "turnip" if i % 8 < 4 else "carrot"
+		plot.growth = 1
+		plot.watered = false
+		plot._refresh()
+	var cart := get_node("WaterCart") as WaterCart
+	cart.position = Vector3(0.0, 0.0, 6.6)
+	cart.heading = PI
+	cart.rotation.y = PI
+	cart.set_water(WaterCart.TANK)
+	player.position = Vector3(0.0, 1.0, 8.4)
+	Game.say("Playtest: [E] takes the handles, walk north over the field. Refill at the pond (west). [G] dumps.")
 
 
 ## Playtest shortcut (run with  -- --woodpile): a Woodpile by the Chopping Block, pockets full of logs.

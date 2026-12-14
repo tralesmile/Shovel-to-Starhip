@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=cw"):
+		await _water_cart_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=wp"):
 		await _woodpile_shots(p)
 		get_tree().quit()
@@ -6285,6 +6289,47 @@ func _ostrich_shots(p: Player) -> void:
 
 
 ## Run 99: the log cleaving in two, and Gran's Woodpile green, seasoned and clattered.
+func _water_cart_shots(p: Player) -> void:
+	get_tree().get_first_node_in_group("hud").set_help_visible(false)
+	Game.time_of_day = 0.45
+	for c in main.find_children("*", "", true, false):
+		if c is Critter:
+			c.visible = false
+	main._playtest_watercart()
+	var cart := main.get_node("WaterCart") as WaterCart
+	cart.scale = Vector3.ONE
+	p.global_position = Vector3(0.0, 1.0, 8.4)
+	_free_cam(Vector3(3.2, 2.6, 9.6), Vector3(0.0, 0.5, 6.4), 45.0)
+	await _wait(30)
+	cart.scale = Vector3.ONE
+	await _now("cw_parked.png")
+	p.grab_barrow(cart)
+	_free_cam(Vector3(4.2, 4.6, 7.4), Vector3(-0.4, 0.2, 1.2), 50.0)
+	Input.action_press("move_forward")
+	p._yaw = 0.0
+	await _wait(14)
+	await _now("cw_spray.png")
+	print("cart at ", cart.position, " water ", cart.water)
+	print("cart at ", cart.position, " water ", cart.water)
+	_free_cam(cart.global_position + Vector3(2.6, 1.8, -0.6), cart.global_position + Vector3(0, 0.5, -0.8), 48.0)
+	await _wait(3)
+	await _now("cw_spray2.png")
+	Input.action_release("move_forward")
+	await _wait(30)
+	_free_cam(cart.global_position + Vector3(1.1, 2.1, 1.3), cart.global_position + Vector3(0, 0.6, 0), 40.0)
+	await _wait(5)
+	await _now("cw_tank.png")
+	for i in 16:
+		var plot := main.get_node("Farm/Plot_%02d" % i) as FarmPlot
+		plot.crop = "turnip"
+		plot.growth = plot.grow_days()
+		plot.parched = false
+		plot._refresh()
+	_free_cam(Vector3(3.5, 3.0, 5.5), Vector3(0, 0.4, 0), 50.0)
+	await _wait(20)
+	await _now("cw_ribbon.png")
+
+
 func _woodpile_shots(p: Player) -> void:
 	get_tree().get_first_node_in_group("hud").set_help_visible(false)
 	Game.time_of_day = 0.42
