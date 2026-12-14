@@ -271,7 +271,7 @@ func catch_in_basket(item_id: String, from: Vector3) -> void:
 
 func _basket_bit(item_id: String, slot: int) -> MeshInstance3D:
 	var col := WoodLog.drop_color(item_id)
-	var bit := Art.box(Vector3(0.2, 0.07, 0.07), col) if item_id in ["wood", "plank", "firewood"] else Art.sphere(0.065, col, 4, 6)
+	var bit := Art.box(Vector3(0.2, 0.07, 0.07), col) if item_id in ["wood", "plank", "firewood", "dry_firewood"] else Art.sphere(0.065, col, 4, 6)
 	bit.position = Vector3(-0.07 + 0.07 * (slot % 3), 0.01 + 0.055 * (slot / 3), -0.04 + 0.08 * (slot % 2))
 	bit.rotation = Vector3(slot * 0.7, slot * 1.9, slot * 0.4)
 	return bit

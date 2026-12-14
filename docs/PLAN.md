@@ -741,3 +741,10 @@ Weakest part vs Valheim/Terraria: fires ignored the weather, so shelter never ma
 Weakest part vs Valheim/Core Keeper: a felled tree did not say what it would give. Sources: https://pcgamer.com/uk/chopping-down-trees-in-survival-games-ranked-from-worst-to-least-worst | https://docs.godotengine.org/en/4.4/tutorials/3d/particles/collision.html | https://godotshaders.com/shader/wind-driven-falling-particles-leaves-petals-feathers/
 - [x] APPLIED run 88: TIMBER tally on whole-tree fell, stump splinters, hearth cat follows you.
 - [ ] Particle-collision leaf litter that settles on the ground, cat sits on the bed, painted rugs.
+
+### Research backlog 2026-12-14 (run 99; 3 searches, links only, ideas from titles plus genre knowledge)
+- Weakest part vs Vintage Story / Valheim: splitting a log made a puff and some loot; the log never visibly split, and Firewood went straight into pockets with nowhere to live. Vintage Story players ask for more immersive splitting, and Valheim's wood stacks make supplies part of the base.
+- [x] APPLIED run 99 (feel + gathering): the Chopping Block log now cleaves into two real half-logs (bark, torn face, growth rings) that topple off, clack down and break into the Firewood where they land.
+- [x] APPLIED run 99 (make + graphics): Gran's Woodpile build piece (2 planks + 1 wood): stacks 24 billets that hop on one by one, seasons them overnight into Seasoned Firewood (better in campfire, oven and furnace, sells 7), spills logs when barged at a sprint, by goat or car. split_grain.gdshader (rings, pith, drying cracks, fibres).
+- Sources: https://www.vintagestory.at/forums/topic/13799-id-like-to-see-more-immersive-log-splitting/ | https://valheim.fandom.com/wiki/Wood_stack | https://wiki.vintagestory.at/Firewood | https://boingboing.net/2026/06/28/firewood-chopping-simulator.html
+- [ ] Next: rain slowing seasoning for piles out in the open; woodpiles snapping side by side; split shards from ore rocks on an anvil block; a hand-placed swing arc instead of a sweeping marker.

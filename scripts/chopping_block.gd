@@ -157,22 +157,29 @@ func _spawn_firewood(n: int, clean: bool) -> void:
 	if not is_inside_tree():
 		return
 	var host := get_parent()
-	var base := to_global(Vector3(0, 0.9, 0))
+	var base := to_global(Vector3(0, 0.95, 0))
 	Sfx.play_on(self, "chop", 0.85 if clean else 1.1)
+	Sfx.play_on(self, "crack", 0.8 if clean else 1.2)
 	if clean:
 		Sfx.play_on(self, "chime", 1.4)
-	FX.burst(host, base, Art.WOOD.lightened(0.4), 16 if clean else 8, 0.07, 3.2, -4.0, "box", 120.0)
+	FX.burst(host, base + Vector3(0, 0.3, 0), Art.WOOD.lightened(0.4), 16 if clean else 8, 0.05, 3.2, -9.0, "box", 120.0)
 	FX.hit_stop(get_tree(), 0.7 if clean else 0.35)
 	if game != null:
 		game.shake.emit(0.35 if clean else 0.2)
-	for i in n:
-		var w := WoodLog.new()
-		w.item_id = "firewood"
-		w.game = game
-		host.add_child(w)
-		w.global_position = base + Vector3(0, 0.1 * i, 0)
-		var side := -1.0 if i % 2 == 0 else 1.0
-		w.pop(Vector3(side * 2.6, 0.3, 0.0).rotated(Vector3.UP, rotation.y))
+	# The log really does come apart: two halves cleave along the grain and topple off the block.
+	var right := global_transform.basis.x.normalized()
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var half := SplitHalf.new()
+		half.game = game
+		half.variant = i + chopped
+		@warning_ignore("integer_division")
+		half.count = (n + 1 - i) / 2
+		host.add_child(half)
+		# Each half's bark faces outward and its split face looks back at the other one.
+		half.global_transform = Transform3D(global_transform.basis * Basis(Vector3.UP, side * PI * 0.5), base + right * side * 0.02)
+		half.linear_velocity = right * side * (2.3 if clean else 1.5) + Vector3(0, 2.2 if clean else 1.5, 0)
+		half.angular_velocity = global_transform.basis.z.normalized() * -side * (6.0 if clean else 3.5)
 
 
 func _spawn_log_back() -> void:
@@ -288,7 +295,7 @@ func _build() -> void:
 	_log.add_child(lg)
 	var lcap := Art.cylinder(0.2, 0.2, 0.02, bark, 10)
 	lcap.position.y = 0.6
-	lcap.material_override = _bark_mat(bark, 1, 5.0)
+	lcap.material_override = SplitWood.mat(0, 0.0, 1)
 	_log.add_child(lcap)
 	# Swing axe (shown for the swing only).
 	_axe_pivot = Node3D.new()

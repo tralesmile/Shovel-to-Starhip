@@ -182,6 +182,8 @@ func _ready() -> void:
 		add_child(CatBowlSpot.new())
 	elif def["style"] == "compostbin":
 		add_child(CompostBinSpot.new())
+	elif def["style"] == "woodpile":
+		add_child(WoodpileSpot.new())
 	elif def["style"] == "wormfiddle":
 		add_child(WormFiddleSpot.new())
 	elif def["style"] == "birdtable":

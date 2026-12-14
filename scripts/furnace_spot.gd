@@ -14,15 +14,15 @@ var _out: Array = []
 
 ## Pure (tested): which fuel to burn: Firewood first (it burns hotter), then wood; "" when short.
 static func fuel_pick(inv: Dictionary, need: int) -> String:
-	for id in ["firewood", "wood"]:
+	for id in ["dry_firewood", "firewood", "wood"]:
 		if int(inv.get(id, 0)) >= need:
 			return id
 	return ""
 
 
-## Pure (tested): smelt time; firewood runs a hotter fire (25% faster).
+## Pure (tested): smelt time; firewood runs a hotter fire (25% faster), seasoned hotter still (40%).
 static func smelt_time(fuel_id: String) -> float:
-	return GameState.SMELT_TIME * (0.75 if fuel_id == "firewood" else 1.0)
+	return GameState.SMELT_TIME * float({"dry_firewood": 0.6, "firewood": 0.75}.get(fuel_id, 1.0))
 
 
 ## Pure (tested): first smeltable ore the player can afford (ore + fuel), or "".
@@ -74,7 +74,7 @@ func interact(game: GameState) -> void:
 	game.remove_item(ore, int(d["ore"]))
 	game.remove_item(fid, int(d["fuel"]))
 	_queue.append(smelt_time(fid))
-	_hot = _hot or fid == "firewood"
+	_hot = _hot or fid != "wood"
 	_out.append(d["out"])
 	Sfx.play_on(self, "sizzle", 0.8)
 	FX.burst(self, global_position + Vector3(0, 0.5, 0.6), Color(1.0, 0.7, 0.2), 10, 0.07, 3.0, -4.0, "sphere", 60.0)

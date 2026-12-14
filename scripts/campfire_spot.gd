@@ -9,7 +9,7 @@ var _light: OmniLight3D
 var _embers: CPUParticles3D
 const FUEL_MAX := 300.0
 const FUEL_START := 150.0
-const FUEL_ITEMS := {"pinecone": 15.0, "firewood": 75.0, "hay": 20.0, "wood": 45.0}   ## seconds of burn per item
+const FUEL_ITEMS := {"pinecone": 15.0, "firewood": 75.0, "dry_firewood": 130.0, "hay": 20.0, "wood": 45.0}   ## seconds of burn per item
 var fuel := FUEL_START
 var indoor_grate := false   ## a Fieldstone Hearth: rakes out charcoal as it burns
 var flue_draws := false     ## a chimney is taking the smoke (HearthSmoke sets this)
@@ -66,7 +66,7 @@ static func can_cook(f: float) -> bool:
 
 ## Pure (tested): best fuel item the player holds (firewood, then hay, then wood), or "".
 static func fuel_in(inv: Dictionary) -> String:
-	for id in ["pinecone", "firewood", "hay", "wood"]:
+	for id in ["pinecone", "firewood", "hay", "wood", "dry_firewood"]:
 		if int(inv.get(id, 0)) > 0:
 			return id
 	return ""

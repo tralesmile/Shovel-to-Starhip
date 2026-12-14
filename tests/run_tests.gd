@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_jump_rules", "test_show_jump_leaps", "test_ostrich", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -7641,6 +7641,91 @@ func test_strongbox_loud() -> bool:
 			n.free()
 	s.free()
 	car.free()
+	return true
+
+
+func test_split_wood() -> bool:
+	var m := SplitWood.mesh(0.6, PI)
+	check(m.get_surface_count() == 3, "a split log has ends, split faces and bark")
+	var box := m.get_aabb()
+	check(absf(box.size.y - 0.6) < 0.001 and absf(box.size.x - SplitWood.RADIUS * 2.0) < 0.001 and box.position.z > -0.001 and absf(box.size.z - SplitWood.RADIUS) < 0.001, "a half round is half a round")
+	# Every triangle winds clockwise seen from its normal (Godot's front face).
+	var ok := true
+	for s in 3:
+		var a := m.surface_get_arrays(s)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var idx = a[Mesh.ARRAY_INDEX]
+		var count: int = v.size() if idx == null else idx.size()
+		for t in range(0, count, 3):
+			var i0: int = t if idx == null else idx[t]
+			var i1: int = t + 1 if idx == null else idx[t + 1]
+			var i2: int = t + 2 if idx == null else idx[t + 2]
+			if (v[i1] - v[i0]).cross(v[i2] - v[i0]).dot(n[i0]) > 0.0:
+				ok = false
+	check(ok, "split log faces point outward")
+	check(SplitWood.mat(0, 1.0, 2) == SplitWood.mat(0, 1.0, 2) and SplitWood.mat(0, 0.0, 2) != SplitWood.mat(0, 1.0, 2), "materials are shared per surface and dryness")
+	var host := Node3D.new()
+	root.add_child(host)
+	var half := SplitHalf.new()
+	half.game = game
+	half.count = 2
+	host.add_child(half)
+	var before := host.get_child_count()
+	half.give()
+	half.give()
+	var wood := 0
+	for c in host.get_children():
+		if c is WoodLog and c.item_id == "firewood":
+			wood += 1
+	check(wood == 2 and before == 1, "a half breaks into its firewood once")
+	host.free()
+	return true
+
+
+func test_woodpile() -> bool:
+	check(WoodpileSpot.room_for(20, 0) == 4 and WoodpileSpot.room_for(20, 10) == 0, "woodpile room")
+	check(WoodpileSpot.season(5, 3) == [0, 8], "a night seasons the green billets")
+	var seen := {}
+	for i in WoodpileSpot.CAP:
+		seen[WoodpileSpot.slot(i)] = true
+	check(seen.size() == WoodpileSpot.CAP and WoodpileSpot.slot(0).y < WoodpileSpot.slot(WoodpileSpot.CAP - 1).y, "every billet has its own slot, stacked upward")
+	check(WoodpileSpot.spill_count(10, 4.0) == 0 and WoodpileSpot.spill_count(10, 8.0) == WoodpileSpot.SPILL and WoodpileSpot.spill_count(2, 8.0) == 2 and WoodpileSpot.spill_count(0, 8.0) == 0, "only a real barge spills")
+	check(GameState.ITEMS.has("dry_firewood") and GameState.ITEMS["dry_firewood"]["sell"] > GameState.ITEMS["firewood"]["sell"], "seasoned firewood is worth more")
+	check(FurnaceSpot.smelt_time("dry_firewood") < FurnaceSpot.smelt_time("firewood") and CampfireSpot.FUEL_ITEMS["dry_firewood"] > CampfireSpot.FUEL_ITEMS["firewood"] and BreadOven.stoke_amount("dry_firewood") > BreadOven.stoke_amount("firewood"), "seasoned burns better everywhere")
+	check(FurnaceSpot.fuel_pick({"dry_firewood": 3, "firewood": 3}, 1) == "dry_firewood" and CampfireSpot.fuel_in({"dry_firewood": 1, "wood": 1}) == "wood", "furnace takes the best, campfire keeps it for last")
+	check(BuildWorld.PIECE_ORDER.has("woodpile") and BookRules.FARM.has("woodpile"), "woodpile can be crafted and built")
+	var host := Node3D.new()
+	root.add_child(host)
+	var pile := WoodpileSpot.new()
+	var entry := {"id": "woodpile"}
+	host.add_child(pile)
+	pile.entry = entry
+	game.add_item("firewood", 30)
+	pile.interact(game)
+	check(pile.green == 24 and game.count("firewood") == 6 and entry["g"] == 24, "stacking fills to the cap and is saved on the build entry")
+	pile.on_new_day(game)
+	check(pile.seasoned == 24 and pile.green == 0 and entry["s"] == 24, "seasoned by morning")
+	pile.interact(game)
+	var out := 0
+	for c in root.find_children("*", "RigidBody3D", true, false):
+		if c is WoodLog and c.item_id == "dry_firewood":
+			out += 1
+	for c in root.get_children():
+		if c is WoodLog and c.item_id == "dry_firewood":
+			c.free()
+	check(pile.seasoned == 16 and out == WoodpileSpot.TAKE, "taking out gives real pick-ups")
+	check(pile.barge(3.0, Vector3.FORWARD) == 0 and pile.barge(8.0, Vector3.FORWARD) == 6 and pile.total() == 10, "a sprint knocks logs off")
+	check(pile.barge(8.0, Vector3.FORWARD) == 0, "not twice in one stumble")
+	var reload := WoodpileSpot.new()
+	host.add_child(reload)
+	reload.entry = entry
+	reload.set_contents(int(entry.get("g", 0)), int(entry.get("s", 0)))
+	check(reload.total() == 10 and reload.seasoned == 10, "reload restores the stack")
+	for c in root.get_children():
+		if c is WoodLog:
+			c.free()
+	host.free()
 	return true
 
 

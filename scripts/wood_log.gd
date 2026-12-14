@@ -123,7 +123,7 @@ func _ready() -> void:
 	if item_id == "hay":
 		_build_hay()
 		return
-	if item_id == "firewood":
+	if item_id == "firewood" or item_id == "dry_firewood":
 		_build_firewood()
 		return
 	if item_id == "apple" or item_id == "pinecone":
@@ -651,22 +651,11 @@ func _build_firewood() -> void:
 	cyl.height = 0.5
 	cs.shape = cyl
 	add_child(cs)
-	var wedge := CylinderMesh.new()
-	wedge.top_radius = 0.12
-	wedge.bottom_radius = 0.13
-	wedge.height = 0.5
-	wedge.radial_segments = 3
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Art.WOOD.darkened(0.15)
-	bm.roughness = 1.0
-	wedge.material = bm
-	var mi := MeshInstance3D.new()
-	mi.mesh = wedge
-	add_child(mi)
-	for s in [-1.0, 1.0]:
-		var cap := Art.cylinder(0.09, 0.09, 0.02, Art.WOOD.lightened(0.45), 3)
-		cap.position.y = 0.25 * s
-		add_child(cap)
+	# A proper split billet: bark, torn face, ringed ends (seasoned ones are tan and cracked).
+	var billet := SplitWood.piece(0.5, PI * 0.75, 1.0 if item_id == "dry_firewood" else 0.0, int(get_instance_id() % 3))
+	billet.scale = Vector3(0.65, 1.0, 0.65)
+	billet.position.z = -0.08
+	add_child(billet)
 
 
 ## A sprig of Sunmint: a fan of leaves with a sunny bud.

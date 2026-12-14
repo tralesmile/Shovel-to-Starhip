@@ -269,6 +269,8 @@ func _ready() -> void:
 		_playtest_whiskers()
 	if OS.get_cmdline_user_args().has("--chop"):
 		_playtest_chop()
+	if OS.get_cmdline_user_args().has("--woodpile"):
+		_playtest_woodpile()
 	if OS.get_cmdline_user_args().has("--book"):
 		for pair in [["wood", 14], ["plank", 8], ["stone", 6], ["copper_ingot", 3], ["hay", 7], ["gem", 1]]:
 			Game.add_item(pair[0], pair[1])
@@ -712,6 +714,20 @@ func _playtest_chop() -> void:
 	Game.add_item("wood", 8)
 	player.position = ChoppingBlock.SPOT + Vector3(1.5, 1.0, 2.5)
 	Game.say("Playtest: [E] stands a log on the block, then [E] again when the marker is in the green. Firewood stokes the oven.")
+
+
+## Playtest shortcut (run with  -- --woodpile): a Woodpile by the Chopping Block, pockets full of logs.
+func _playtest_woodpile() -> void:
+	Game.add_item("wood", 10)
+	Game.add_item("firewood", 20)
+	var at := ChoppingBlock.SPOT + Vector3(-2.8, 0.0, -0.8)
+	var bw := get_node("BuildWorld") as BuildWorld
+	if bw != null:
+		at.y = Terrain.height_at(at.x, at.z)
+		Game.add_item("woodpile", 1)
+		bw.place("woodpile", at, 0, Game)
+	player.position = at + Vector3(0.0, 1.0, 2.4)
+	Game.say("Playtest: [E] stacks, sleep to season, then sprint into it for a clatter. The block is just west.")
 
 
 ## Playtest shortcut (run with  -- --safe): both heist tools, a car by the Mayor's Counting Shed.

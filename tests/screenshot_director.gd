@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=wp"):
+		await _woodpile_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=os"):
 		await _ostrich_shots(p)
 		get_tree().quit()
@@ -6278,3 +6282,47 @@ func _ostrich_shots(p: Player) -> void:
 	print("second fence: ", h2.last_result, " down ", h2.down.size())
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
+
+
+## Run 99: the log cleaving in two, and Gran's Woodpile green, seasoned and clattered.
+func _woodpile_shots(p: Player) -> void:
+	get_tree().get_first_node_in_group("hud").set_help_visible(false)
+	Game.time_of_day = 0.42
+	var cb := main.find_child("ChoppingBlock", true, false) as ChoppingBlock
+	for c in main.find_children("*", "", true, false):
+		if c is Critter:
+			c.visible = false       # the goat likes to stand on the lens
+	p.global_position = ChoppingBlock.SPOT + Vector3(-1.6, 0.5, -1.0)
+	_free_cam(cb.position + Vector3(0.6, 2.0, 3.4), cb.position + Vector3(0, 0.85, 0), 48.0)
+	cb.stand_log()
+	await _wait(30)
+	await _now("wp_block.png")
+	cb._land("clean")
+	await _wait(14)
+	await _now("wp_split.png")
+	await _wait(25)
+	await _now("wp_halves.png")
+	await _wait(60)
+	var bw := main.get_node("BuildWorld") as BuildWorld
+	var at := ChoppingBlock.SPOT + Vector3(-2.8, 0.0, -0.8)
+	at.y = Terrain.height_at(at.x, at.z)
+	Game.add_item("woodpile", 1)
+	bw.place("woodpile", at, 0, Game)
+	var pile := get_tree().get_first_node_in_group("woodpile") as WoodpileSpot
+	p.global_position = pile.global_position + Vector3(-2.5, 0.5, 1.0)
+	_free_cam(pile.global_position + Vector3(0.7, 1.25, 2.6), pile.global_position + Vector3(0, 0.6, 0), 45.0)
+	Game.add_item("firewood", 18)
+	pile.interact(Game)
+	await _wait(150)
+	await _now("wp_green.png")
+	pile.on_new_day(Game)
+	Game.add_item("firewood", 6)
+	pile.game = Game
+	pile.set_contents(6, 18)
+	await _wait(20)
+	await _now("wp_mixed.png")
+	p.global_position = pile.global_position + Vector3(-7.0, 0.5, 0.0)
+	await _wait(5)
+	pile.barge(8.0, Vector3(0.2, 0, 1.0))
+	await _wait(9)
+	await _now("wp_clatter.png")

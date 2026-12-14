@@ -44,6 +44,7 @@ const PIECES := {
 	"hearth_rug": {"name": "Woven Hearth Rug", "size": Vector3(1.7, 0.2, 1.2), "color": Color(0.78, 0.26, 0.2), "style": "rug"},
 	"cat_bowl": {"name": "Cat Bowl", "size": Vector3(0.5, 0.15, 0.5), "color": Color(0.86, 0.9, 0.95), "style": "catbowl"},
 	"compost_bin": {"name": "Compost Bin", "size": Vector3(0.95, 1.0, 0.95), "color": Color(0.55, 0.38, 0.22), "style": "compostbin"},
+	"woodpile": {"name": "Gran's Woodpile", "size": Vector3(1.6, 0.9, 0.55), "color": Color(0.55, 0.38, 0.22), "style": "woodpile"},
 	"worm_fiddle": {"name": "Gran's Worm Fiddle", "size": Vector3(0.3, 0.85, 0.3), "color": Color(0.4, 0.29, 0.18), "style": "wormfiddle"},
 	"show_jump": {"name": "Show Jump", "size": Vector3(2.55, 1.9, 0.5), "color": Color(0.96, 0.94, 0.88), "style": "showjump"},
 	"bird_table": {"name": "Robin's Bird Table", "size": Vector3(0.6, 1.45, 0.6), "color": Color(0.55, 0.4, 0.24), "style": "birdtable"},
@@ -51,7 +52,7 @@ const PIECES := {
 	"zip_tall": {"name": "Zip Post (tall)", "size": Vector3(0.34, 4.8, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 	"zip_short": {"name": "Zip Post (short)", "size": Vector3(0.34, 2.7, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "hearth_rug", "cat_bowl", "compost_bin", "worm_fiddle", "bird_table", "show_jump", "kicker_ramp", "zip_tall", "zip_short"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "hearth_rug", "cat_bowl", "compost_bin", "woodpile", "worm_fiddle", "bird_table", "show_jump", "kicker_ramp", "zip_tall", "zip_short"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -257,6 +258,8 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		model.add_child(CompostBinSpot.new())
 	elif def["style"] == "wormfiddle":
 		model.add_child(WormFiddleSpot.new())
+	elif def["style"] == "woodpile":
+		model.add_child(WoodpileSpot.new())
 	elif def["style"] == "birdtable":
 		model.add_child(BirdTableSpot.new())
 	elif def["style"] == "showjump":
@@ -266,7 +269,7 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		box.position.y = sz.y * 0.5
 		model.add_child(box)
 	for n in model.get_children():
-		if n is GateLeaf or n is NestSpot or n is BaitSpot or n is RainBarrelSpot or n is CatBowlSpot or n is CompostBinSpot or n is WormFiddleSpot or n is BirdTableSpot or n is HurdleSpot:
+		if n is GateLeaf or n is NestSpot or n is BaitSpot or n is RainBarrelSpot or n is CatBowlSpot or n is CompostBinSpot or n is WormFiddleSpot or n is WoodpileSpot or n is BirdTableSpot or n is HurdleSpot:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 			n.remove_from_group("interactable")
 			n.remove_from_group("nest")
@@ -275,6 +278,7 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 			n.remove_from_group("cat_bowl")
 			n.remove_from_group("compost_bin")
 			n.remove_from_group("worm_fiddle")
+			n.remove_from_group("woodpile")
 			n.remove_from_group("bird_table")
 			n.remove_from_group("hurdle")
 			n.remove_from_group("daily")
@@ -365,6 +369,9 @@ func _link_barrel(made: BuildPiece, d: Dictionary, _g: GameState) -> void:
 			ch.deluxe = bool(d.get("d", false))
 			ch.set_deluxe(ch.deluxe)
 			ch.set_contents(int(d.get("c", 0)), int(d.get("m", 0)), int(d.get("w", 0)))
+		elif ch is WoodpileSpot:
+			ch.entry = d
+			ch.set_contents(int(d.get("g", 0)), int(d.get("s", 0)))
 		elif ch is WormFiddleSpot:
 			ch.set_entry(d)
 		elif ch is BirdTableSpot:
