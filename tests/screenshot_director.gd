@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=os"):
+		await _ostrich_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=gs"):
 		await _good_strike_shots(p)
 		get_tree().quit()
@@ -6188,3 +6192,89 @@ func _tow_play(p: Player) -> void:
 	cam.look_at(car.hitch_pos() + Vector3(1.2, -0.2, 0))
 	await _wait(20)
 	await _now("tw_hitch.png")
+
+
+func _ostrich_shots(p: Player) -> void:
+	get_tree().get_first_node_in_group("hud").set_help_visible(false)
+	Game.time_of_day = 0.42
+	var bird := get_tree().get_first_node_in_group("flock_ostrich") as Critter
+	var spot := JumpCourse.SPOT
+	p.global_position = spot + Vector3(-9.0, 0.5, 7.0)
+	bird.global_position = spot + Vector3(-5.0, 0.0, 4.0)
+	bird.home = bird.position
+	bird.rotation.y = 0.9
+	bird.set_process(false)
+	_free_cam(bird.position + Vector3(2.6, 1.6, 2.2), bird.position + Vector3(0, 1.05, 0), 46.0)
+	await _wait(30)
+	await _now("os_bird.png")
+	_free_cam(bird.position + Vector3(3.0, 1.3, -1.0), bird.position + Vector3(0, 1.05, 0), 46.0)
+	await _wait(10)
+	await _now("os_side.png")
+	_free_cam(spot + Vector3(-6.0, 9.0, 16.0), spot + Vector3(12.0, 0.0, 0), 55.0)
+	await _wait(10)
+	await _now("os_course.png")
+	bird.set_process(true)
+	bird.befriend(Game)
+	Game.add_item("saddle", 1)
+	p.global_position = bird.position
+	for i in 5:
+		await get_tree().physics_frame
+	p.mount_critter(bird)
+	p.global_position = spot + Vector3(-11.0, 0.3, 0.0)
+	p._model.rotation.y = PI * 0.5
+	for i in 6:
+		await get_tree().physics_frame
+	_free_cam(p.global_position + Vector3(2.5, 2.0, 3.6), p.global_position + Vector3(0, 1.4, 0), 48.0)
+	await _wait(8)
+	await _now("os_ridden.png")
+	# Gallop at the first fence with real keys held, jumping on the mark.
+	var cam := get_viewport().get_camera_3d()
+	p._yaw = -PI * 0.5
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	var jumped := false
+	var shots := 0
+	var h: HurdleSpot = get_tree().get_first_node_in_group("jump_course").fences[0]
+	for i in 240:
+		await get_tree().physics_frame
+		var dist := h.global_position.x - p.global_position.x
+		var ideal := JumpRules.ideal_takeoff(p.velocity.x, Critter.mount_jump(bird.kind), p.gravity)
+		cam.global_position = p.global_position + Vector3(1.0, 2.2, 7.5)
+		cam.look_at(p.global_position + Vector3(1.5, 1.2, 0))
+		if jumped and shots >= 1 and p.velocity.y < 0.0:
+			Input.action_release("jump")   # a plain leap, no flutter
+		if not jumped and dist <= ideal + 3.0 and shots == 0:
+			shots = 1
+			cam.global_position = p.global_position + Vector3(-3.5, 4.2, 4.5)
+			cam.look_at(p.global_position + Vector3(4.0, 0.0, 0))
+			await _wait(2)
+			await _now("os_mark.png")
+		if not jumped and dist <= ideal + 0.1:
+			Input.action_press("jump")
+			jumped = true
+			print("jump at ", dist, " ideal ", ideal, " speed ", p.velocity.x)
+		elif jumped and shots == 1 and dist < 0.6:
+			shots = 2
+			print("over: feet ", p.global_position.y - h.global_position.y, " takeoff grade ", p.last_takeoff)
+			await _now("os_leap.png")
+		elif jumped and shots == 2 and p.is_on_floor():
+			shots = 3
+			Input.action_release("jump")
+			await _now("os_land.png")
+			break
+	print("fence result: ", h.last_result, " combo ", p.hurdle_combo)
+	Input.action_release("jump")
+	# Keep going without jumping: the next fence takes the rails with it.
+	var h2: HurdleSpot = get_tree().get_first_node_in_group("jump_course").fences[1]
+	for i in 200:
+		await get_tree().physics_frame
+		cam.global_position = h2.global_position + Vector3(-1.0, 2.6, 6.5)
+		cam.look_at(h2.global_position + Vector3(1.0, 0.8, 0))
+		if h2.last_result != "":
+			for k in 14:
+				await get_tree().physics_frame
+			await _now("os_clonk.png")
+			break
+	print("second fence: ", h2.last_result, " down ", h2.down.size())
+	Input.action_release("move_forward")
+	Input.action_release("sprint")

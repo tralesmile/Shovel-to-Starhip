@@ -237,6 +237,8 @@ func _ready() -> void:
 		_playtest_hollow()
 	if OS.get_cmdline_user_args().has("--puddles"):
 		_playtest_puddles()
+	if OS.get_cmdline_user_args().has("--ostrich"):
+		_playtest_ostrich()
 	if OS.get_cmdline_user_args().has("--goatcart"):
 		_playtest_goatcart()
 	if OS.get_cmdline_user_args().has("--muncher"):
@@ -436,6 +438,20 @@ func _playtest_puddles() -> void:
 	player.position = Vector3(10.0, 0.5, 9.5)
 	player._yaw = PI / 2.0
 	Game.say("Playtest: sprint, then tap Crouch to belly-slide. Jump into a puddle. Build the Rain Barrel.")
+
+
+## Playtest shortcut (run with  -- --ostrich): a saddled, friendly ostrich at Gran's Paddock
+## Jumps, and two Show Jumps of your own to put up.
+func _playtest_ostrich() -> void:
+	var bird := get_tree().get_first_node_in_group("flock_ostrich") as Critter
+	bird.befriend(Game)
+	bird.hearts = 3
+	Game.add_item("saddle", 1)
+	Game.add_item("show_jump", 2)
+	bird.position = JumpCourse.SPOT + Vector3(-9.0, 0.0, 0.0)
+	bird.home = bird.position
+	player.position = bird.position + Vector3(-1.6, 0.5, 0.0)
+	Game.say("Playtest: [E] to ride Duchess, gallop east at the jumps and press Space on the gold chalk mark.")
 
 
 ## Playtest shortcut (run with  -- --goatcart): a friendly saddled goat already in the shafts,
@@ -1865,6 +1881,15 @@ func _build_critters() -> void:
 		var ang := k * 1.05 + 0.4
 		r.position = Vector3(cos(ang) * (16.0 + k * 1.5), 0, sin(ang) * (16.0 + k * 1.5) - 6.0)
 		add_child(r)
+	var ostrich := Critter.new()
+	ostrich.name = "Ostrich"
+	ostrich.kind = Critter.Kind.OSTRICH
+	ostrich.roam = 4.0
+	ostrich.position = Vector3(31.0, 0, -8.0)
+	add_child(ostrich)
+	var course := JumpCourse.new()
+	course.name = "JumpCourse"
+	add_child(course)
 	var goat := Critter.new()
 	goat.name = "Goat"
 	goat.kind = Critter.Kind.GOAT

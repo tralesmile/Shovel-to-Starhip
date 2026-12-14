@@ -5,6 +5,7 @@ extends Node3D
 ## The owner moves the whole thing about; `animate()` only poses it. Faces +Z, feet at y=0.
 
 const FUR := preload("res://scripts/shaders/fur.gdshader")
+const PLUME := preload("res://scripts/shaders/plume.gdshader")
 
 const CHICKEN_COATS := [
 	[Color(0.98, 0.96, 0.9), Color(0.9, 0.82, 0.68), 0.0],      # white
@@ -25,6 +26,7 @@ var tail: Node3D
 var jaw: Node3D
 var eyes: Array[Node3D] = []
 var bags: Node3D                 ## goat saddle bags (hidden until crafted)
+var plume_mats: Array[ShaderMaterial] = []   ## ostrich feathers, streamed by running
 
 var _t := 0.0
 var _mud_shown := 0.0
@@ -194,6 +196,8 @@ static func make(kind_name: String, variant: int = 0) -> AnimalRig:
 	match kind_name:
 		"goat":
 			r._build_goat()
+		"ostrich":
+			r._build_ostrich()
 		"rabbit":
 			r._build_rabbit(variant)
 		"goose":
@@ -386,6 +390,115 @@ func _build_goat() -> void:
 		_ball(bags, Vector3(sx * 0.462, 0.02, -0.03), Vector3(0.018, 0.03, 0.03), brass)
 		_rod(bags, Vector3(sx * 0.25, 0.1, 0), Vector3(0, 0.27, 0), 0.03, 0.03, leather)
 	bags.visible = false
+
+
+## A card with its quill at `root`, lying along `dir`, `length` long and `width` across.
+func _plume(parent: Node3D, root: Vector3, dir: Vector3, length: float, width: float, mat: ShaderMaterial) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _plume_mesh()
+	mi.material_override = mat
+	var y := dir.normalized()
+	var side := Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.BACK
+	var z := side.cross(y).normalized()
+	var x := y.cross(z).normalized()
+	mi.transform = Transform3D(Basis(x * width, y * length, z * length), root)
+	parent.add_child(mi)
+
+
+## A unit card from the origin up +Y, gently bowed, finely split so the plume can sway.
+static func _plume_mesh() -> ArrayMesh:
+	if not _meshes.has("plume"):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		const N := 6
+		for i in N:
+			var quad: Array = []
+			for j in [i, i + 1]:
+				var t := float(j) / N
+				for sx in [0.0, 1.0]:
+					quad.append([Vector2(sx, t), Vector3(sx - 0.5, t, -t * t * 0.22)])
+			for k in [0, 1, 2, 1, 3, 2]:
+				st.set_uv(quad[k][0])
+				st.set_normal(Vector3.BACK)
+				st.add_vertex(quad[k][1])
+		_meshes["plume"] = st.commit()
+	return _meshes["plume"]
+
+
+func _plume_mat(tint: Color, shade: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PLUME
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("shade", shade)
+	plume_mats.append(m)
+	return m
+
+
+## Duchess: two long pale legs with backward knees, a round black powder-puff of a body,
+## white wing and tail plumes, a long noodle of a neck and enormous lashed eyes.
+func _build_ostrich() -> void:
+	var black := coat(Color(0.17, 0.13, 0.17), Color(0.26, 0.2, 0.25), 0.4, 9.0, 3.0)
+	var soft := coat(Color(0.17, 0.13, 0.17), Color(0.26, 0.2, 0.25), 0.4, 9.0, 3.0, false)
+	var skin := coat(Color(0.96, 0.68, 0.62))
+	var shin := coat(Color(0.93, 0.72, 0.62), Color(0.84, 0.56, 0.5), 0.3, 26.0, 5.0)
+	var bill := coat(Color(0.98, 0.66, 0.32))
+	var nail := coat(Color(0.3, 0.2, 0.2), Color.WHITE, 0.0, 1.0, 0.0, false)
+	var lash := coat(Color(0.06, 0.04, 0.05), Color.WHITE, 0.0, 1.0, 0.0, false)
+	var white := _plume_mat(Color(1.0, 0.98, 0.93), Color(0.74, 0.7, 0.8))
+	var dark := _plume_mat(Color(0.3, 0.23, 0.32), Color(0.1, 0.08, 0.12))
+	_ball(body, Vector3(0, 1.14, -0.04), Vector3(0.33, 0.3, 0.43), black)
+	_ball(body, Vector3(0, 1.17, 0.2), Vector3(0.24, 0.24, 0.23), soft)
+	_ball(body, Vector3(0, 1.2, -0.3), Vector3(0.26, 0.25, 0.22), soft)
+	# A shaggy skirt of dark feathers round her middle.
+	for i in 18:
+		var a := TAU * i / 18.0
+		var root := Vector3(sin(a) * 0.29, 1.17 + 0.03 * sin(i * 2.4), -0.05 + cos(a) * 0.38)
+		_plume(body, root, Vector3(sin(a) * 0.45, -0.75, cos(a) * 0.3 - 0.55), 0.3, 0.17, dark)
+	neck = _pivot(body, Vector3(0, 1.22, 0.32))
+	_rod(neck, Vector3(0, -0.06, -0.04), Vector3(0, 0.34, 0.2), 0.11, 0.062, skin)
+	_rod(neck, Vector3(0, 0.34, 0.2), Vector3(0, 0.76, 0.17), 0.062, 0.052, skin)
+	_ball(neck, Vector3(0, 0.34, 0.2), Vector3.ONE * 0.062, skin)
+	for i in 10:   # white ruff where the neck meets the body
+		var a := TAU * i / 10.0
+		_plume(neck, Vector3(sin(a) * 0.09, 0.03, 0.02 + cos(a) * 0.09), Vector3(sin(a) * 0.8, 0.15 - cos(a) * 0.3, cos(a) * 0.8), 0.16, 0.13, white)
+	head = _pivot(neck, Vector3(0, 0.79, 0.19))
+	_ball(head, Vector3(0, 0.02, 0.0), Vector3(0.105, 0.1, 0.115), skin)
+	_rod(head, Vector3(0, 0.0, 0.07), Vector3(0, -0.025, 0.24), 0.062, 0.022, bill)
+	jaw = _pivot(head, Vector3(0, -0.035, 0.06))
+	_rod(jaw, Vector3.ZERO, Vector3(0, -0.02, 0.15), 0.042, 0.014, bill)
+	for i in 5:   # a silly tuft on top
+		_rod(head, Vector3((i - 2) * 0.018, 0.1, -0.02), Vector3((i - 2) * 0.045, 0.2 - absf(i - 2) * 0.015, -0.06), 0.008, 0.002, lash)
+	for sx in [-1.0, 1.0]:
+		_eye(head, Vector3(sx * 0.085, 0.045, 0.055), 0.052, Color(0.62, 0.35, 0.12), false)
+		for k in 4:   # lashes for days
+			var base := Vector3(sx * (0.098 + k * 0.004), 0.096, 0.095 - k * 0.028)
+			_rod(head, base, base + Vector3(sx * 0.055, 0.04, 0.018 - k * 0.008), 0.008, 0.001, lash)
+		var w := _pivot(body, Vector3(sx * 0.29, 1.27, 0.1))
+		w.set_meta("side", sx)
+		_ball(w, Vector3(sx * 0.03, -0.06, -0.13), Vector3(0.07, 0.14, 0.24), black, Vector3(-0.2, 0, 0))
+		for k in 7:
+			var root := Vector3(sx * (0.07 + 0.004 * k), -0.04 - k * 0.018, 0.0 - k * 0.055)
+			_plume(w, root, Vector3(sx * 0.22, -0.28 - k * 0.03, -1.0), 0.42 - k * 0.012, 0.17, white)
+		wings.append(w)
+		var hip := _pivot(body, Vector3(sx * 0.15, 1.02, -0.02))
+		_ball(hip, Vector3(0, -0.02, 0), Vector3(0.11, 0.15, 0.12), soft)
+		_rod(hip, Vector3(0, -0.08, -0.01), Vector3(0, -0.5, -0.11), 0.072, 0.045, skin)
+		var knee := _pivot(hip, Vector3(0, -0.5, -0.11))
+		_ball(knee, Vector3.ZERO, Vector3.ONE * 0.052, shin)
+		_rod(knee, Vector3.ZERO, Vector3(0, -0.49, 0.1), 0.043, 0.032, shin)
+		var foot := Vector3(0, -0.49, 0.1)
+		_ball(knee, foot, Vector3.ONE * 0.036, shin)
+		for toe in [-0.32, 0.32]:
+			var tip := foot + Vector3(sin(toe) * 0.17, -0.02, cos(toe) * 0.17)
+			_rod(knee, foot, tip, 0.032, 0.018, shin)
+			_rod(knee, tip, tip + Vector3(sin(toe) * 0.05, -0.008, cos(toe) * 0.05), 0.02, 0.003, nail)
+		legs.append(hip)
+		knees.append(knee)
+	tail = _pivot(body, Vector3(0, 1.3, -0.42))
+	for i in 15:
+		var a := (i % 5 - 2) * 0.42
+		var lift := 0.15 + 0.32 * (i / 5)
+		_plume(tail, Vector3(sin(a) * 0.08, -0.04 + (i / 5) * 0.035, 0.02), Vector3(sin(a), lift + 0.25, -cos(a)), 0.46 - (i / 5) * 0.06, 0.22, white)
 
 
 func _build_rabbit(variant: int) -> void:
@@ -617,6 +730,9 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 	var rate := (1.9 if species == "chicken" or species == "chick" else 1.25) * clampf(speed, 0.0, 14.0) / (1.0 + speed * 0.09)
 	_stride = fposmod(_stride + delta * rate, 1.0) if moving else _stride
 	var amp := clampf(0.25 + speed * 0.12, 0.0, 0.85) if moving else 0.0
+	var bird := species == "ostrich"
+	for m in plume_mats:
+		m.set_shader_parameter("stream", clampf(speed / 11.0 + (0.4 if air else 0.0), 0.0, 1.0))
 	var blend := minf(1.0, 14.0 * delta)
 	for i in legs.size():
 		var ph := (_stride + leg_phase(i, legs.size(), gallop)) * TAU
@@ -628,6 +744,10 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 			var bend := knee_bend(hip, cos(ph) * (1.0 if moving else 0.0))
 			if air:
 				bend = 1.3
+			if bird:   # her "knee" is really an ankle: it folds the other way
+				bend = -bend * (1.3 if air else 1.0)
+				if air:
+					legs[i].rotation.x = lerpf(legs[i].rotation.x, 0.85 if i == 0 else 0.55, blend)
 			knees[i].rotation.x = lerpf(knees[i].rotation.x, bend, blend)
 
 	# Body: breathing at rest, a bob in stride.
@@ -645,6 +765,14 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 				push = head_thrust(_stride * 2.0) * 0.07
 			if state.get("graze", false):
 				pitch = 0.65 + maxf(0.0, sin(_t * 13.0)) * 0.75     # peck, peck
+		elif bird:
+			if state.get("graze", false):
+				pitch = 2.35 + maxf(0.0, sin(_t * 9.0)) * 0.18
+			elif moving:
+				pitch = sin(_stride * TAU * 2.0) * 0.07 + (0.38 if gallop else 0.04)
+				push = sin(_stride * TAU * 2.0 + 1.2) * 0.04
+			else:
+				pitch = sin(_t * 0.9) * 0.06
 		else:
 			if state.get("graze", false):
 				pitch = 1.35 if species == "goat" else (2.15 if is_deer() else (1.05 if species == "cow" else 0.45))
@@ -688,7 +816,7 @@ func animate(delta: float, speed: float, state: Dictionary = {}) -> void:
 	if tail != null:
 		var wag_rate := 17.0 if state.get("happy", false) else 3.1
 		var wag := sin(_t * wag_rate) * (0.55 if state.get("happy", false) else 0.14)
-		tail.rotation = Vector3(_tail_s.x, wag, wag * 0.4 if species == "goat" else 0.0)
+		tail.rotation = Vector3(_tail_s.x, wag * (0.5 if species == "ostrich" else 1.0), wag * 0.4 if species == "goat" else 0.0)
 
 	# Wings.
 	var flap: float = state.get("flap", 0.0)

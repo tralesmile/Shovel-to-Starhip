@@ -452,6 +452,8 @@ func _process(delta: float) -> void:
 		var cart_hint := cart.saddle_hint(player.mount) if cart != null else ""
 		if cart_hint != "":
 			ride = "[{interact}] Hop off  |  {interact_click} headbutt  |  " + cart_hint
+		if player.mount.kind == Critter.Kind.OSTRICH:
+			ride = "[{interact}] Hop off  |  {interact_click} peck  |  {sprint} sprint  |  {jump} leap, hold to flutter"
 		_prompt.text = InputPrompts.format(ride, InputPrompts.use_pad)
 	elif player and player.mount == null and Game.current_tool == GameState.Tool.BOW and player.target == null and player.is_on_foot_and_free():
 		_prompt.text = InputPrompts.format(player.bow_prompt(), InputPrompts.use_pad)

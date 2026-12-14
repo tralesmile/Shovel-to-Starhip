@@ -3,7 +3,7 @@ extends Interactable
 ## Wandering animals and flying things built from simple cartoon shapes.
 ## Chickens and the goat can be petted. Butterflies and birds only come out by day.
 
-enum Kind { CHICKEN, GOAT, BUTTERFLY, BIRD, RABBIT }
+enum Kind { CHICKEN, GOAT, BUTTERFLY, BIRD, RABBIT, OSTRICH }
 
 @export var kind: int = Kind.CHICKEN
 var home: Vector3
@@ -115,6 +115,8 @@ static func hop_height(phase: float) -> float:
 ## Taming (Stardew-style affection): feed a veggie 3 times and the animal becomes a follower.
 const TAME_FEEDS := 3
 const GOAT_HAY := 4            ## the goat will also take hay, an armful at a time
+const SHINY_FOODS := ["copper_ore", "copper_ingot", "gem"]   ## cheapest first
+const OSTRICH_SPOOK := 7.0     ## a wild ostrich bolts from anyone sprinting this near
 const FOLLOW_KEEP := 2.2      ## pets stop this far from you
 const FOLLOW_RUN := 7.0       ## farther than this and they trot at double speed
 const FOLLOW_WARP := 30.0     ## lost pets pop back next to you
@@ -127,6 +129,11 @@ var _heart_t := 0.0
 
 ## Pure (tested): what a critter eats to befriend it ("" when it cannot be tamed or you hold none).
 static func tame_food(kind: int, inv: Dictionary) -> String:
+	if kind == Kind.OSTRICH:   # ostriches only care for things that shine
+		for f in SHINY_FOODS:
+			if int(inv.get(f, 0)) > 0:
+				return f
+		return ""
 	if kind != Kind.CHICKEN and kind != Kind.GOAT:
 		return ""
 	for f in ["carrot", "turnip", "tomato"]:
@@ -212,19 +219,50 @@ const MOUNT_GALLOP := 13.0
 const MOUNT_JUMP := 7.2
 const MOUNT_SCALE := 1.5       ## the goat swells with pride (and so the farmer fits)
 const MOUNT_SEAT_Y := 1.0      ## seat height of the rider model above the ground at MOUNT_SCALE
+const OSTRICH_GALLOP := 16.5
+const OSTRICH_JUMP := 7.6
+const OSTRICH_SCALE := 1.15
+const OSTRICH_SEAT_Y := 1.05
+const FLUTTER_FALL := 2.4        ## hold Jump in the air: stubby wings, long leaps
+var fluttering := false
 var ridden := false
+var _spook_t := 0.0
+var _spook_dir := Vector3.ZERO
 var _saddle: Node3D
 var _stride := 0.0
 
 
 ## Pure (tested): can this critter be ridden with these pockets?
 static func can_mount(k: int, is_tamed: bool, inv: Dictionary) -> bool:
-	return k == Kind.GOAT and is_tamed and int(inv.get("saddle", 0)) > 0
+	return (k == Kind.GOAT or k == Kind.OSTRICH) and is_tamed and int(inv.get("saddle", 0)) > 0
 
 
 ## Pure (tested): ride speed. Galloping needs stamina (sprinting from FX.stamina_step); load slows the goat too.
-static func mount_speed(gallop: bool, load_mult: float) -> float:
-	return (MOUNT_GALLOP if gallop else MOUNT_WALK) * clampf(load_mult, 0.55, 1.0)
+static func mount_speed(gallop: bool, load_mult: float, k: int = Kind.GOAT) -> float:
+	var top := OSTRICH_GALLOP if k == Kind.OSTRICH else MOUNT_GALLOP
+	return (top if gallop else MOUNT_WALK) * clampf(load_mult, 0.55, 1.0)
+
+
+static func mount_jump(k: int) -> float:
+	return OSTRICH_JUMP if k == Kind.OSTRICH else MOUNT_JUMP
+
+
+static func mount_scale(k: int) -> float:
+	return OSTRICH_SCALE if k == Kind.OSTRICH else MOUNT_SCALE
+
+
+static func seat_y(k: int) -> float:
+	return OSTRICH_SEAT_Y if k == Kind.OSTRICH else MOUNT_SEAT_Y
+
+
+## The ostrich rider sits well back, behind that neck.
+static func seat_back(k: int) -> float:
+	return 0.3 if k == Kind.OSTRICH else 0.0
+
+
+## Pure (tested): an ostrich out-runs the goat but swings wide round corners.
+static func agility(k: int) -> float:
+	return 0.75 if k == Kind.OSTRICH else 1.0
 
 
 ## Pure (tested): seconds between hoof-beat puffs; faster at a gallop, 0 when standing still.
@@ -242,15 +280,18 @@ static func gait_swing(speed: float) -> float:
 func set_ridden(on: bool) -> void:
 	ridden = on
 	_stride = 0.0
+	fluttering = false
 	if on:
 		if _saddle == null:
 			_saddle = Node3D.new()
+			if kind == Kind.OSTRICH:
+				_saddle.position = Vector3(0, 0.47, -0.18)
 			rig.body.add_child(_saddle)
 			_part(Art.box(Vector3(0.5, 0.06, 0.4), Color(0.55, 0.12, 0.12)), Vector3(0, 0.96, -0.05), _saddle)    # blanket
 			_part(Art.box(Vector3(0.3, 0.08, 0.26), Color(0.42, 0.24, 0.12)), Vector3(0, 1.02, -0.05), _saddle)   # seat
 			_part(Art.box(Vector3(0.3, 0.12, 0.05), Color(0.42, 0.24, 0.12)), Vector3(0, 1.08, -0.2), _saddle)   # back
 		_saddle.visible = true
-		scale = Vector3.ONE * MOUNT_SCALE
+		scale = Vector3.ONE * mount_scale(kind)
 	else:
 		if _saddle != null:
 			_saddle.visible = false
@@ -263,18 +304,27 @@ func set_ridden(on: bool) -> void:
 
 
 ## Called every physics frame by the rider: gallop animation from the real speed.
-func ride_tick(delta: float, speed: float, on_floor: bool, ramming: bool = false, lean: float = 0.0) -> void:
+func ride_tick(delta: float, speed: float, on_floor: bool, ramming: bool = false, lean: float = 0.0, vy: float = 0.0) -> void:
 	_t += delta
 	if on_floor:
 		_hoof_step(delta, speed)
 	_refresh_bags()
-	rig.animate(delta, speed / MOUNT_SCALE, {"gallop": speed > MOUNT_WALK + 1.0, "air": not on_floor,
-		"ram": ramming, "happy": speed < 0.5, "chew": speed < 0.2 and fmod(_t, 7.0) < 2.0})
-	_body.rotation.x = lerpf(_body.rotation.x, -0.12 * clampf(speed / MOUNT_GALLOP, 0.0, 1.0) + (0.16 if ramming else 0.0), minf(1.0, 8.0 * delta))
+	rig.animate(delta, speed / mount_scale(kind), {"gallop": speed > MOUNT_WALK + 1.0, "air": not on_floor,
+		"ram": ramming, "happy": speed < 0.5, "chew": speed < 0.2 and fmod(_t, 7.0) < 2.0,
+		"flap": 1.0 if fluttering else (0.5 if kind == Kind.OSTRICH and not on_floor else 0.0)})
+	_body.rotation.x = lerpf(_body.rotation.x, ride_pitch(speed, on_floor, vy, ramming), minf(1.0, 8.0 * delta))
 	_body.rotation.z = lerpf(_body.rotation.z, lean, minf(1.0, 7.0 * delta))
 
 
+## Pure (tested): the body tips into a gallop, noses up as it leaps and down as it lands.
+static func ride_pitch(speed: float, on_floor: bool, vy: float, ramming: bool) -> float:
+	if not on_floor:
+		return clampf(-vy * 0.05, -0.32, 0.26)
+	return -0.12 * clampf(speed / MOUNT_GALLOP, 0.0, 1.0) + (0.16 if ramming else 0.0)
+
+
 const PET_LINES := {
+	Kind.OSTRICH: ["Duchess inspects you for jewellery.", "HONK. (She is very fond of you. And of your buttons.)", "Duchess bats her enormous eyelashes."],
 	Kind.CHICKEN: ["The chicken accepts your offering of pats.", "Bawk. (That means thanks.)", "The chicken judges your farming. Gently."],
 	Kind.GOAT: ["The goat is the 13th citizen. It knows.", "The goat eats your sleeve. Bonding!", "Mehhh. (The goat approves.)"],
 }
@@ -287,11 +337,11 @@ func _ready() -> void:
 	_prev_pos = position
 	_body = Node3D.new()
 	add_child(_body)
-	if kind == Kind.CHICKEN or kind == Kind.GOAT or kind == Kind.RABBIT:
-		add_child(blob_shadow(0.55 if kind == Kind.GOAT else 0.32 if kind == Kind.CHICKEN else 0.26))
-	if kind == Kind.CHICKEN or kind == Kind.GOAT:
+	if kind == Kind.CHICKEN or kind == Kind.GOAT or kind == Kind.RABBIT or kind == Kind.OSTRICH:
+		add_child(blob_shadow(0.55 if kind == Kind.GOAT or kind == Kind.OSTRICH else 0.32 if kind == Kind.CHICKEN else 0.26))
+	if kind == Kind.CHICKEN or kind == Kind.GOAT or kind == Kind.OSTRICH:
 		add_to_group("saveable")
-	if kind == Kind.CHICKEN or kind == Kind.GOAT or kind == Kind.RABBIT:
+	if kind == Kind.CHICKEN or kind == Kind.GOAT or kind == Kind.RABBIT or kind == Kind.OSTRICH:
 		add_to_group("grass_bender")
 	match kind:
 		Kind.CHICKEN:
@@ -302,6 +352,11 @@ func _ready() -> void:
 			_build_goat()
 			_speed = 1.0
 			interact_radius = 1.7
+		Kind.OSTRICH:
+			add_to_group("flock_ostrich")
+			_adopt(AnimalRig.make("ostrich"))
+			_speed = 1.4
+			interact_radius = 1.9
 		Kind.BUTTERFLY:
 			_build_butterfly()
 			_speed = 1.5
@@ -318,8 +373,8 @@ func _ready() -> void:
 
 
 func get_prompt(game: GameState) -> String:
-	var nm := "chicken" if kind == Kind.CHICKEN else "goat"
-	if kind != Kind.CHICKEN and kind != Kind.GOAT:
+	var nm := noun()
+	if nm == "":
 		return ""
 	if held or thrown or wheeling:
 		return ""
@@ -328,12 +383,28 @@ func get_prompt(game: GameState) -> String:
 			"pickup":
 				return "[E] Pick up your chicken (%s) - hold Jump to float" % heart_text(hearts)
 			"ride":
-				return "[E] Saddle up and ride the goat (%s)" % heart_text(hearts)
+				return "[E] Saddle up and ride %s (%s)" % ["Duchess" if kind == Kind.OSTRICH else "the goat", heart_text(hearts)]
 		return "[E] Pet your %s (%s)" % [nm, heart_text(hearts)]
 	var food := tame_food(kind, game.inventory)
 	if food != "":
+		if kind == Kind.OSTRICH:
+			return "[E] Show Duchess the %s (%d/%d hearts)" % [GameState.ITEMS[food]["name"], affection, TAME_FEEDS]
 		return "[E] Feed %s to the %s (%d/%d hearts)" % [GameState.ITEMS[food]["name"], nm, affection, TAME_FEEDS]
+	if kind == Kind.OSTRICH:
+		return "[E] Pat the ostrich (she wants something shiny: copper or a gem)"
 	return "[E] Pet the %s" % nm
+
+
+## Pure-ish: what to call this animal ("" = not one you can befriend).
+func noun() -> String:
+	match kind:
+		Kind.CHICKEN:
+			return "chicken"
+		Kind.GOAT:
+			return "goat"
+		Kind.OSTRICH:
+			return "ostrich"
+	return ""
 
 
 func interact(game: GameState) -> void:
@@ -362,9 +433,9 @@ func interact(game: GameState) -> void:
 		if bool(r["tamed"]):
 			befriend(game)
 			FX.burst(self, global_position + Vector3(0, 1.2, 0), Color(1, 0.85, 0.3), 16, 0.12, 3.5, -3.0, "sphere", 120.0)
-			game.say("%s is now your friend! Pet it every day to grow closer." % ("The chicken" if kind == Kind.CHICKEN else "The goat"))
+			game.say("%s is now your friend! Pet it every day to grow closer." % ("The " + noun()) if kind != Kind.OSTRICH else "Duchess pockets the shiny and decides you are HERS. (Saddle her to ride.)")
 		else:
-			game.say("Nom! The %s likes you a little more." % ("chicken" if kind == Kind.CHICKEN else "goat"))
+			game.say("Nom! The %s likes you a little more." % noun() if kind != Kind.OSTRICH else "GULP. Duchess swallows it whole and flutters her lashes.")
 		return
 	pet(game)
 
@@ -381,7 +452,7 @@ func befriend(game: GameState) -> void:
 func pet(game: GameState) -> void:
 	_happy_t = 1.8
 	_wait = 1.5
-	Sfx.play_on(self, "cluck" if kind == Kind.CHICKEN else "bleat", randf_range(0.9, 1.15))
+	Sfx.play_on(self, voice(), randf_range(0.9, 1.15) * voice_pitch())
 	if _body != null and is_inside_tree():
 		var tw := create_tween()
 		tw.tween_property(_body, "scale", Vector3(1.18, 0.76, 1.18), 0.09)
@@ -416,6 +487,14 @@ func pet(game: GameState) -> void:
 	var lines: Array = PET_LINES.get(kind, [])
 	if lines.size() > 0:
 		game.say(lines[randi() % lines.size()])
+
+
+func voice() -> String:
+	return "bleat" if kind == Kind.GOAT else "cluck"
+
+
+func voice_pitch() -> float:
+	return 0.55 if kind == Kind.OSTRICH else 1.0
 
 
 func _hearts_burst(n: int) -> void:
@@ -1095,7 +1174,7 @@ func _process(delta: float) -> void:
 		return   # the rider (ride_tick) or the carrier (hold_tick) drives
 	_t += delta
 	match kind:
-		Kind.CHICKEN, Kind.GOAT:
+		Kind.CHICKEN, Kind.GOAT, Kind.OSTRICH:
 			if thrown:
 				_fly(delta)
 			else:
@@ -1128,7 +1207,7 @@ func _pose(delta: float) -> void:
 	_startle_t = maxf(0.0, _startle_t - delta)
 	var moved := Vector2(position.x - _prev_pos.x, position.z - _prev_pos.z).length() / maxf(delta, 0.001)
 	_prev_pos = position
-	if kind == Kind.GOAT:
+	if kind == Kind.GOAT or kind == Kind.OSTRICH:
 		_hoof_step(delta, moved)
 	_speed_now = lerpf(_speed_now, minf(moved, 14.0), minf(1.0, 12.0 * delta))
 	var idle := _speed_now < 0.15 and _happy_t <= 0.0 and not thrown
@@ -1149,6 +1228,11 @@ func _pose(delta: float) -> void:
 			state["graze"] = (idle and cycle < 4.0) or feed_eating > 0.0
 			state["chew"] = (idle and cycle >= 4.0 and cycle < 6.5) or feed_eating > 0.0
 			state["call"] = _called > 0.0 and fmod(_t, 1.2) < 0.3
+		Kind.OSTRICH:
+			state["graze"] = idle and cycle < 2.6
+			state["call"] = _called > 0.0 and fmod(_t, 1.2) < 0.3
+			state["flap"] = 0.6 if _spook_t > 0.0 or _happy_t > 0.0 else 0.0
+			state["gallop"] = _speed_now > 4.0
 		Kind.RABBIT:
 			state["graze"] = idle and cycle < 3.0
 			state["alert"] = _alert_pose
@@ -1207,9 +1291,9 @@ func _follow(delta: float, pl: Node3D) -> void:
 			_called = 0.0
 			_happy_t = 2.0
 			_hearts_burst(3)
-			Sfx.play_on(self, "cluck" if kind == Kind.CHICKEN else "bleat", 1.1)
+			Sfx.play_on(self, voice(), 1.1 * voice_pitch())
 		else:
-			_run_toward(delta, to, 11.0 if kind == Kind.GOAT else 7.0)
+			_run_toward(delta, to, 11.0 if kind == Kind.GOAT else (14.0 if kind == Kind.OSTRICH else 7.0))
 			return
 	if mode == 0:
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(1.0, 3.0 * delta))
@@ -1260,6 +1344,8 @@ func _walk(delta: float) -> void:
 		_drop_cargo()   # you drove off: she puts it down
 	elif kind == Kind.CHICKEN and _startled(delta):
 		return
+	elif kind == Kind.OSTRICH and _spooked(delta):
+		return
 	if _wait > 0.0:
 		_wait -= delta
 		return
@@ -1275,6 +1361,36 @@ func _walk(delta: float) -> void:
 	position += step
 	position.y = ground_y(position.x, position.z)
 	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), 6.0 * delta)
+
+
+## Pure (tested): does a wild ostrich bolt from someone this near?
+static func ostrich_spooks(dist: float, sprinting: bool) -> bool:
+	return sprinting and dist < OSTRICH_SPOOK
+
+
+## Charge a wild ostrich and she legs it, feathers flying, a good way round her meadow.
+func _spooked(delta: float) -> bool:
+	var pl = get_tree().get_first_node_in_group("player")
+	if _spook_t <= 0.0:
+		if pl == null or not pl.visible:
+			return false
+		var away: Vector3 = position - pl.position
+		away.y = 0.0
+		if not ostrich_spooks(away.length(), Vector2(pl.velocity.x, pl.velocity.z).length() > 7.0):
+			return false
+		_spook_t = 1.4
+		# Run away, but bend back toward home so she never leaves the meadow.
+		var back := home - position
+		back.y = 0.0
+		_spook_dir = (away.normalized() + back * 0.09).normalized()
+		Sfx.play_on(self, "cluck", 0.5)
+		FX.burst(get_parent(), global_position + Vector3(0, 1.0, 0), Color(0.98, 0.97, 0.93), 10, 0.09, 2.4, -2.0, "box", 160.0)
+	_spook_t -= delta
+	position += _spook_dir * 9.0 * delta
+	position.y = ground_y(position.x, position.z)
+	rotation.y = lerp_angle(rotation.y, atan2(_spook_dir.x, _spook_dir.z), minf(1.0, 12.0 * delta))
+	_target = position
+	return true
 
 
 ## Run at a wild hen and it explodes into feathers and scoots off.

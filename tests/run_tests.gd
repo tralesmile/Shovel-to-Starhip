@@ -34,7 +34,7 @@ func _run() -> void:
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
 		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
-		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
+		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_jump_rules", "test_show_jump_leaps", "test_ostrich", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
 		var ok = call(test)
@@ -10682,4 +10682,133 @@ func test_good_strikes() -> bool:
 	check(lazy.done and lazy.stars == 0 and not lazy.marked and lazy.grades == [0, 0, 0], "no presses: plain blows, no stars")
 	check(int(game.craft_stars["copper_axe"]) == 3, "a worse make keeps the best")
 	host.free()
+	return true
+
+
+func test_jump_rules() -> bool:
+	var g := 9.8
+	check(JumpRules.mount_gravity(3.0) < JumpRules.mount_gravity(-3.0), "mounts fall heavier than they rise")
+	check(JumpRules.apex_height(Critter.MOUNT_JUMP, g) + JumpRules.HOOF_TUCK > float(JumpRules.HEIGHTS[2]) + 0.2, "a goat can clear the High fence")
+	check(JumpRules.ideal_takeoff(13.0, 7.2, g) > JumpRules.ideal_takeoff(6.5, 7.2, g) * 1.8, "faster means jumping from farther out")
+	var ideal := JumpRules.ideal_takeoff(13.0, 7.2, g)
+	check(JumpRules.grade(ideal, 13.0, 7.2, g) == 2, "on the mark = perfect")
+	check(JumpRules.grade(ideal + JumpRules.window(13.0) * 1.5, 13.0, 7.2, g) == 1, "near the mark = good")
+	check(JumpRules.grade(ideal + 6.0, 13.0, 7.2, g) == 0, "far off = plain")
+	check(JumpRules.grade(ideal, 0.0, 7.2, g) == 0, "standing jumps are never graded")
+	check(JumpRules.rail_heights(0).size() < JumpRules.rail_heights(2).size(), "taller fences have more rails")
+	check(is_equal_approx(float(JumpRules.rail_heights(1)[-1]), float(JumpRules.HEIGHTS[1])), "top rail at the named height")
+	check(JumpRules.crossing(Vector2(0, -0.2), Vector2(0, 0.2)) == 0.5, "crossing between the posts")
+	check(JumpRules.crossing(Vector2(3, -0.2), Vector2(3, 0.2)) < 0.0, "passing outside the posts is not a jump")
+	check(JumpRules.crossing(Vector2(0, 0.2), Vector2(0, 0.6)) < 0.0, "same side is no crossing")
+	check(JumpRules.knocked([0.3, 0.7, 1.15], 1.3).is_empty(), "high hooves clear everything")
+	check(JumpRules.knocked([0.3, 0.7, 1.15], 0.8) == [2], "a low leap takes the top rail")
+	check(JumpRules.knocked([0.3, 0.7, 1.15], 0.0).size() == 3, "running through takes the lot")
+	check(JumpRules.combo_after(2, true) == 3 and JumpRules.combo_after(5, false) == 0, "combo counts clean fences")
+	var a := JumpCourse.advance(0, 0, 0, true)
+	check(a["next"] == 1 and a["start"], "the first fence starts a round")
+	a = JumpCourse.advance(1, 1, 1, true)
+	a = JumpCourse.advance(int(a["next"]), 1, 2, true)
+	check(a["done"] and a["next"] == 0, "three clean in order = clear round")
+	check(JumpCourse.advance(1, 1, 1, false)["next"] == 0, "a knock ends the round")
+	check(JumpCourse.advance(0, 0, 1, true)["next"] == 0, "cannot start in the middle")
+	var w := JumpCourse.advance(0, 0, 2, true)
+	check(w["dir"] == -1 and JumpCourse.advance(1, -1, 1, true)["next"] == 2, "the course can be ridden westward too")
+	return true
+
+
+func test_show_jump_leaps() -> bool:
+	var pl = load("res://scripts/player.gd").new()
+	root.add_child(pl)
+	var goat := Critter.new()
+	goat.kind = Critter.Kind.GOAT
+	root.add_child(goat)
+	goat.tamed = true
+	var auto = root.get_node("Game")
+	auto.add_item("saddle", 1)
+	check(game.craft(_recipe_index_of("show_jump")) == false, "no timber, no show jump")
+	game.add_item("plank", 3)
+	game.add_item("hay", 1)
+	check(game.craft(_recipe_index_of("show_jump")) and game.count("show_jump") == 1, "show jump recipe")
+	var h := HurdleSpot.new()
+	h.level = 1
+	root.add_child(h)
+	check(h.rails.size() == JumpRules.rail_heights(1).size(), "rails in their cups")
+	h.interact(game)
+	check(h.level == 2 and h.rails.size() == JumpRules.rail_heights(2).size(), "[E] raises the fence")
+	h.set_level(1)
+	check(pl.mount_critter(goat), "mounted")
+	h.pass_over(pl, 2.0, Vector3(0, 0, -8))
+	check(h.last_result == "clean" and h.down.is_empty() and pl.hurdle_combo == 1, "a high leap is clean")
+	h.pass_over(pl, 0.75, Vector3(0, 0, -8))
+	check(h.last_result == "knock" and h.down.size() == 1 and pl.hurdle_combo == 0, "clip the top rail and it goes")
+	check(h.debris.size() == 1 and h.debris[0] is RigidBody3D, "the rail falls as a real body")
+	check(h.debris[0].collision_layer == 0, "rails never block the rider")
+	check(h.get_prompt(game) == "", "no prompt steals [E] while riding")
+	h.reset_rails()
+	check(h.down.is_empty() and h.rails[-1].visible, "rails hop back")
+	h.pass_over(pl, 0.0, Vector3(0, 0, -8))
+	check(h.down.size() == h.rails.size(), "barging through takes every rail")
+	# Real clear round through the course.
+	var course := JumpCourse.new()
+	root.add_child(course)
+	var money := game.money
+	for i in 3:
+		course.fences[i].course = null
+		course.jumped(game, i, true)
+	check(game.best_round >= 0.0 and game.money > money and course.next == 0, "three fences finish the round and pay")
+	# Placed as a build piece, the height is saved on the entry.
+	var bw := BuildWorld.new()
+	root.add_child(bw)
+	game.add_item("show_jump", 1)
+	bw.place("show_jump", Vector3(4, 0, 4), 0, game)
+	check(game.built.size() == 1, "placed")
+	var spot: HurdleSpot = null
+	for n in root.find_children("*", "Node3D", true, false):
+		if n is HurdleSpot and not n.entry.is_empty():
+			spot = n
+	check(spot != null, "the piece has a live jump")
+	if spot != null:
+		spot.set_level(2)
+		check(int(game.built[0].get("h", -1)) == 2, "height saved")
+	game.best_round = 7.5
+	var data := game.to_dict()
+	game.best_round = 0.0
+	game.from_dict(data)
+	check(is_equal_approx(game.best_round, 7.5), "best round saved")
+	pl.dismount()
+	auto.inventory.erase("saddle")
+	return true
+
+
+func test_ostrich() -> bool:
+	var o := Critter.new()
+	o.kind = Critter.Kind.OSTRICH
+	root.add_child(o)
+	check(o.rig != null and o.rig.legs.size() == 2 and o.rig.knees.size() == 2 and o.rig.wings.size() == 2, "two legs, two ankles, two wings")
+	check(o.rig.plume_mats.size() == 2, "white and black plumes")
+	check(Critter.tame_food(Critter.Kind.OSTRICH, {"carrot": 9}) == "", "she has no use for veg")
+	check(Critter.tame_food(Critter.Kind.OSTRICH, {"gem": 1, "copper_ore": 1}) == "copper_ore", "cheapest shiny first")
+	check(not Critter.can_mount(Critter.Kind.OSTRICH, false, {"saddle": 1}), "wild ostrich cannot be ridden")
+	check(Critter.can_mount(Critter.Kind.OSTRICH, true, {"saddle": 1}), "saddled friend can")
+	check(Critter.mount_speed(true, 1.0, Critter.Kind.OSTRICH) > Critter.mount_speed(true, 1.0), "faster than the goat")
+	check(Critter.agility(Critter.Kind.OSTRICH) < Critter.agility(Critter.Kind.GOAT), "but swings wider")
+	check(MountSteer.turn_limit(10.0, true, 0.75) < MountSteer.turn_limit(10.0, true), "agility narrows the turn")
+	check(Critter.ostrich_spooks(4.0, true) and not Critter.ostrich_spooks(4.0, false) and not Critter.ostrich_spooks(12.0, true), "only a charge spooks her")
+	check(Critter.ride_pitch(10.0, false, 6.0, false) < 0.0 and Critter.ride_pitch(10.0, false, -6.0, false) > 0.0, "nose up rising, down falling")
+	game.add_item("copper_ore", 3)
+	for i in Critter.TAME_FEEDS:
+		o.interact(game)
+	check(o.tamed and game.count("copper_ore") == 0, "three shinies tame her")
+	o.rig.animate(0.1, 12.0, {"gallop": true})
+	check(o.rig.knees[0].rotation.x <= 0.0 and o.rig.knees[1].rotation.x <= 0.0, "ankles fold backwards")
+	o.set_ridden(true)
+	check(is_equal_approx(o.scale.x, Critter.OSTRICH_SCALE), "mount size")
+	o.ride_tick(0.1, 14.0, true)
+	o.set_ridden(false)
+	var d := o.to_dict()
+	var o2 := Critter.new()
+	o2.kind = Critter.Kind.OSTRICH
+	root.add_child(o2)
+	o2.from_dict(d)
+	check(o2.tamed and o2.hearts == o.hearts, "friendship saved")
 	return true

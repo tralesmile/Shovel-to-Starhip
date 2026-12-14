@@ -10,14 +10,14 @@ const ACCEL := 14.0
 const BRAKE := 22.0
 
 
-static func turn_limit(speed: float, on_floor: bool) -> float:
+static func turn_limit(speed: float, on_floor: bool, agility: float = 1.0) -> float:
 	var t := clampf((speed - CARVE_SPEED) / (Critter.MOUNT_GALLOP - CARVE_SPEED), 0.0, 1.0)
-	return lerpf(TURN_SLOW, TURN_FAST, t) * (1.0 if on_floor else 0.35)
+	return lerpf(TURN_SLOW, TURN_FAST, t) * (1.0 if on_floor else 0.35) * agility
 
 
 ## `vel` and `wish` are ground velocities (x, z). Returns {"velocity", "turn_rate"}; the
 ## turn rate is signed, positive = turning left (increasing model yaw).
-static func step(vel: Vector2, wish: Vector2, delta: float, on_floor: bool) -> Dictionary:
+static func step(vel: Vector2, wish: Vector2, delta: float, on_floor: bool, agility: float = 1.0) -> Dictionary:
 	var speed := vel.length()
 	var dir := vel / maxf(speed, 0.001)
 	if wish.length() < 0.1:
@@ -28,7 +28,7 @@ static func step(vel: Vector2, wish: Vector2, delta: float, on_floor: bool) -> D
 	if absf(angle) > 2.5 and on_floor:
 		# Pulling hard back: dig the hooves in first, turn once slow.
 		return {"velocity": dir * move_toward(speed, 0.0, BRAKE * delta), "turn_rate": 0.0}
-	var limit := turn_limit(speed, on_floor) * delta
+	var limit := turn_limit(speed, on_floor, agility) * delta
 	var turned := clampf(angle, -limit, limit)
 	var target := wish.length() * (1.0 - 0.18 * clampf(absf(angle) / 2.0, 0.0, 1.0))
 	var next := move_toward(speed, target, (ACCEL if target > speed else BRAKE * 0.5) * delta)

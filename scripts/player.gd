@@ -55,6 +55,10 @@ var _lunge := 0.0
 var _ram_cd := 0.0
 var _ram_done := {}
 var _mount_lean := 0.0
+var _mount_squash := 0.0     ## landing dip on the mount's springs
+var _flutter_t := 0.0
+var hurdle_combo := 0        ## show jumps cleared in a row
+var last_takeoff := 0        ## grade of the last leap at a fence (2 = perfect)
 var _whistle_cd := 0.0
 var _hoof_t: float = 0.0
 var _shape: CollisionShape3D
@@ -1313,6 +1317,81 @@ func release_pet() -> void:
 	c.set_down(at)
 
 
+## Leaving the ground on a mount: timing against the nearest show jump ahead matters.
+func _mount_takeoff() -> void:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var f := Vector3(sin(_model.rotation.y), 0, cos(_model.rotation.y))
+	var best: HurdleSpot = null
+	var best_d := INF
+	for node in get_tree().get_nodes_in_group("hurdle"):
+		var h := node as HurdleSpot
+		if h == null:
+			continue
+		var at := h.to_local(global_position)
+		var go := h.global_transform.basis.inverse() * f
+		if absf(at.x) > JumpRules.HALF_WIDTH + 0.6 or go.z * signf(at.z) > -0.6:
+			continue
+		if absf(at.z) < best_d and absf(at.z) < 14.0:
+			best = h
+			best_d = absf(at.z)
+	FX.burst(get_parent(), global_position + Vector3(0, 0.1, 0) - f * 0.6, Color(0.78, 0.7, 0.55), 9, 0.14, 2.6, -2.0, "sphere", 70.0)
+	Sfx.play_on(self, "swish", 0.75)
+	_mount_squash = 0.55
+	if best == null:
+		return
+	var grade := JumpRules.grade(best_d, speed, Critter.mount_jump(mount.kind), gravity * gravity_scale)
+	last_takeoff = grade
+	velocity.y *= JumpRules.boost(grade)
+	if grade == 2:
+		best.flash()
+		_float_text("PERFECT LEAP!", Color(1.0, 0.85, 0.25))
+		Sfx.play_on(self, "chime", 1.25)
+		FX.burst(get_parent(), global_position + Vector3(0, 0.4, 0), Color(1.0, 0.82, 0.25), 18, 0.08, 3.6, -5.0, "box", 160.0, true)
+		Game.shake.emit(0.18)
+	elif grade == 1:
+		_float_text("Nice!", Color(0.95, 0.97, 1.0))
+
+
+## Four (or two) feet hit the turf: the body dips on its springs and throws up a ring of dust.
+func _mount_landing(fall: float) -> void:
+	_mount_squash = clampf(fall / 11.0, 0.45, 1.0)
+	for k in 10:
+		var a := TAU * k / 10.0
+		FX.burst(get_parent(), global_position + Vector3(cos(a) * 0.8, 0.08, sin(a) * 0.8), Color(0.82, 0.74, 0.58), 2, 0.17, 1.4, -0.6, "sphere", 60.0)
+	Sfx.play_on(self, "thud", 1.1)
+	Game.shake.emit(clampf(fall * 0.022, 0.1, 0.24))
+
+
+## A show jump was cleared (or clattered) under us.
+func cleared_hurdle(h: HurdleSpot, clean: bool) -> void:
+	hurdle_combo = JumpRules.combo_after(hurdle_combo, clean)
+	if clean:
+		var word := "CLEAR!" if hurdle_combo < 2 else "CLEAR x%d!" % hurdle_combo
+		_float_text(word, Color(0.55, 1.0, 0.55))
+		Sfx.play_on(self, "happy", 1.0 + 0.12 * mini(hurdle_combo, 6))
+		FX.burst(get_parent(), h.global_position + Vector3(0, float(JumpRules.HEIGHTS[h.level]) + 0.2, 0), Color.from_hsv(fmod(hurdle_combo * 0.17, 1.0), 0.6, 1.0), 14, 0.07, 3.0, -5.0, "box", 180.0, true)
+	else:
+		_float_text("CLONK!", Color(1.0, 0.5, 0.35))
+		Game.shake.emit(0.22)
+	if h.course != null and mount != null:
+		h.course.jumped(Game, h.course_index, clean)
+
+
+func _float_text(text: String, col: Color) -> void:
+	if not is_inside_tree():
+		return
+	var l := Art.label(text, 110, col)
+	l.no_depth_test = true
+	get_parent().add_child(l)
+	l.global_position = global_position + Vector3(0, 3.0, 0)
+	l.scale = Vector3.ONE * 0.4
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:y", l.position.y + 0.8, 0.7)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_ease(Tween.EASE_IN)
+	tw.tween_callback(l.queue_free)
+
+
 ## Goat headbutt: a short head-down lunge that wrecks what it meets.
 func headbutt() -> bool:
 	if zipping() or sail_mill != null:
@@ -1362,7 +1441,7 @@ func whistle() -> int:
 		_music_note(i)
 	var behind := Vector3(sin(_yaw), 0, cos(_yaw))   # toward the camera, so arrivals run into view
 	var n := 0
-	for group in ["flock_goat", "flock"]:
+	for group in ["flock_goat", "flock_ostrich", "flock"]:
 		for node in get_tree().get_nodes_in_group(group):
 			var c := node as Critter
 			if c != null and c.call_to(global_position, behind):
@@ -1556,16 +1635,21 @@ func mount_critter(c: Critter) -> bool:
 	_lunge = 0.0
 	_ram_done.clear()
 	mount = c
+	_mount_squash = 0.0
+	hurdle_combo = 0
 	_on_tool_changed(Game.current_tool)
 	c.set_ridden(true)
 	global_position = c.global_position
-	_model.position.y = Critter.MOUNT_SEAT_Y
+	_model.position.y = Critter.seat_y(c.kind)
 	_model.rotation.y = c.rotation.y
 	_zoom = maxf(_zoom, 8.0)
 	FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(0.85, 0.8, 0.6), 12, 0.14, 2.2, -1.0, "sphere", 120.0)
 	Sfx.play_on(self, "happy", 0.8)
 	Game.shake.emit(0.15)
-	Game.say("Giddy-up! Shift to gallop, Space to jump, click to HEADBUTT, E to hop off.")
+	if c.kind == Critter.Kind.OSTRICH:
+		Game.say("HONK! Shift to sprint, Space to leap (hold it to flutter), click to PECK, E to hop off.")
+	else:
+		Game.say("Giddy-up! Shift to gallop, Space to jump, click to HEADBUTT, E to hop off.")
 	return true
 
 
@@ -1573,13 +1657,15 @@ func dismount() -> void:
 	if mount == null:
 		return
 	_lunge = 0.0
+	var was := mount.kind
+	mount.rig.position.y = 0.0
 	mount.set_ridden(false)
 	mount.home = mount.position
 	mount = null
 	_on_tool_changed(Game.current_tool)
-	_model.position.y = 0.0
+	_model.position = Vector3.ZERO
 	FX.burst(self, global_position + Vector3(0, 0.1, 0), Color(0.78, 0.7, 0.55), 8, 0.12, 1.8, -1.0, "sphere", 90.0)
-	Game.say("You slide off. The goat looks smug.")
+	Game.say("You slide off. The goat looks smug." if was == Critter.Kind.GOAT else "You slide off. Duchess admires herself in your shiny eyes.")
 
 
 func _on_car_bump() -> void:
@@ -2064,10 +2150,12 @@ func _physics_process(delta: float) -> void:
 	_coyote = jr["coyote"]
 	_jump_buf = jr["buffer"]
 	if not is_on_floor():
-		velocity.y -= gravity * gravity_scale * delta
+		velocity.y -= gravity * gravity_scale * delta * (JumpRules.mount_gravity(velocity.y) if mount != null else 1.0)
 	if jr["jump"]:
 		var boots := Game.count("spring_boots") > 0
-		velocity.y = GameState.jump_speed(boots, mount != null, Critter.MOUNT_JUMP) * FoodBuffs.jump_mult(Game.buffs)
+		velocity.y = GameState.jump_speed(boots, mount != null, Critter.mount_jump(mount.kind) if mount != null else 0.0) * FoodBuffs.jump_mult(Game.buffs)
+		if mount != null:
+			_mount_takeoff()
 		if boots and mount == null:
 			Sfx.play_on(self, "boing", 0.9 + randf() * 0.3)
 			FX.burst(self, global_position + Vector3(0, 0.1, 0), Color(0.72, 0.64, 0.5), 6, 0.1, 2.2, -2.0, "sphere", 90.0)
@@ -2081,6 +2169,16 @@ func _physics_process(delta: float) -> void:
 	floating = held_pet != null and Input.is_action_pressed("jump") and not is_on_floor() and velocity.y < 0.0
 	if floating:
 		velocity.y = maxf(velocity.y, -Critter.CARRY_FALL)
+
+	if mount != null:   # ostrich: hold Jump on the way down and flap for your life
+		mount.fluttering = mount.kind == Critter.Kind.OSTRICH and not is_on_floor() and velocity.y < 0.0 and Input.is_action_pressed("jump")
+		if mount.fluttering:
+			velocity.y = maxf(velocity.y, -Critter.FLUTTER_FALL)
+			_flutter_t -= delta
+			if _flutter_t <= 0.0:
+				_flutter_t = 0.22
+				Sfx.play_on(self, "flap", randf_range(0.75, 0.9))
+				FX.burst(get_parent(), global_position + Vector3(0, 1.1, 0), Color(0.98, 0.97, 0.93), 2, 0.07, 1.0, -1.2, "box", 150.0)
 
 	var input := Vector2.ZERO if Game.talking or Game.building or Game.map_open else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var basis_yaw := Basis(Vector3.UP, _yaw)
@@ -2103,7 +2201,7 @@ func _physics_process(delta: float) -> void:
 	winded = sr["winded"]
 	var speed := CROUCH_SPEED if crouching else (RUN_SPEED if sr["sprinting"] else WALK_SPEED)
 	if mount != null:
-		speed = Critter.mount_speed(sr["sprinting"], FX.carry_speed_mult(Game.carry_weight(), Game.carry_free()))
+		speed = Critter.mount_speed(sr["sprinting"], FX.carry_speed_mult(Game.carry_weight(), Game.carry_free()), mount.kind)
 		if _cart() != null:
 			speed *= _cart().speed_mult_for(mount)
 	else:
@@ -2144,7 +2242,7 @@ func _physics_process(delta: float) -> void:
 		skidding = false   # flying from a blast (or lunging): keep the launch velocity, no steering
 	elif mount != null and flat_now.length() > MountSteer.CARVE_SPEED:
 		# A goat at speed carves round in arcs; it cannot spin on the spot.
-		var st := MountSteer.step(flat_now, wish, delta, is_on_floor())
+		var st := MountSteer.step(flat_now, wish, delta, is_on_floor(), Critter.agility(mount.kind))
 		var carved: Vector2 = st["velocity"]
 		velocity.x = carved.x
 		velocity.z = carved.y
@@ -2199,6 +2297,8 @@ func _physics_process(delta: float) -> void:
 		_squash = FX.landing_squash(-_last_vy)
 		FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.78, 0.7, 0.55), 10, 0.14, 2.2, -1.0, "sphere", 80.0)
 		Sfx.play_on(self, "thud")
+	if is_on_floor() and not _was_floor and mount != null and _last_vy < -4.0:
+		_mount_landing(-_last_vy)
 	if is_on_floor() and flying:
 		_land_flight()
 	if is_on_floor() and not _was_floor:
@@ -2520,7 +2620,12 @@ var bounce_chain := 0
 func _ride_sync(delta: float, flat_speed: float) -> void:
 	mount.global_position = global_position
 	mount.rotation.y = _model.rotation.y
-	mount.ride_tick(delta, flat_speed, is_on_floor(), _lunge > 0.0, _mount_lean)
+	mount.ride_tick(delta, flat_speed, is_on_floor(), _lunge > 0.0, _mount_lean, velocity.y)
+	_mount_squash = move_toward(_mount_squash, 0.0, delta * 3.2)
+	var dip := sin(_mount_squash * PI) * _mount_squash * 0.3
+	mount.rig.position.y = -dip
+	var sb := Critter.seat_back(mount.kind)
+	_model.position = Vector3(-sin(_model.rotation.y) * sb, Critter.seat_y(mount.kind) - dip * Critter.mount_scale(mount.kind), -cos(_model.rotation.y) * sb)
 	_model.rotation.z = lerpf(_model.rotation.z, _mount_lean, minf(1.0, 7.0 * delta))
 	var iv := Critter.hoof_interval(flat_speed)
 	if iv > 0.0 and is_on_floor():
