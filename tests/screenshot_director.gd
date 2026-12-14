@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=pd"):
+		await _pond_derby_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=bp"):
 		await _back_patch_shots(p)
 		get_tree().quit()
@@ -6441,3 +6445,59 @@ func _back_patch_shots(p: Player) -> void:
 	cam.fov = 48.0
 	await _wait(420)
 	await _now("bp_after.png")
+
+
+func _pond_derby_shots(p: Player) -> void:
+	get_tree().get_first_node_in_group("hud").set_help_visible(false)
+	for c in main.find_children("*", "", true, false):
+		if c is Critter or c is Bug:
+			c.visible = false
+	var hog := get_tree().get_first_node_in_group("boar") as Boar
+	if hog != null:
+		hog.process_mode = Node.PROCESS_MODE_DISABLED
+		hog.visible = false
+	var derby := main.get_node("PondDerby") as PondDerby
+	var spot := main.get_node("FishingSpot") as FishingSpot
+	var pond := main.get_node("PondLife") as PondLife
+	Game.day = DerbyRules.FIRST_DAY
+	Game.time_of_day = 0.42
+	p.global_position = derby.global_position + Vector3(1.6, 0.2, -0.8)
+	var cam := _free_cam(derby.global_position + Vector3(5.6, 2.9, 1.0), derby.global_position + Vector3(0, 1.7, -0.4), 52.0)
+	await _wait(30)
+	await _now("pd_station.png")
+	derby.start(Game)
+	Game.add_item("groundbait", 2)
+	p.global_position = spot.global_position + Vector3(0.2, 0.2, 0.0)
+	spot.throw_groundbait(Game, Vector2(-1, 0))
+	cam.global_position = Vector3(-17.0, 7.5, 8.0)
+	cam.look_at(Vector3(-26.0, -0.8, 0.5))
+	cam.fov = 58.0
+	await _wait(150)
+	await _now("pd_chum.png")
+	derby.tick(70.0, false)
+	await _wait(12)
+	await _now("pd_rivals.png")
+	cam.global_position = derby.global_position + Vector3(4.2, 2.6, 0.6)
+	cam.look_at(derby.global_position + Vector3(0, 1.8, -0.5))
+	cam.fov = 50.0
+	derby.weigh("golden_carp", 68, spot.global_position + Vector3(-2, 0, 0))
+	for i in 600:
+		await get_tree().process_frame
+		if derby._fish != null and derby._fish_t > PondDerby.FLY + 0.12:
+			break
+	await _now("pd_weigh.png")
+	await _wait(100)
+	await _now("pd_settled.png")
+	derby.weigh("carp", 60, spot.global_position)
+	derby.weigh("carp", 58, spot.global_position)
+	for i in 900:
+		await get_tree().process_frame
+		if derby.mine.size() >= 3:
+			break
+	derby.tick(DerbyRules.LENGTH, false)
+	for i in 900:
+		await get_tree().process_frame
+		if not derby.running:
+			break
+	await _wait(20)
+	await _now("pd_winner.png")

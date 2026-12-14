@@ -10,6 +10,8 @@ const WALK_AWAY := 3.6         ## stray further than this and the line comes in
 const CAST_RADIUS := 7.0       ## casts are nudged to stay on the water
 const FLIGHT_TIME := 0.75
 const CATCH_FLIGHT := 0.95
+const BALL_THROW := 6.5        ## how far a Stink Ball is lobbed
+const BALL_TIME := 0.75
 
 var fishing: Fishing = null
 var fight: FishFight = null
@@ -23,6 +25,10 @@ var worm_bait := false   ## run 92: Wriggly Worms beat Sunmint Bait and are used
 var bobber_pos := Vector2.ZERO
 
 var _game: GameState
+var _ball: Node3D
+var _ball_t := 0.0
+var _ball_from := Vector3.ZERO
+var _ball_to := Vector2.ZERO
 var _t := 0.0
 var _from := Vector3.ZERO
 var _hook := {}                ## species / cm of what is on the line
@@ -83,15 +89,25 @@ func get_prompt(g: GameState) -> String:
 				"done":
 					return "[E] Reel in (it seems to have left)"
 			return "Waiting... (E to reel in)"
+	var more := ""
+	if g != null and g.count("groundbait") > 0:
+		more = "   Crouch + [E]: throw a Stink Ball (%d)" % g.count("groundbait")
 	if g != null and not g.fish_log.is_empty():
-		return "[E] Hold to cast a line   (Fish Journal %d/%d)" % [g.fish_log.size(), Fishing.SIZES.size()]
-	return "[E] Hold to cast a line"
+		return "[E] Hold to cast a line   (Fish Journal %d/%d)%s" % [g.fish_log.size(), Fishing.SIZES.size(), more]
+	return "[E] Hold to cast a line" + more
 
 
 func interact(game: GameState) -> void:
 	_game = game
 	match phase:
 		Phase.IDLE:
+			if game.count("groundbait") > 0 and Input.is_action_pressed("crouch"):
+				var p = _player()
+				var look := Vector2.ZERO
+				if p != null:
+					look = Vector2(-sin(p._yaw), -cos(p._yaw))
+				throw_groundbait(game, look)
+				return
 			phase = Phase.CHARGING
 			charge = 0.0
 		Phase.LINE:
@@ -111,6 +127,54 @@ func _player():
 
 func _flat(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
+
+
+## Lob a ball of groundbait where the camera looks. It flies, splashes and clouds the water.
+func throw_groundbait(game: GameState, look: Vector2) -> bool:
+	if _ball != null or not game.remove_item("groundbait", 1):
+		return false
+	_game = game
+	var from := _flat(global_position if is_inside_tree() else position)
+	_ball_to = landing(from, aim_dir(look, Terrain.POND_CENTER - from), BALL_THROW)
+	var p = _player()
+	if p != null:
+		_ball_from = p.global_position + Vector3(0, 1.5, 0)
+		p.face_point(Vector3(_ball_to.x, p.global_position.y, _ball_to.y))
+		p.play_action("Throw", 0.5)
+	else:
+		_ball_from = Vector3(from.x, 1.8, from.y)
+	_ball = Art.sphere(0.17, Color(0.5, 0.42, 0.18), 5, 8)
+	for i in 5:
+		var crumb := Art.sphere(0.055, Color(0.86, 0.72, 0.36), 3, 5)
+		crumb.position = Vector3(sin(i * 2.4), cos(i * 1.7), sin(i * 4.1)).normalized() * 0.15
+		_ball.add_child(crumb)
+	_ball.top_level = true
+	add_child(_ball)
+	_ball_t = 0.0
+	Sfx.play_on(self, "swish", 0.8)
+	return true
+
+
+func _tick_ball(delta: float) -> void:
+	if _ball == null:
+		return
+	_ball_t += delta / BALL_TIME
+	var to := Vector3(_ball_to.x, Terrain.WATER_LEVEL + 0.15, _ball_to.y)
+	var k := minf(_ball_t, 1.0)
+	var at := _ball_from.lerp(to, k) + Vector3(0, sin(k * PI) * 1.8, 0)
+	if _ball.is_inside_tree():
+		_ball.global_position = at
+	_ball.rotation += Vector3(7.0, 3.0, 0.0) * delta
+	if _ball_t < 1.0:
+		return
+	_ball.queue_free()
+	_ball = null
+	Sfx.play_on(self, "splash", 0.75)
+	if pond != null:
+		pond.splash(_ball_to, 1.4)
+		pond.add_chum(_ball_to)
+	_game.shake.emit(0.12)
+	_game.say("PLOOMF. The Stink Ball blooms. Something BIG is coming to see.")
 
 
 ## Release the wind-up: pick a landing spot and send the bobber flying.
@@ -194,6 +258,7 @@ func start_fight(game: GameState, species: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_tick_ball(delta)
 	match phase:
 		Phase.CHARGING:
 			if _held():
@@ -309,6 +374,8 @@ func _land(game: GameState, species: String, cm: int) -> void:
 		pond.splash(bobber_pos, 1.3)
 		pond.restock()
 	game.shake.emit(0.18 + minf(0.3, cm * 0.004))
+	if is_inside_tree():
+		get_tree().call_group("pond_derby", "weigh", species, cm, Vector3(bobber_pos.x, Terrain.WATER_LEVEL + 0.2, bobber_pos.y))
 	var p = _player()
 	if p == null:
 		game.add_item(species)

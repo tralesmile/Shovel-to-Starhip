@@ -7,7 +7,7 @@ const CHAPTERS := ["All", "Basics", "Tools", "Build", "Kitchen", "Farm", "Wheels
 
 const BASICS := ["plank", "copper_ingot", "iron_ingot", "polished_gem", "rocket_plate", "compost"]
 const TOOLS := ["copper_pickaxe", "copper_axe", "gem_pickaxe", "iron_pickaxe", "scythe", "bonk_bow", "plunger_arrow",
-	"longshot_string", "slingshot", "springy_rod", "sunmint_bait", "whisker_wobbler", "bug_net", "velvet_picks",
+	"longshot_string", "slingshot", "springy_rod", "sunmint_bait", "groundbait", "whisker_wobbler", "bug_net", "velvet_picks",
 	"stethoscope", "tow_chain", "repair_kit"]
 const KITCHEN := ["rabbit_stew", "butter", "buttered_bread", "loaf", "truffle_omelette", "truffle_souffle", "raw_pie",
 	"veggie_pie", "tree_syrup", "honey_flapjack", "cat_treat"]

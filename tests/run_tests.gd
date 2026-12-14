@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_water_cart", "test_stump_rules", "test_back_patch", "test_blue_ribbon", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_water_cart", "test_stump_rules", "test_back_patch", "test_derby_rules", "test_pond_derby", "test_groundbait", "test_blue_ribbon", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_jump_rules", "test_show_jump_leaps", "test_ostrich", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -11088,4 +11088,129 @@ func test_back_patch() -> bool:
 	check(patch2.is_cleared(), "a missing entry changes nothing")
 	patch.free()
 	host.queue_free()
+	return true
+
+
+func test_derby_rules() -> bool:
+	check(not DerbyRules.is_derby_day(1) and DerbyRules.is_derby_day(3) and DerbyRules.is_derby_day(7) and not DerbyRules.is_derby_day(5), "derby every fourth day from day 3")
+	check(DerbyRules.next_derby(1) == 3 and DerbyRules.next_derby(3) == 3 and DerbyRules.next_derby(4) == 7, "next derby day")
+	check(DerbyRules.score([10, 50, 30, 40]) == 120 and DerbyRules.score([]) == 0, "only the three longest count")
+	check(DerbyRules.verdict([10, 20], 5) == "in" and DerbyRules.verdict([10, 20, 30], 5) == "small" and DerbyRules.verdict([10, 20, 30], 25) == "bumps", "basket verdicts")
+	var sched := DerbyRules.schedule(3)
+	check(sched.size() == 3 and sched == DerbyRules.schedule(3) and sched != DerbyRules.schedule(7), "rivals are fixed for the day, and differ between derbies")
+	check(sched.all(func(l): return l.all(func(c): return float(c[0]) < DerbyRules.LENGTH)), "no catches after the whistle")
+	check(DerbyRules.score(DerbyRules.caught_by(sched[2], 0.0)) == 0, "everyone starts empty")
+	var rows := DerbyRules.standings([200], sched, DerbyRules.LENGTH)
+	check(DerbyRules.place(rows) == 1 and rows.size() == 4, "a monster fish leads")
+	check(DerbyRules.place(DerbyRules.standings([], sched, DerbyRules.LENGTH)) == 4, "nothing weighed is last")
+	# Winnable but not free: over many derbies the winning rival is in a sensible band.
+	var tops := 0.0
+	for d in 40:
+		var day := 3 + d * 4
+		tops += float(DerbyRules.standings([], DerbyRules.schedule(day), DerbyRules.LENGTH)[0][1])
+	check(tops / 40.0 > 90.0 and tops / 40.0 < 180.0, "the field to beat is fair (%d)" % int(tops / 40.0))
+	var pos := 0.0
+	var vel := 0.0
+	var peak := 0.0
+	for i in 240:
+		var s := DerbyRules.spring(pos, vel, 0.5, 1.0 / 60.0)
+		pos = s[0]
+		vel = s[1]
+		peak = maxf(peak, pos)
+	check(peak > 0.55 and absf(pos - 0.5) < 0.01, "the scale overshoots then settles")
+	return true
+
+
+func test_pond_derby() -> bool:
+	var g: GameState = root.get_node("Game")
+	g.new_game(false)
+	var derby := PondDerby.new()
+	derby.game = g
+	root.add_child(derby)
+	g.day = 2
+	derby.interact(g)
+	check(not derby.running and derby.get_prompt(g).contains("Day 3"), "no derby on an ordinary day")
+	g.day = 3
+	g.time_of_day = 0.4
+	derby.interact(g)
+	check(derby.running and derby.hud_line().begins_with("DERBY"), "signing on starts the clock")
+	derby._score_catch("boot", 30)
+	check(derby.mine.is_empty(), "boots are not weighed")
+	for cm in [80, 70, 60, 10]:
+		derby._score_catch("carp", cm)
+	check(DerbyRules.score(derby.mine) == 210, "best three")
+	var money := g.money
+	derby.tick(DerbyRules.LENGTH - 1.0, false)
+	check(derby.running, "still fishing")
+	derby.tick(2.0, true)
+	check(derby.running, "a fish on the hook gets overtime")
+	derby.tick(0.1, false)
+	check(not derby.running and derby.wins == 1 and g.money == money + DerbyRules.PRIZES[0], "winner is paid")
+	derby.interact(g)
+	check(not derby.running and derby.entered_day == 3, "once per derby day")
+	var saved := derby.to_dict()
+	var other := PondDerby.new()
+	other.game = g
+	root.add_child(other)
+	other.from_dict(saved)
+	check(other.wins == 1 and other.best_total == 210 and other.entered_day == 3, "saved and loaded")
+	other.from_dict({})
+	check(other.wins == 0 and other.entered_day == 0, "a new game starts clean")
+	g.day = 7
+	derby.start(g)
+	derby.on_new_day(g)
+	check(not derby.running, "bedtime ends the derby")
+	# A real landed catch reaches the scale through the jetty.
+	var spot := FishingSpot.new()
+	root.add_child(spot)
+	spot._land(g, "carp", 44)
+	check(derby._queue.size() == 1 and int(derby._queue[0][1]) == 44, "the jetty sends every catch to the scale")
+	derby.start(g)
+	for i in 240:
+		derby._step_scale(1.0 / 60.0)
+	check(derby.mine == [44], "it flies over, lands on the pan and is counted")
+	derby.on_new_day(g)
+	spot.free()
+	derby.free()
+	other.free()
+	return true
+
+
+func test_groundbait() -> bool:
+	var g: GameState = root.get_node("Game")
+	g.new_game(false)
+	var rec := GameState.RECIPES.filter(func(r): return r["id"] == "groundbait")
+	check(rec.size() == 1 and int(rec[0]["out"]["groundbait"]) == 3 and GameState.ITEMS.has("groundbait"), "stink ball recipe")
+	var pond := PondLife.new()
+	root.add_child(pond)
+	var spot := FishingSpot.new()
+	spot.position = Vector3(-17.8, 0, 1.0)
+	spot.pond = pond
+	root.add_child(spot)
+	check(not spot.throw_groundbait(g, Vector2(-1, 0)), "nothing to throw")
+	g.add_item("groundbait", 2)
+	check(spot.get_prompt(g).contains("Stink Ball"), "the jetty offers to throw one")
+	check(spot.throw_groundbait(g, Vector2(-1, 0)) and g.count("groundbait") == 1, "one ball leaves the pocket")
+	check(not spot.throw_groundbait(g, Vector2(-1, 0)), "one in the air at a time")
+	var before := pond.fish.size()
+	for i in 60:
+		spot._tick_ball(1.0 / 60.0)
+	check(pond.chum_left > 0.0 and pond.fish.size() == before + 1, "splash, cloud and a big visitor")
+	var big: Dictionary = pond.fish.filter(func(f): return f.get("visitor", false))[0]
+	check(int(big["cm"]) >= 40, "the visitor is a big one")
+	check(pond.in_chum(pond.chum_at) and not pond.in_chum(pond.chum_at + Vector2(5, 0)), "reach of the cloud")
+	var avg := func() -> float:
+		var t := 0.0
+		for f in pond.fish:
+			t += (f["pos"] as Vector2).distance_to(pond.chum_at)
+		return t / pond.fish.size()
+	var far: float = avg.call()
+	for i in 600:
+		pond.tick(1.0 / 60.0)
+	check(avg.call() < far, "the shoal drifts to the groundbait")
+	for i in int(PondLife.CHUM_TIME * 30.0):
+		pond.tick(1.0 / 30.0)
+	check(pond.chum_left == 0.0 and pond.fish.size() == before, "cloud gone, visitor gone")
+	spot.free()
+	pond.free()
 	return true

@@ -418,6 +418,9 @@ func _process(delta: float) -> void:
 		var who: Node3D = get_tree().get_first_node_in_group("player")
 		if who:
 			_job.text = dep.job.hud_line(Vector2(who.global_position.x, who.global_position.z))
+	var derby := get_tree().get_first_node_in_group("pond_derby") as PondDerby
+	if derby != null and derby.running:
+		_job.text = derby.hud_line()
 	_update_fish_meter()
 	_update_dashboard()
 	_clock.text = "Day %d   %s" % [Game.day, Game.clock_text()]

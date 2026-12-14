@@ -23,6 +23,14 @@ var baited := false
 var worm_bait := false     ## run 92: a Wriggly Worm on the hook draws the BIG shadows
 var game: GameState
 
+const CHUM_TIME := 32.0       ## seconds a ball of groundbait keeps working
+const CHUM_REACH := 2.4        ## a bobber this close is "in the chum"
+const CHUM_SHADER := preload("res://scripts/shaders/chum_cloud.gdshader")
+
+var chum_left := 0.0
+var chum_at := Vector2.ZERO
+var _chum_mesh: MeshInstance3D
+
 var tick_event := ""          ## latest "nibble"/"bite", consumed by the fishing spot
 var _wait := 0.0
 var _chosen := -1
@@ -90,7 +98,7 @@ static func clamp_to_pond(p: Vector2, radius: float = RADIUS) -> Vector2:
 
 
 ## Moves one fish. Returns "", "nibble" or "bite". Pure apart from the rng.
-static func step_fish(f: Dictionary, delta: float, target: Vector2, r: RandomNumberGenerator) -> String:
+static func step_fish(f: Dictionary, delta: float, target: Vector2, r: RandomNumberGenerator, lure: Vector2 = Vector2.INF) -> String:
 	var pos: Vector2 = f["pos"]
 	var head: float = f["heading"]
 	var speed := 0.45
@@ -102,6 +110,10 @@ static func step_fish(f: Dictionary, delta: float, target: Vector2, r: RandomNum
 				f["t"] = r.randf_range(1.0, 3.0)
 				f["turn"] = r.randf_range(-0.8, 0.8)
 			head += float(f["turn"]) * delta
+			# Groundbait: drift over, then mill about in the cloud.
+			if lure != Vector2.INF and pos.distance_to(lure) > 1.1 and not str(f["species"]) in Fishing.JUNK:
+				head = rotate_toward(head, (lure - pos).angle(), 1.8 * delta)
+				speed = 0.9
 			if pos.distance_to(Terrain.POND_CENTER) > RADIUS - 1.0:
 				head = rotate_toward(head, (Terrain.POND_CENTER - pos).angle(), 2.2 * delta)
 			if str(f["species"]) in Fishing.JUNK:
@@ -205,12 +217,65 @@ func set_bobber(at: Vector2, bait: bool, worm: bool = false) -> bool:
 			spooked = true
 	var rain := game != null and Weather.is_wet(game.weather())
 	_wait = interest_delay(rng.randf(), bait, rain, worm)
+	if in_chum(at):
+		_wait *= 0.45
 	return spooked
 
 
 func _flee(f: Dictionary) -> void:
 	f["mode"] = "flee"
 	f["t"] = 1.3
+
+
+func in_chum(at: Vector2) -> bool:
+	return chum_left > 0.0 and at.distance_to(chum_at) <= CHUM_REACH
+
+
+## A ball of groundbait hits the water: the shoal drifts over and one BIG stranger turns up.
+func add_chum(at: Vector2) -> void:
+	chum_at = clamp_to_pond(at)
+	chum_left = CHUM_TIME
+	if not fish.any(func(f): return f.get("visitor", false)):
+		var species: String = "golden_carp" if rng.randf() < 0.18 else ("carp" if rng.randf() < 0.65 else "trout")
+		_add_fish(species)
+		var f: Dictionary = fish.back()
+		f["visitor"] = true
+		f["cm"] = Fishing.size_for(species, rng.randf_range(0.75, 1.0))
+		f["pos"] = clamp_to_pond(Terrain.POND_CENTER + (Terrain.POND_CENTER - chum_at).normalized() * RADIUS)
+		f["heading"] = (chum_at - (f["pos"] as Vector2)).angle()
+		_place_mesh(fish.size() - 1)
+	if _chum_mesh == null:
+		_chum_mesh = MeshInstance3D.new()
+		var q := PlaneMesh.new()
+		q.size = Vector2(4.2, 4.2)
+		_chum_mesh.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = CHUM_SHADER
+		m.render_priority = 0
+		_chum_mesh.material_override = m
+		_chum_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_chum_mesh)
+	_chum_mesh.position = Vector3(chum_at.x, Terrain.WATER_LEVEL + 0.13, chum_at.y)
+	_chum_mesh.visible = true
+
+
+## Wears the cloud away; when it has gone, the big stranger leaves too (unless hooked).
+func fade_chum(delta: float) -> void:
+	if chum_left <= 0.0:
+		return
+	chum_left = maxf(0.0, chum_left - delta)
+	if _chum_mesh != null:
+		(_chum_mesh.material_override as ShaderMaterial).set_shader_parameter("life", 1.0 - chum_left / CHUM_TIME)
+		_chum_mesh.visible = chum_left > 0.0
+	if chum_left > 0.0:
+		return
+	for i in range(fish.size() - 1, -1, -1):
+		if fish[i].get("visitor", false) and i != _chosen:
+			fish.remove_at(i)
+			_meshes[i].queue_free()
+			_meshes.remove_at(i)
+			if _chosen > i:
+				_chosen -= 1
 
 
 ## Line came in: anything still interested loses interest in a hurry.
@@ -268,16 +333,17 @@ func splash(at: Vector2, size: float = 1.0) -> void:
 ## Advances the AI one step. Returns "nibble", "bite" or "" for the fish on your line.
 func tick(delta: float) -> String:
 	var result := ""
+	fade_chum(delta)
 	if bobber_on and _chosen < 0:
 		_wait -= delta
-		var i := pick_fish(fish, bobber, worm_bait)
+		var i := pick_fish(fish, bobber, worm_bait or in_chum(bobber))
 		# A fish right by the bobber notices sooner than one across the pond.
 		if i >= 0 and (_wait <= 0.0 or (_wait <= 0.8 and (fish[i]["pos"] as Vector2).distance_to(bobber) < NOTICE_DIST)):
 			_chosen = i
 			fish[i]["mode"] = "approach"
 			fish[i]["nibbles"] = nibble_count(rng.randf(), baited, worm_bait)
 	for i in fish.size():
-		var ev := step_fish(fish[i], delta, bobber, rng)
+		var ev := step_fish(fish[i], delta, bobber, rng, chum_at if chum_left > 0.0 else Vector2.INF)
 		if i == _chosen and ev != "":
 			result = ev
 		_place_mesh(i)

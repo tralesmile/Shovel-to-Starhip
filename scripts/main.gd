@@ -59,6 +59,7 @@ func _ready() -> void:
 	add_child(Bicycle.new())
 	_build_fence()
 	_build_fishing_spot()
+	_build_pond_derby()
 	_build_delivery_depot()
 	_build_car_dealer()
 	_build_police()
@@ -277,6 +278,8 @@ func _ready() -> void:
 		_playtest_watercart()
 	if OS.get_cmdline_user_args().has("--woodpile"):
 		_playtest_woodpile()
+	if OS.get_cmdline_user_args().has("--derby"):
+		_playtest_derby()
 	if OS.get_cmdline_user_args().has("--stumps"):
 		_playtest_stumps()
 	if OS.get_cmdline_user_args().has("--book"):
@@ -1522,6 +1525,28 @@ func _build_fishing_spot() -> void:
 	var l := Art.label("FISHING\n(bring patience)", 40, Color(0.7, 0.9, 1.0))
 	l.position.y = 1.8
 	spot.add_child(l)
+
+
+## Run 102: the weighing station for Gran's Pond Derby, beside the jetty.
+func _build_pond_derby() -> void:
+	var derby := PondDerby.new()
+	derby.game = Game
+	derby.position = PondDerby.SPOT
+	derby.position.y = Terrain.height_at(derby.position.x, derby.position.z)
+	derby.rotation.y = PI * 0.5
+	add_child(derby)
+
+
+## Playtest shortcut (run with  -- --derby): derby morning, stink balls and worms in pocket.
+func _playtest_derby() -> void:
+	Game.day = DerbyRules.FIRST_DAY
+	Game.time_of_day = 0.42
+	Game.add_item("groundbait", 6)
+	Game.add_item("worm", 6)
+	Game.day_changed.emit(Game.day)
+	(get_node("PondDerby") as PondDerby).on_new_day(Game)
+	player.position = PondDerby.SPOT + Vector3(1.8, 1.0, 0.6)
+	Game.say("Playtest: [E] signs on at the scale. At the jetty, Crouch + [E] throws a Stink Ball, then cast into it.")
 
 
 func _build_delivery_depot() -> void:
