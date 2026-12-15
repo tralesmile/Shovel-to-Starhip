@@ -47,7 +47,7 @@ static func family(id: String) -> String:
 		return "coil"
 	if id in ["umbrella", "raft_sail"]:
 		return "canopy"
-	if id in ["rocket_plate", "rocket_booster", "turbo_engine", "bull_bar", "spring_hitch", "cart_spring", "cart_scoop", "cart_rails", "boot_meter", "miner_helmet", "repair_kit"]:
+	if id in ["rocket_plate", "rocket_booster", "turbo_engine", "bull_bar", "spring_hitch", "star_lamps", "cart_spring", "cart_scoop", "cart_rails", "boot_meter", "miner_helmet", "repair_kit"]:
 		return "metal"
 	return "parcel"
 
@@ -233,6 +233,12 @@ static func _build_metal(root: Node3D, id: String) -> void:
 				_add(root, Art.cylinder(0.045, 0.045, 0.5, c), Vector3(x, 0, 0))
 			for y in [-0.16, 0.18]:
 				_add(root, Art.cylinder(0.05, 0.05, 0.9, c), Vector3(0, y, 0), Vector3(0, 0, PI * 0.5))
+		"star_lamps":
+			for x in [-0.3, 0.3]:
+				_add(root, Art.cylinder(0.2, 0.26, 0.2, IRON.lightened(0.2), 14), Vector3(x, 0, 0), Vector3(PI * 0.5, 0, 0))
+				var lens := Art.sphere(0.17, Color(0.8, 0.92, 1.0))
+				lens.material_override = Art.mat(Color(0.8, 0.92, 1.0), true)
+				_add(root, lens, Vector3(x, 0, 0.14))
 		"spring_hitch":
 			_add(root, Art.box(Vector3(0.14, 0.12, 0.8), IRON.darkened(0.3)), Vector3(0, -0.05, -0.1))
 			for k in 5:

@@ -109,3 +109,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 102 note) Pond Derby untested by hand: `-- --derby` starts on a derby morning with Stink Balls and worms. [E] at the scale signs on, then fish at the jetty; Crouch + [E] there throws a Stink Ball, cast into the cloud. Check: is 150 s about right, are Pip/Gertrude/Bork beatable but not easy, is the weigh-in bounce fun to watch from the jetty (or do you want the camera to glance at it)?
 
 (Run 103 note) Night sky untested by hand: stay outdoors on a clear night. Shooting stars cross every 5-14 s; between about 8:30 and 11 PM one falls near you. Check the fireball is easy to notice if you are looking the other way, and the shards are easy to find.
+
+(Run 105 note) Starlight Lamps untested by hand: craft at the bench (needs 2 Star Shards), bolt on at the car, drive at dusk/night. Check: are the shafts pretty rather than distracting, and is the beam range useful?

@@ -54,6 +54,7 @@ var braking: bool = false
 const LIFT_BASE := 0.37          ## the imported model's wheels hang this far below the floor
 const WHEEL_RADIUS := 0.32
 var _lamps: Array[SpotLight3D] = []
+var _beams: Array[MeshInstance3D] = []   ## run 105: Starlight Lamp light shafts
 var _dust: CPUParticles3D
 var parts: Array = []            ## installed upgrade ids (see PARTS)
 var tow_drag: float = 1.0        ## below 1 while something heavy is chained on the back
@@ -70,6 +71,7 @@ const PARTS := {
 	"rocket_booster": {"name": "Rocket Booster", "boost": 1.5},
 	"bull_bar": {"name": "Bull Bar"},       ## crashes dent far less, props fly further
 	"drift_tyres": {"name": "Drift Tyres"},  ## longer slides, faster turbo charge
+	"star_lamps": {"name": "Starlight Lamps"},  ## run 105: cool, long, wide night beams with a visible shaft
 	"spring_hitch": {"name": "Spring Hitch"},  ## run 96: soaks up Tow Chain yanks, holds on through snags
 }
 const BOOST_DRAIN := 0.4
@@ -154,14 +156,24 @@ func _add_dust() -> void:
 
 
 ## Headlights come on once it is properly dusky (0 = bright day .. 1 = dark night).
-static func headlights_on(dark: float) -> bool:
-	return dark > 0.35
+static func headlights_on(dark: float, starlit: bool = false) -> bool:
+	return dark > (0.2 if starlit else 0.35)
+
+
+## Beam numbers for the headlamps; Starlight Lamps throw further, wider, brighter and cooler. Pure.
+static func lamp_spec(starlit: bool) -> Dictionary:
+	if starlit:
+		return {"range": 36.0, "angle": 44.0, "energy": 4.2, "color": Color(0.82, 0.92, 1.0), "shaft": true}
+	return {"range": 22.0, "angle": 32.0, "energy": 2.5, "color": Color(1.0, 0.95, 0.75), "shaft": false}
 
 
 func set_dark(dark: float) -> void:
-	var on := headlights_on(dark)
+	var star := has_part("star_lamps")
+	var on := headlights_on(dark, star)
 	for l in _lamps:
 		l.visible = on
+	for b in _beams:
+		b.visible = on
 
 
 func _add_headlights() -> void:
@@ -420,6 +432,33 @@ func _show_part(id: String) -> void:
 		"offroad_wheels":
 			for w in _wheels:
 				(w["pivot"] as Node3D).scale = Vector3(1.25, 1.4, 1.4)
+		"star_lamps":
+			var spec := lamp_spec(true)
+			for l in _lamps:
+				l.spot_range = spec["range"]; l.spot_angle = spec["angle"]
+				l.light_energy = spec["energy"]; l.light_color = spec["color"]
+			mat.albedo_color = Color(0.8, 0.92, 1.0)
+			mat.emission_enabled = true
+			mat.emission = Color(0.7, 0.88, 1.0)
+			mat.emission_energy_multiplier = 2.0
+			var sh := load("res://scripts/shaders/star_beam.gdshader") as Shader
+			for x in [-0.7, 0.7]:
+				var lens := MeshInstance3D.new()
+				var sm := SphereMesh.new(); sm.radius = 0.15; sm.height = 0.3
+				lens.mesh = sm; lens.material_override = mat; lens.position = Vector3(x, 0.8, 2.05)
+				root.add_child(lens)
+				var cone := MeshInstance3D.new()
+				var cm := CylinderMesh.new(); cm.top_radius = 0.1; cm.bottom_radius = 3.6; cm.height = 18.0
+				cm.radial_segments = 20; cm.rings = 1
+				cone.mesh = cm
+				var bm := ShaderMaterial.new(); bm.shader = sh
+				cone.material_override = bm
+				cone.rotation.x = PI * 0.5 - deg_to_rad(6.0)   # cone axis along +Z, a little down
+				cone.position = Vector3(x, 0.7, 2.1 + 9.0)
+				cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				cone.visible = false
+				root.add_child(cone)
+				_beams.append(cone)
 		"bull_bar":
 			mat.albedo_color = Color(0.8, 0.82, 0.86)
 			mat.metallic = 0.7

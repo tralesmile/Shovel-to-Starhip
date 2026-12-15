@@ -73,6 +73,7 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 
 ### Run 103 (no web search; not the first Monday run)
 - [x] APPLIED run 103 (graphics + gathering): NIGHT SKY AND FALLING STARS. Cratered moon with an eight-day phase cycle, a dusty Milky Way, shooting stars on clear nights; once a night (about 8:30-11 PM) a star comes down 12-22 m away: fireball, thud, ember scorch mark, two Star Shards to pick up (three under a full moon).
+- [x] STARLIGHT LAMPS DONE run 105 (graphics + make): car part (2 Star Shards + 2 copper ingots + 1 gem, once, Wheels chapter): cool-white beams 36 m long / 44 deg wide, on earlier at dusk, glowing lenses and two visible light shafts (star_beam.gdshader, additive with drifting star-dust). Still to do: shaft catches fog/rain, lamps light up fish/animal eyes, Star Shard rocket part.
 - [x] WISH LANTERN DONE run 104 (feel + make + graphics): crafted from a Star Shard, hay and a plank; warmed by holding [E], lifts, drifts on the wind, swings, grants a night-time wish buff.
 - [ ] Next: a Star Shard rocket part for the Moon trip, Gran's spyglass picking out constellations, a lantern festival where townsfolk release theirs with you.
 
