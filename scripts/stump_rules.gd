@@ -87,3 +87,28 @@ static func step(s: Dictionary, roots: Array, held: bool, lever: bool, delta: fl
 			s["since"] = 99.0
 			s["held"] = false
 	return ev
+
+
+# ---------------------------------------------------------------- Tow Chain (run 106)
+
+const TOW_ROPE := 4.5        ## longer than a haul chain: room for a run-up
+const YANK_MIN := 2.0        ## a take-up gentler than this (m/s) does nothing
+const YANK_WEAR := 0.08      ## root health lost per m/s above that
+const PULL_WEAR := 0.07      ## per second of steady straining: it works, slowly
+
+
+## Damage from the chain snapping tight at `speed` m/s. One yank takes one root at most.
+static func yank_wear(speed: float, spring: bool) -> float:
+	return clampf((speed - YANK_MIN) * YANK_WEAR * (1.25 if spring else 1.0), 0.0, ROOT_HP)
+
+
+## Wear the weakest root. Returns {snapped (root index or -1), out}.
+static func wear_root(roots: Array, damage: float) -> Dictionary:
+	var i := weakest(roots)
+	if i < 0 or damage <= 0.0:
+		return {"snapped": -1, "out": false}
+	roots[i] = float(roots[i]) - damage
+	if float(roots[i]) > 0.001:
+		return {"snapped": -1, "out": false}
+	roots[i] = 0.0
+	return {"snapped": i, "out": living(roots) == 0}

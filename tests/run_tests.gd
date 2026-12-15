@@ -33,7 +33,7 @@ func _run() -> void:
 		"test_friendship_rules", "test_friend_favours_gifts", "test_talk_box_and_board", "test_babble_and_reactions", "test_new_game_resets",
 		"test_wet_ground_rules", "test_puddle_map_and_slide", "test_wet_state_and_save", "test_rain_barrel",
 		"test_cart_rules", "test_cart_trailer_and_cargo", "test_cart_save_and_recipes",
-		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_water_cart", "test_stump_rules", "test_back_patch", "test_starfall", "test_wish_lantern", "test_star_lamps", "test_derby_rules", "test_pond_derby", "test_groundbait", "test_blue_ribbon", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
+		"test_flour_rules", "test_flour_mill", "test_pickle_keg", "test_jar_shelf", "test_cheese_press", "test_hay_silo", "test_chopping_block", "test_split_wood", "test_woodpile", "test_water_cart", "test_stump_rules", "test_back_patch", "test_stump_tow", "test_starfall", "test_wish_lantern", "test_star_lamps", "test_derby_rules", "test_pond_derby", "test_groundbait", "test_blue_ribbon", "test_cow_rules", "test_cow_roundup", "test_butter_churn", "test_eave_runoff", "test_truffle_pig", "test_truffle_dishes_and_mud", "test_stew_pot", "test_stew_gifts_and_lid", "test_mud_tracks", "test_hoof_prints", "test_smooth_shake_and_glint", "test_rarity_beams", "test_pickup_flash", "test_pickup_juice", "test_drop_tally_and_bounce", "test_campfire_fuel", "test_drench", "test_fire_rain_furnace_firewood", "test_campfire_embers", "test_tree_shake_rules", "test_tree_goods_and_tap", "test_bee_swarm", "test_orchard_rules", "test_orchard_growth", "test_rope_swing", "test_thunder_rules", "test_thunder_hammer", "test_drill_rules", "test_goat_drill", "test_raft_rules", "test_river_raft", "test_cart_run_track", "test_cart_run_rules", "test_mine_run", "test_iron_tier", "test_bike_rules", "test_bicycle", "test_strongbox_rules", "test_strongbox_quiet", "test_strongbox_loud", "test_crystal_chime", "test_food_buffs", "test_bread_oven", "test_baked_pie", "test_zip_rules", "test_zip_posts_and_crafting", "test_map_rules", "test_map_save", "test_windmill_rules",
 		"test_hearth_rules", "test_hearth_and_chimney", "test_cosy_rules", "test_cosy_hearth", "test_hearth_cat", "test_cat_follow_and_fell_tally", "test_cat_feeding_and_leaf_litter", "test_cat_bowl_and_leaf_scoop", "test_leaf_pile_and_compost_bin", "test_compost_worms", "test_worm_charming", "test_worm_fiddle_and_robins", "test_bird_table_and_robin_friend", "test_tow_rules", "test_tow_trunk_and_boulder", "test_good_strikes", "test_jump_rules", "test_show_jump_leaps", "test_ostrich", "test_hearth_rug", "test_house_paint", "test_perf_budget", "test_goose_logic", "test_goose_visit", "test_scarecrow", "test_mesh_bake", "test_starship_design", "test_flight_ascent", "test_flight_landing", "test_moon_ground_and_cheese", "test_ship_model_and_space",
 	]:
 		_fresh_game()
@@ -11039,6 +11039,41 @@ func test_stump_rules() -> bool:
 	check(greedy["slips"] > 0, "hang on too long and your grip slips")
 	check(_heave([9.0, 9.0, 9.0, 9.0], [4.0, 0.4], true)["slips"] == 0, "the lever never slips")
 	check(_heave(fresh.call(), [1.1, 0.4], true)["heaves"] <= rocking["heaves"], "the lever is no slower")
+	return true
+
+
+func test_stump_tow() -> bool:
+	check(StumpRules.yank_wear(1.5, false) == 0.0 and StumpRules.yank_wear(20.0, false) == StumpRules.ROOT_HP, "gentle is nothing, a huge yank takes one root at most")
+	check(StumpRules.yank_wear(5.0, true) > StumpRules.yank_wear(5.0, false), "the Spring Hitch yanks harder")
+	var car := Car.new()
+	root.add_child(car)
+	car.setup()
+	car.heading = PI * 0.5   # facing +x, hitch 2 m behind at -x
+	var s := BackStump.new()
+	root.add_child(s)
+	car.global_position = Vector3(4.0, 0, 0)
+	game.set_tool(GameState.Tool.HOE)
+	game.add_item("tow_chain", 1)
+	check(s.get_prompt(game).contains("Chain the stump"), "a parked car offers the chain")
+	s.interact(game)
+	check(s.tow_car == car and car.towing == s and s.get_prompt(game).contains("Unhook"), "chained")
+	car.driven = true
+	var dt := 1.0 / 60.0
+	var yanks := 0
+	while not s.out and yanks < 12:
+		car.global_position.x = 3.0
+		for i in 15:   # slack for a moment
+			s.tow_tick(dt)
+		car.global_position.x = 2.0 + StumpRules.TOW_ROPE + 0.2
+		car.velocity = Vector3(9, 0, 0)
+		car.speed = 9.0
+		s.tow_tick(dt)
+		check(car.speed <= 0.0 and car.global_position.x <= 2.0 + StumpRules.TOW_ROPE + 0.01, "the stump stops the car")
+		yanks += 1
+	check(s.out and yanks == StumpRules.ROOTS, "four good yanks pull it out (%d)" % yanks)
+	check(s.tow_car == null and car.towing == null and car.tow_drag == 1.0, "the chain comes free")
+	s.free()
+	car.free()
 	return true
 
 

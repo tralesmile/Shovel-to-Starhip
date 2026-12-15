@@ -111,3 +111,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 103 note) Night sky untested by hand: stay outdoors on a clear night. Shooting stars cross every 5-14 s; between about 8:30 and 11 PM one falls near you. Check the fireball is easy to notice if you are looking the other way, and the shards are easy to find.
 
 (Run 105 note) Starlight Lamps untested by hand: craft at the bench (needs 2 Star Shards), bolt on at the car, drive at dusk/night. Check: are the shafts pretty rather than distracting, and is the beam range useful?
+
+(Run 106 note) Stump yanking untested by hand: with a car and a Tow Chain, park north-east of Gran's back patch (the store is in the way due east), [E] on a stump (Axe not out), get in and drive away hard; back up for slack and yank again. Check the stop at the end of the chain feels punchy, not glitchy.

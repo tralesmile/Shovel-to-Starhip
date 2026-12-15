@@ -29,6 +29,11 @@ var _angle := 0.0
 var _angle_vel := 0.0
 var _creak := 0.0
 var _cued := false
+var tow_car: Car = null      ## run 106: chained to the back of the car
+var _tow_line: TowLine
+var _tow_rope := StumpRules.TOW_ROPE
+var _tow_slack := 0.0
+var _spin_fx := 0.0
 
 
 func _ready() -> void:
@@ -153,6 +158,10 @@ func get_prompt(_game: GameState) -> String:
 	if out:
 		return ""
 	var left := StumpRules.living(roots)
+	if tow_car != null:
+		return "[E] Unhook the Tow Chain  (back up, then floor it: yank out %d roots)" % left
+	if _can_chain(_game) != null:
+		return "[E] Chain the stump to your car and YANK it out  (Axe out: heave by hand)"
 	# Untyped on purpose: naming Player here would tie this script to the Game autoload.
 	var p: Node = get_tree().get_first_node_in_group("player") if is_inside_tree() else null
 	if p != null and p.get("stump") == self:
@@ -167,9 +176,121 @@ func get_prompt(_game: GameState) -> String:
 func interact(game: GameState) -> void:
 	if out or not is_inside_tree():
 		return
+	if tow_car != null:
+		unhook_car()
+		game.say("Chain off. The stump looks smug.")
+		return
+	var c := _can_chain(game)
+	if c != null:
+		hook_car(c)
+		game.say("Clink. Get in the car, back up for some slack, and give it the beans.")
+		return
 	var p: Node = get_tree().get_first_node_in_group("player")
 	if p != null:
 		p.call("grab_stump", self)
+
+
+# ---------------------------------------------------------------- towing (run 106)
+
+func _can_chain(g: GameState) -> Car:
+	if g == null or out or g.current_tool == GameState.Tool.AXE or g.count("tow_chain") <= 0:
+		return null
+	return TowLine.free_car(self, global_position)
+
+
+func hook_car(c: Car) -> bool:
+	if c == null or out or tow_car != null:
+		return false
+	tow_car = c
+	var h := c.hitch_pos()
+	_tow_rope = maxf(StumpRules.TOW_ROPE, Vector2(h.x - global_position.x, h.z - global_position.z).length())
+	_tow_slack = 0.0
+	TowLine.attach(c, self, _solid, 0.92)
+	if _tow_line == null:
+		_tow_line = TowLine.new()
+		add_child(_tow_line)
+	return true
+
+
+func unhook_car() -> void:
+	if tow_car == null:
+		return
+	if is_instance_valid(tow_car):
+		TowLine.detach(tow_car, self, _solid)
+	tow_car = null
+	if _tow_line != null:
+		_tow_line.visible = false
+	heave = StumpRules.fresh()
+
+
+func _physics_process(delta: float) -> void:
+	if tow_car != null:
+		tow_tick(delta)
+
+
+## The stump does not move, so the car is the thing that stops: the chain holds the hitch on a
+## circle round the roots. Hitting the end of it fast is a yank; leaning on it wears them slowly.
+func tow_tick(delta: float) -> void:
+	if out or not is_instance_valid(tow_car) or tow_car.towing != self:
+		unhook_car()
+		return
+	var car := tow_car
+	var h := car.hitch_pos()
+	var away := Vector3(h.x - global_position.x, 0, h.z - global_position.z)
+	var d := away.length()
+	if d > _tow_rope + 8.0:   # teleported off: drop the chain
+		unhook_car()
+		return
+	var taut := d >= _tow_rope - 0.05
+	var dir := away / d if d > 0.001 else Vector3(0, 0, 1)
+	if not taut:
+		_tow_rope = maxf(StumpRules.TOW_ROPE, move_toward(_tow_rope, d, 1.2 * delta))
+		_tow_slack += delta
+		heave["tension"] = maxf(0.0, float(heave["tension"]) - 2.5 * delta)
+		heave["held"] = false
+		return
+	pull_dir = dir
+	var out_speed := car.velocity.dot(dir) if car.driven else 0.0
+	if d > _tow_rope:
+		car.global_position -= dir * (d - _tow_rope)
+	var spring := car.has_part("spring_hitch")
+	var yanked := _tow_slack >= TowRules.SLACK_TIME and out_speed > StumpRules.YANK_MIN
+	_tow_slack = 0.0
+	var straining := out_speed > 0.02
+	var damage := StumpRules.PULL_WEAR * delta if straining else 0.0
+	if yanked:
+		damage = StumpRules.yank_wear(out_speed, spring)
+		car.yank(TowRules.felt(out_speed, spring))
+		_angle_vel += minf(4.0, out_speed * 0.45)
+		Sfx.play_on(self, "clang", clampf(1.2 - out_speed * 0.03, 0.8, 1.2))
+		if is_inside_tree():
+			FX.burst(self, global_position + Vector3(0, 0.15, 0), Color(0.34, 0.22, 0.13), int(clampf(out_speed * 3.0, 8.0, 30.0)), 0.1, 3.8, -10.0, "box", 75.0)
+			FX.float_text(self, h + Vector3(0, 1.1, 0), "YANK!", Color(1.0, 0.85, 0.3))
+		var g := get_node_or_null("/root/Game") as GameState
+		if g != null:
+			g.shake.emit(clampf(out_speed * 0.05, 0.1, 0.45))
+	if straining:
+		# The car bounces off the end of the chain, or sits there scrabbling.
+		car.speed *= -0.25 if yanked else 0.0
+		car.lat = 0.0
+		car.velocity -= dir * out_speed
+		heave["tension"] = minf(0.9, float(heave["tension"]) + delta * 3.0)
+		heave["held"] = true
+		_spin_fx -= delta
+		if _spin_fx <= 0.0 and is_inside_tree():
+			_spin_fx = 0.12
+			FX.burst(self, car.global_position + Vector3(0, 0.15, 0) + dir * -1.0, Color(0.62, 0.48, 0.32), 5, 0.12, 2.6, -6.0, "sphere", 70.0)
+			Sfx.play_on(self, "creak", 1.1)
+	else:
+		heave["tension"] = maxf(0.0, float(heave["tension"]) - 1.0 * delta)
+		heave["held"] = false
+	var ev := StumpRules.wear_root(roots, damage)
+	if ev["snapped"] >= 0:
+		_snap(ev["snapped"])
+	if ev["out"]:
+		var towed := not yanked or out_speed > 0.0
+		unhook_car()
+		_pop(5.0 if towed else 0.8)
 
 
 ## The farmer takes hold from wherever he is standing.
@@ -231,7 +352,7 @@ func _snap(i: int) -> void:
 
 
 ## The last root goes: the stump leaps out, tumbles and breaks into logs.
-func _pop() -> void:
+func _pop(fling: float = 0.8) -> void:
 	out = true
 	heave = StumpRules.fresh()
 	_show()
@@ -267,7 +388,7 @@ func _pop() -> void:
 	body.global_position = global_position + Vector3(0, 0.1, 0)
 	# Over the farmer's shoulder, so the hole and the flying stump are both in view.
 	var aside := pull_dir.cross(Vector3.UP).normalized()
-	body.linear_velocity = Vector3(0, 6.2, 0) + aside * 2.0 + pull_dir * 0.8
+	body.linear_velocity = Vector3(0, 6.2, 0) + aside * 2.0 + pull_dir * fling
 	body.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5))
 	FX.burst(self, global_position + Vector3(0, 0.2, 0), Color(0.26, 0.16, 0.09), 40, 0.14, 5.5, -12.0, "box", 65.0)
 	FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(0.72, 0.6, 0.42, 0.8), 14, 0.24, 2.0, -0.5, "sphere", 90.0)
@@ -353,6 +474,9 @@ func _show() -> void:
 func _process(delta: float) -> void:
 	if out or _pivot == null:
 		return
+	if tow_car != null and is_instance_valid(tow_car) and _tow_line != null:
+		var top := global_position + pull_dir * BODY_R + Vector3(0, BODY_H * 0.6, 0)
+		_tow_line.draw(tow_car.hitch_pos(), top, _tow_rope, 0.06, float(heave["tension"]) > 0.3, delta)
 	var t: float = heave["tension"]
 	var held: bool = heave["held"]
 	# Underdamped spring: lets go, swings past, rocks back toward the farmer. That is the cue.
