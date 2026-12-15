@@ -1118,6 +1118,29 @@ func eat_food() -> String:
 	return id
 
 
+## Crouch + [E]: stand a wish lantern on the ground in front of you (not under a roof).
+func set_wish_lantern() -> WishLantern:
+	if not is_on_floor() or vehicle != null or mount != null or Game.in_closet or gravity_scale < 1.0:
+		return null
+	var fwd := Vector3(sin(_model.rotation.y), 0, cos(_model.rotation.y))
+	var at := global_position + fwd * 0.9
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at + Vector3(0, 30, 0))
+	q.exclude = [get_rid()]
+	if MineCave.inside(at) or MineRun.inside(at) or not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		Game.say("Not under a roof. It needs open sky.")
+		return null
+	var l := WishLantern.new()
+	l.game = Game
+	l.player = self
+	l.starfall = get_parent().get_node_or_null("StarFall") as StarFall
+	l.add_to_group("wish_lantern")
+	get_parent().add_child(l)
+	l.global_position = at
+	Sfx.play_on(self, "swish", 1.5)
+	Game.say("Hold [E] to warm it. Let go when it tugs.")
+	return l
+
+
 func throw_decoy() -> Decoy:
 	if soapbox != null:
 		return null
@@ -1738,6 +1761,12 @@ func _use() -> void:
 	var fs := get_tree().get_first_node_in_group("fishing_spot") as FishingSpot
 	if fs != null and fs.is_busy():
 		fs.interact(Game)   # the rod has your hands: never swallow the hook-set, never swing a tool
+		return
+	var lit := get_tree().get_first_node_in_group("wish_lantern") as WishLantern
+	if lit != null and not lit.flying and lit.global_position.distance_to(global_position) < 2.5:
+		return   # [E] is warming the lantern (read by the lantern itself)
+	if crouching and target == null and Game.count(WishLantern.ITEM) > 0 and lit == null:
+		set_wish_lantern()
 		return
 	if Game.current_tool == GameState.Tool.BUILD:
 		var bw := get_tree().get_first_node_in_group("buildworld") as BuildWorld

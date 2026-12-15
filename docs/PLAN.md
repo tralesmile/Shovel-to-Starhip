@@ -73,7 +73,8 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 
 ### Run 103 (no web search; not the first Monday run)
 - [x] APPLIED run 103 (graphics + gathering): NIGHT SKY AND FALLING STARS. Cratered moon with an eight-day phase cycle, a dusty Milky Way, shooting stars on clear nights; once a night (about 8:30-11 PM) a star comes down 12-22 m away: fireball, thud, ember scorch mark, two Star Shards to pick up (three under a full moon).
-- [ ] Next: Star Shard recipes (wish lantern build piece, a rocket part for the Moon trip), Gran's spyglass picking out constellations, a wish on a shooting star.
+- [x] WISH LANTERN DONE run 104 (feel + make + graphics): crafted from a Star Shard, hay and a plank; warmed by holding [E], lifts, drifts on the wind, swings, grants a night-time wish buff.
+- [ ] Next: a Star Shard rocket part for the Moon trip, Gran's spyglass picking out constellations, a lantern festival where townsfolk release theirs with you.
 
 ### Research backlog 2026-12-14 (run 102; 3 searches, links only, ideas from titles plus genre knowledge)
 - Weakest part vs Stardew Valley (Festival of Ice, Trout Derby): nothing ever happened on a date and the neighbours never competed, so a big fish was only worth its sell price and there was no day to look forward to or prepare for.

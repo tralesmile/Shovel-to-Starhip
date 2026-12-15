@@ -21,6 +21,7 @@ const SOURCES := {
 	"dry_firewood": "leave Firewood on Gran's Woodpile overnight",
 	"worm": "a Compost Bin overnight, stomp on wet grass in the rain, or play Gran's Worm Fiddle",
 	"wood": "chop trees with the Axe",
+	"star_shard": "a fallen star, on a clear night",
 	"stone": "break rocks with the Pickaxe",
 	"copper_ore": "copper rocks, or Gran's Old Mine",
 	"iron_ore": "ride Gran's Deep Line below the mine",

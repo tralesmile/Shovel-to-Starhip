@@ -119,6 +119,12 @@ func _tick_streak(delta: float, g: GameState) -> void:
 		sky_mat.set_shader_parameter("meteor_p", 0.0)
 
 
+## A wish lantern calls a streak across the sky.
+func streak_now() -> void:
+	_wait = 0.0
+	_streak = -1.0
+
+
 func start_fall(at: Vector3) -> void:
 	_clear_crater()
 	target = at

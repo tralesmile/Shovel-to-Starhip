@@ -281,6 +281,10 @@ func _ready() -> void:
 		_playtest_woodpile()
 	if OS.get_cmdline_user_args().has("--derby"):
 		_playtest_derby()
+	if OS.get_cmdline_user_args().has("--lantern"):
+		Game.time_of_day = 0.9
+		Game.add_item(WishLantern.ITEM, 3)
+		Game.say("Playtest: outdoors, hold Crouch and press [E] to set a lantern down.")
 	if OS.get_cmdline_user_args().has("--stumps"):
 		_playtest_stumps()
 	if OS.get_cmdline_user_args().has("--book"):

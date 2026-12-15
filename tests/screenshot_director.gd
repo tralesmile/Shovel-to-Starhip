@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=wl"):
+		await _wish_lantern_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=sf"):
 		await _starfall_shots(p)
 		get_tree().quit()
@@ -6505,6 +6509,37 @@ func _pond_derby_shots(p: Player) -> void:
 			break
 	await _wait(20)
 	await _now("pd_winner.png")
+
+
+func _wish_lantern_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.day = 3
+	Game.star_night = 99
+	Game.time_of_day = 0.9
+	p.global_position = Vector3(0, 0.2, 14)
+	await _wait(30)
+	Game.add_item(WishLantern.ITEM, 1)
+	var l := p.set_wish_lantern()
+	l.set_process(false)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 55.0
+	cam.position = l.global_position + Vector3(2.6, 1.5, 2.6)
+	cam.look_at(l.global_position + Vector3(0, 0.7, 0))
+	l.tick(2.3, true, p.global_position)
+	await _wait(20)
+	await _shot_now("wl_warm.png")
+	l.tick(0.3, true, p.global_position)
+	l.tick(0.05, false, p.global_position)
+	for i in 100:
+		l.tick(0.05, false, p.global_position)
+		await get_tree().process_frame
+	cam.look_at(l.global_position + Vector3(0, -0.8, 0))
+	await _wait(5)
+	await _shot_now("wl_fly.png")
 
 
 func _starfall_shots(p: Player) -> void:
