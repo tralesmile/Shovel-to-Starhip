@@ -89,6 +89,16 @@ static func step(s: Dictionary, roots: Array, held: bool, lever: bool, delta: fl
 	return ev
 
 
+## Run 108: pad rumble (weak motor, strong motor) for a heave. The heavy motor wakes once the
+## roots start to bite, and shudders harder the closer your grip is to slipping.
+static func rumble(tension: float, strain: float, held: bool) -> Vector2:
+	if not held:
+		return Vector2.ZERO
+	var weak := clampf(tension * 0.45, 0.0, 1.0)
+	var strong := clampf((tension - BITE) * 0.9, 0.0, 1.0) + clampf(strain / SLIP, 0.0, 1.0) * 0.5
+	return Vector2(weak, clampf(strong, 0.0, 1.0))
+
+
 # ---------------------------------------------------------------- Tow Chain (run 106)
 
 const TOW_ROPE := 4.5        ## longer than a haul chain: room for a run-up

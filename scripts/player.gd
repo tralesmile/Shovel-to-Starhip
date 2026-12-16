@@ -37,6 +37,9 @@ var _ride_from := Vector3.ZERO
 var _model_home := Transform3D.IDENTITY
 var mount: Critter = null
 var stump: BackStump = null   ## run 101: the old stump you have hold of
+var _arm_ik: ArmReach = null   ## run 108: hands on the stump
+var _rumble_t := 0.0
+var _sweat_t := 0.0
 var held_pet: Critter = null   ## a chicken riding on your head
 var floating := false          ## chicken-parachuting right now
 var barrow: Barrow = null      ## the wheelbarrow in your hands
@@ -3838,6 +3841,9 @@ func release_stump() -> void:
 	if is_instance_valid(stump):
 		stump.heave = StumpRules.fresh()
 	stump = null
+	if _arm_ik != null:
+		_arm_ik.grip = 0.0
+	_pad_rumble(Vector2.ZERO, 0.0)
 	_model.rotation.x = 0.0
 	_model.position = Vector3.ZERO
 	if _lever != null:
@@ -3880,11 +3886,22 @@ func _ride_stump(delta: float) -> void:
 		stamina = maxf(0.0, stamina - delta * (9.0 if lever else 18.0) * t * FoodBuffs.stamina_drain_mult(Game.buffs))
 	if ev["slipped"] or (held and stamina <= 0.0):
 		_stump_slip(s)
+		_pad_rumble(Vector2(0.2, 1.0), 0.25)
 		return
 	if ev["out"]:
 		release_stump()
 		_squash = 0.7
+		_pad_rumble(Vector2(0.6, 1.0), 0.45)
 		return
+	_stump_hands(s, held, delta)
+	if ev["snapped"] >= 0:
+		_pad_rumble(Vector2(0.5, 1.0), 0.2)
+		_rumble_t = 0.2
+	else:
+		_rumble_t -= delta
+		if _rumble_t <= 0.0:
+			_rumble_t = 0.08
+			_pad_rumble(StumpRules.rumble(t, s.heave["strain"], held), 0.12)
 	# Boots planted, leaning back against it.
 	var at := s.stand_point()
 	var go := at - global_position
@@ -3894,7 +3911,8 @@ func _ride_stump(delta: float) -> void:
 	_model.rotation.y = atan2(face.x, face.z)
 	_model.rotation.x = lerpf(_model.rotation.x, -0.5 * t + (0.12 if held else 0.18), 12.0 * delta)
 	var shiver := sin(Time.get_ticks_msec() * 0.05) * 0.025 * clampf(float(s.heave["strain"]) / StumpRules.SLIP, 0.0, 1.0)
-	_model.position = Vector3(shiver, 0, 0)
+	# Short arms: the body (not the collider) steps in so the hands meet the wood.
+	_model.position = global_basis.inverse() * (s.pull_dir * -0.28) + Vector3(shiver, 0, 0)
 	_squash = lerpf(_squash, 1.0 - 0.12 * t, 10.0 * delta)
 	_model.scale.y = _squash
 	if _anim.current_animation != "Idle":
@@ -3904,6 +3922,28 @@ func _ride_stump(delta: float) -> void:
 		_lever.global_position = s.global_position + s.pull_dir * 0.65 + Vector3(0, 0.42 + 0.0, 0)
 		_lever.look_at(s.global_position + Vector3(0, 0.12, 0), Vector3.UP, true)
 		_lever.rotation.x += t * 0.25
+
+
+## Run 108: hands stay on the lip of the stump (loosely while it rocks), sweat flies near slipping.
+func _stump_hands(s: BackStump, held: bool, delta: float) -> void:
+	if _arm_ik == null:
+		_arm_ik = ArmReach.on(_model)
+	if _arm_ik != null:
+		_arm_ik.target_l = s.grip_point(1.0)
+		_arm_ik.target_r = s.grip_point(-1.0)
+		_arm_ik.grip = move_toward(_arm_ik.grip, 1.0 if held else 0.7, delta * 8.0)
+	_sweat_t -= delta
+	if held and float(s.heave["strain"]) > 0.25 and _sweat_t <= 0.0:
+		_sweat_t = 0.22
+		FX.burst(self, global_position + Vector3(0, 1.75, 0), Color(0.65, 0.85, 1.0), 3, 0.05, 2.2, -9.0, "sphere", 80.0)
+
+
+func _pad_rumble(amount: Vector2, seconds: float) -> void:
+	for pad in Input.get_connected_joypads():
+		if amount == Vector2.ZERO:
+			Input.stop_joy_vibration(pad)
+		else:
+			Input.start_joy_vibration(pad, amount.x, amount.y, seconds)
 
 
 func _stump_slip(s: BackStump) -> void:

@@ -11043,6 +11043,10 @@ func test_stump_rules() -> bool:
 
 
 func test_stump_tow() -> bool:
+	check(StumpRules.rumble(0.9, 1.0, false) == Vector2.ZERO, "no rumble when you let go")
+	var soft := StumpRules.rumble(0.3, 0.0, true)
+	var hard := StumpRules.rumble(0.9, StumpRules.SLIP, true)
+	check(soft.y == 0.0 and hard.y > 0.5 and hard.x > soft.x and hard.y <= 1.0, "rumble rises with strain; the heavy motor waits for the bite")
 	check(StumpRules.yank_wear(1.5, false) == 0.0 and StumpRules.yank_wear(20.0, false) == StumpRules.ROOT_HP, "gentle is nothing, a huge yank takes one root at most")
 	check(StumpRules.yank_wear(5.0, true) > StumpRules.yank_wear(5.0, false), "the Spring Hitch yanks harder")
 	var car := Car.new()

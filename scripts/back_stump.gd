@@ -307,6 +307,12 @@ func stand_point() -> Vector3:
 	return global_position + pull_dir * STAND
 
 
+## Run 108: where the farmer's hands go: the near lip of the sawn top, wherever it has tipped to.
+func grip_point(side: float) -> Vector3:
+	var across := Vector3.UP.cross(pull_dir).normalized()
+	return _pivot.global_transform * (pull_dir * (BODY_R * 0.85) + across * (0.22 * side) + Vector3(0, BODY_H, 0))
+
+
 ## One tick of the farmer's grip. Returns the StumpRules events.
 func pull(held: bool, lever: bool, delta: float) -> Dictionary:
 	var ev := StumpRules.step(heave, roots, held, lever, delta)
