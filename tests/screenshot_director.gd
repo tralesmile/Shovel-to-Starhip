@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=es"):
+		await _eye_shine_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=wl"):
 		await _wish_lantern_shots(p)
 		get_tree().quit()
@@ -6540,6 +6544,42 @@ func _wish_lantern_shots(p: Player) -> void:
 	cam.look_at(l.global_position + Vector3(0, -0.8, 0))
 	await _wait(5)
 	await _shot_now("wl_fly.png")
+
+
+## Run 107: star lamps on two cows and a deer at night, in the rain haze.
+func _eye_shine_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.day = 2
+	Game.time_of_day = 0.95
+	await _wait(30)
+	var car := Car.new()
+	main.add_child(car)
+	car.setup()
+	car.set_physics_process(false)
+	car.install_part("star_lamps")
+	car.global_position = Vector3(12, 60, 0)
+	car.rotation = Vector3(0, -PI / 2.0, 0)
+	p.global_position = Vector3(0, 0.2, 30)
+	var i := 0
+	for kind in ["cow", "deer", "cow"]:
+		var rig := AnimalRig.make(kind)
+		main.add_child(rig)
+		rig.global_position = Vector3(2.0 - (i % 2) * 3.0, 60, -2.4 + i * 2.4)
+		rig.rotation.y = PI / 2.0
+		i += 1
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 55.0
+	cam.position = Vector3(13, 62.4, 6)
+	cam.look_at(Vector3(3, 60.6, -0.5))
+	await _wait(20)
+	car.set_dark(0.9)
+	car.set_haze(0.6)
+	await _wait(2)
+	await _shot_now("es_night.png")
 
 
 func _starfall_shots(p: Player) -> void:

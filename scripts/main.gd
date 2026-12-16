@@ -1062,6 +1062,7 @@ func _update_daylight() -> void:
 	for c in get_tree().get_nodes_in_group("car"):
 		if c.has_method("set_dark"):
 			c.set_dark(dark)
+			c.set_haze(Car.haze_for(env.fog_density))
 	for f in _fireflies:
 		f.emitting = night > 0.5
 	for c in _day_critters:

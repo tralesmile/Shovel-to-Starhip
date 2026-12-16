@@ -167,6 +167,30 @@ static func lamp_spec(starlit: bool) -> Dictionary:
 	return {"range": 22.0, "angle": 32.0, "energy": 2.5, "color": Color(1.0, 0.95, 0.75), "shaft": false}
 
 
+## How thick the air is for the light shafts, 0 (clear) .. 1 (storm or mine dust). Pure.
+static func haze_for(fog: float) -> float:
+	return clampf((fog - 0.0035) / (0.0035 * 2.0), 0.0, 1.0)
+
+
+func set_haze(haze: float) -> void:
+	for b in _beams:
+		(b.material_override as ShaderMaterial).set_shader_parameter("haze", haze)
+
+
+## Tells the eyeshine material where the headlamps are pointing.
+func _aim_eye_shine() -> void:
+	var m := AnimalRig.shine_material()
+	var on := not _lamps.is_empty() and _lamps[0].visible and is_inside_tree()
+	m.set_shader_parameter("lamp_on", 1.0 if on else 0.0)
+	if not on:
+		return
+	var spec := lamp_spec(has_part("star_lamps"))
+	m.set_shader_parameter("lamp_pos", to_global(Vector3(0, 0.8, 2.05)))
+	m.set_shader_parameter("lamp_dir", global_basis * Vector3(0, -sin(deg_to_rad(6.0)), cos(deg_to_rad(6.0))))
+	m.set_shader_parameter("lamp_range", spec["range"])
+	m.set_shader_parameter("lamp_cos", cos(deg_to_rad(spec["angle"])))
+
+
 func set_dark(dark: float) -> void:
 	var star := has_part("star_lamps")
 	var on := headlights_on(dark, star)
@@ -363,6 +387,7 @@ func animate(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_aim_eye_shine()
 	if not driven:
 		yaw_rate = 0.0
 		_accel = 0.0

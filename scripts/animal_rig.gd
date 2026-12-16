@@ -6,6 +6,8 @@ extends Node3D
 
 const FUR := preload("res://scripts/shaders/fur.gdshader")
 const PLUME := preload("res://scripts/shaders/plume.gdshader")
+const EYE_SHINE := preload("res://scripts/shaders/eye_shine.gdshader")
+static var _shine_mat: ShaderMaterial
 
 const CHICKEN_COATS := [
 	[Color(0.98, 0.96, 0.9), Color(0.9, 0.82, 0.68), 0.0],      # white
@@ -176,6 +178,14 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 	return n
 
 
+## The one material every animal's eyeshine uses (run 107).
+static func shine_material() -> ShaderMaterial:
+	if _shine_mat == null:
+		_shine_mat = ShaderMaterial.new()
+		_shine_mat.shader = EYE_SHINE
+	return _shine_mat
+
+
 func _eye(parent: Node3D, pos: Vector3, size: float, iris: Color, bar_pupil: bool) -> void:
 	var e := _pivot(parent, pos)
 	var out := signf(pos.x)
@@ -186,6 +196,19 @@ func _eye(parent: Node3D, pos: Vector3, size: float, iris: Color, bar_pupil: boo
 	_ball(e, Vector3(0, 0, size * 0.55), pr, dark)
 	var glint := Toon.color(Color(1, 1, 1), true, false)
 	_ball(e, Vector3(size * 0.28, size * 0.34, size * 0.8), Vector3.ONE * size * 0.2, glint)
+	var shine := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = size * 0.62
+	sm.height = size * 1.24
+	sm.radial_segments = 8
+	sm.rings = 4
+	shine.mesh = sm
+	shine.material_override = shine_material()
+	shine.position = Vector3(0, 0, size * 0.75)
+	shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shine.visibility_range_end = 45.0
+	shine.name = "Shine"
+	e.add_child(shine)
 	eyes.append(e)
 
 
