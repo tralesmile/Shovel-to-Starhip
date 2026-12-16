@@ -89,7 +89,8 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - Sources: https://pcgamer.com/deleting-clutter-why-we-like-games-about-cleaning-up-messes | https://www.thegamer.com/core-keeper-and-the-endless-craving-for-digging-holes/ | https://medium.com/super-jump/what-makes-a-game-about-mundane-chores-hopelessly-addictive-ab136266ebcf | https://www.popsci.com/health/stardew-valley-psychology-farming/ | https://docs.godotengine.org/en/4.7/tutorials/3d/procedural_geometry/index.html
 - [x] YANK THE STUMPS DONE run 106 (feel + gathering): Tow Chain hooks a back-patch stump to the car; the stump stops the car dead at the end of the chain, a run-up yank rips a root, steady throttle wears them slowly, the stump flies out toward the car.
 - [x] HANDS ON THE STUMP + PAD RUMBLE DONE run 108 (feel): two-bone arm IK (ArmReach, a SkeletonModifier3D) holds the lip as it tips, sweat near slipping, controller rumble rising with strain.
-- [ ] Next: a second expansion with boulders (goat or Tow Chain pulls them), a buried find under the last stump.
+- [x] BURIED FIND DONE run 109 (graphics): Great-Gran's painted biscuit tin leaps from the last stump's crater; three pries, lid flies, coins, gems and pick-ups.
+- [ ] Next: a second expansion with boulders (goat or Tow Chain pulls them).
 
 ### Research backlog 2026-12-14 (run 98; 3 searches, links only, ideas from titles plus genre knowledge)
 - Weakest part vs RDR2 / Breath of the Wild / Palworld: there was one mount, a faster walk with a floaty jump and nothing to jump over; mounts had no personality or skill.

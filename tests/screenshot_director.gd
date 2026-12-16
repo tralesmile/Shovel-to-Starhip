@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=gt"):
+		await _gran_tin_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=es"):
 		await _eye_shine_shots(p)
 		get_tree().quit()
@@ -6513,6 +6517,32 @@ func _pond_derby_shots(p: Player) -> void:
 			break
 	await _wait(20)
 	await _now("pd_winner.png")
+
+
+func _gran_tin_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.day = 3
+	Game.time_of_day = 0.45
+	p.global_position = Vector3(11.6, 0.2, 2.2)
+	var patch := main.get_node("BackPatch") as BackPatch
+	for s in patch.stumps:
+		s.set_state([], true)
+	patch._refresh()
+	await _wait(30)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 45.0
+	cam.position = PatchTin.SPOT + Vector3(0.5, 1.3, 1.6)
+	cam.look_at(PatchTin.SPOT + Vector3(0, 0.2, 0))
+	await _wait(10)
+	await _shot_now("gt_closed.png")
+	for i in 3:
+		patch.tin.interact(Game)
+	await _wait(14)
+	await _shot_now("gt_open.png")
 
 
 func _wish_lantern_shots(p: Player) -> void:

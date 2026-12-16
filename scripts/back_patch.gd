@@ -14,6 +14,8 @@ var _weeds: Array = []         ## [MeshInstance3D, nearest stump index]
 var _sign: Label3D
 var _healed := false
 var _popped := false        ## cleared just now (watch the craters heal), not loaded that way
+var tin: PatchTin            ## run 109: comes up with the last stump
+var _last_out := Vector3.ZERO
 
 
 static func in_yard(x: float, z: float) -> bool:
@@ -88,12 +90,21 @@ func _refresh() -> void:
 		_healed = true
 		for s in stumps:
 			s.heal(4.0 if is_inside_tree() and _popped else 0.0)
+	if done and tin == null:
+		tin = PatchTin.new()
+		add_child(tin)
+		if _popped:
+			tin.leap_from(_last_out)
+	elif not done and tin != null:
+		tin.queue_free()
+		tin = null
 	var left := stumps.filter(func(s): return not s.out).size()
 	_sign.text = "BACK PATCH" if done else "GRAN'S BACK PATCH\n%d stump%s to go" % [left, "" if left == 1 else "s"]
 
 
 func stump_out(s: BackStump) -> void:
 	_popped = true
+	_last_out = s.position
 	for w in _weeds:   # the weeds round it are flung about as it goes
 		if w[1] == s.index and w[0].visible and is_inside_tree():
 			FX.burst(self, w[0].global_position + Vector3(0, 0.25, 0), Color(0.42, 0.5, 0.18), 2, 0.09, 2.6, -7.0, "box", 60.0)
@@ -120,7 +131,7 @@ func to_dict() -> Dictionary:
 	var out: Array = []
 	for s in stumps:
 		out.append({"roots": s.roots.duplicate(), "out": s.out})
-	return {"stumps": out}
+	return {"stumps": out, "tin_opened": tin != null and tin.opened}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -128,3 +139,5 @@ func from_dict(d: Dictionary) -> void:
 	for i in mini(list.size(), stumps.size()):
 		stumps[i].set_state(list[i].get("roots", []), bool(list[i].get("out", false)))
 	_refresh()
+	if tin != null and d.has("tin_opened"):
+		tin.set_opened(bool(d["tin_opened"]))
