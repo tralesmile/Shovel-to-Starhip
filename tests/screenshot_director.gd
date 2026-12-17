@@ -50,6 +50,8 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=tc"):
+		await _torch_shots(p)
 	if OS.get_cmdline_user_args().has("--only=fl"):
 		await _flame_shots(p)
 		get_tree().quit()
@@ -6580,6 +6582,33 @@ func _bellows_shots(p: Player) -> void:
 	fs._out.append("copper_ingot")
 	await _wait(10)
 	await _shot_now("bl_after.png")
+
+
+func _torch_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.time_of_day = 0.9
+	var at := Vector3(10.0, 0.0, 6.0)
+	p.global_position = at + Vector3(-1.6, 0.2, -0.6)
+	var bw := BuildWorld.new()
+	main.add_child(bw)
+	Game.add_item("garden_torch", 1)
+	bw.place("garden_torch", at, 0, Game)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 45.0
+	cam.position = at + Vector3(0.9, 1.9, 3.2)
+	cam.look_at(at + Vector3(-0.3, 1.1, 0))
+	await _wait(60)
+	await _shot_now("tc_before.png")
+	for piece in bw.pieces.values():
+		for c in piece.get_children():
+			if c is TorchSpot:
+				c.set_lit(true)
+	await _wait(60)
+	await _shot_now("tc_after.png")
 
 
 func _flame_shots(p: Player) -> void:

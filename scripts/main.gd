@@ -279,6 +279,10 @@ func _ready() -> void:
 		_playtest_watercart()
 	if OS.get_cmdline_user_args().has("--woodpile"):
 		_playtest_woodpile()
+	if OS.get_cmdline_user_args().has("--torch"):
+		Game.time_of_day = 0.9
+		Game.add_item("garden_torch", 4)
+		Game.say("Playtest: build the Garden Torch, then press [E] twice to strike it alight.")
 	if OS.get_cmdline_user_args().has("--derby"):
 		_playtest_derby()
 	if OS.get_cmdline_user_args().has("--lantern"):

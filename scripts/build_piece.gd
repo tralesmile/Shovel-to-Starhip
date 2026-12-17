@@ -276,6 +276,10 @@ func _ready() -> void:
 			ball.position = Vector3(sx4, 1.15, 0)
 			_mesh.add_child(ball)
 		_mesh.add_child(GateLeaf.new())
+	elif def["style"] == "torch":
+		var torch := TorchSpot.new()
+		torch.interact_radius = 1.5
+		add_child(torch)
 	elif def["style"] == "nest":
 		var nest := NestSpot.new()
 		nest.interact_radius = 1.4
