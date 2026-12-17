@@ -47,7 +47,7 @@ var _pot: Node3D
 var _surface: MeshInstance3D
 var _mat: ShaderMaterial
 var _spoon: Node3D
-var _fire: CPUParticles3D
+var _fire: Flames
 var _steam: CPUParticles3D
 var _splat: CPUParticles3D
 var _light: OmniLight3D
@@ -365,8 +365,8 @@ func _process(delta: float) -> void:
 	_spoon_spin = lerpf(_spoon_spin, 0.0, 1.0 - exp(-3.0 * delta)) if not cooking else _spoon_spin * (1.0 - 1.5 * delta)
 	_spoon.rotation.y += (1.2 + _spoon_spin * 5.0) * delta * (1.0 if cooking or _spoon_spin > 0.05 else 0.0)
 	var lit := cooking or not slots.is_empty()
-	_fire.emitting = lit
-	_fire.amount = 14 if surge_left <= 0.0 else 26
+	var heat := 0.0 if not lit else (1.0 if surge_left > 0.0 else 0.6)
+	_fire.tick(delta, heat, Wind.dir_for(1), Vector2.ZERO, 99.0)
 	_steam.emitting = lit
 	_light.light_energy = (0.6 + 1.6 * _boil_vis) * (0.9 + 0.1 * sin(Time.get_ticks_msec() * 0.03)) if lit else 0.15
 
@@ -507,8 +507,9 @@ func _build() -> void:
 	_puff.explosiveness = 0.9
 	_puff.emitting = false
 	# Fire, steam, splat, light.
-	_fire = FX.emitter(self, Color(1.0, 0.6, 0.15, 0.9), 14, 0.5, 0.08, Vector3(0.28, 0.02, 0.28), Vector3(0, 1.8, 0), true, "sphere")
-	_fire.position = Vector3(0, 0.2, 0)
+	_fire = Flames.make(0.26, 0.36, 0.22)
+	add_child(_fire)
+	_fire.position = Vector3(0, 0.04, 0)
 	_steam = FX.emitter(self, Color(1, 1, 1, 0.25), 8, 1.4, 0.07, Vector3(0.25, 0.02, 0.25), Vector3(0, 0.9, 0), true, "sphere")
 	_steam.position = Vector3(0, 1.75, 0)
 	_splat = FX.emitter(self, Color(0.9, 0.5, 0.2, 0.9), 26, 0.9, 0.09, Vector3(0.3, 0.05, 0.3), Vector3(0, -7.0, 0), true, "sphere")

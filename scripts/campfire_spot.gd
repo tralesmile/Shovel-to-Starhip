@@ -3,7 +3,7 @@ extends Interactable
 ## A placed Campfire: flickering flame + smoke, a warm light, and E roasts raw meat (3s sizzle).
 ## Roasted food pops out as a physics pickup.
 
-var _flame: CPUParticles3D
+var _flame: Flames
 var _smoke: CPUParticles3D
 var _light: OmniLight3D
 var _embers: CPUParticles3D
@@ -96,12 +96,9 @@ static func light_scale(f: float) -> float:
 
 
 func _ready() -> void:
-	_flame = FX.emitter(self, Color(1.0, 0.62, 0.15), 28, 0.7, 0.14, Vector3(0.12, 0.02, 0.12), Vector3(0, 2.2, 0), true, "sphere")
-	_flame.position.y = 0.2
-	_flame.spread = 14
-	_flame.initial_velocity_min = 0.2
-	_flame.initial_velocity_max = 0.7
-	_flame.emitting = true
+	_flame = Flames.make(0.55, 0.85, 0.12)
+	_flame.position.y = 0.1
+	add_child(_flame)
 	_smoke = FX.emitter(self, Color(0.55, 0.55, 0.58, 0.55), 10, 2.4, 0.22, Vector3(0.08, 0.02, 0.08), Vector3(0.1, 0.9, 0), false, "sphere")
 	_smoke.position.y = 0.7
 	_smoke.spread = 25
@@ -153,6 +150,8 @@ func interact(game: GameState) -> void:
 		FX.burst(self, global_position + Vector3(0, 0.5, 0), Color(1.0, 0.7, 0.2), 16, 0.05, 3.4, -3.0, "sphere", 60.0, true)
 		if _light != null:
 			_light.light_energy *= 2.0
+		if _flame != null:
+			_flame.kick()
 		game.say("Whoomph! The fire roars back." if was_out else "Crackle! Fed the fire.")
 		return
 	if not can_cook(fuel):
@@ -167,6 +166,20 @@ func interact(game: GameState) -> void:
 	Sfx.play_on(self, "sizzle")
 	FX.burst(self, global_position + Vector3(0, 0.7, 0), Color(1.0, 0.8, 0.3), 6, 0.07, 2.0, -1.0, "sphere", 40.0)
 	game.say("Sizzle sizzle...")
+
+
+## The tongues lean with the breeze (not under a roof) and get tugged along by a passer-by.
+func _stir_flame(delta: float, bs: float, g: GameState) -> void:
+	var wind := Vector2.ZERO
+	if g != null and not sheltered:
+		wind = Wind.dir_for(g.day)
+	var vel := Vector2.ZERO
+	var dist := 99.0
+	var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if pl != null:
+		vel = Vector2(pl.velocity.x, pl.velocity.z)
+		dist = global_position.distance_to(pl.global_position)
+	_flame.tick(delta, bs, wind, vel, dist)
 
 
 ## A fire with fuel left dries a soggy player (see Drench).
@@ -199,8 +212,7 @@ func _process(delta: float) -> void:
 			FX.burst(self, global_position + Vector3(0, 0.45, 0), Color(0.95, 0.95, 1.0, 0.6), 5, 0.12, 1.2, 0.6, "sphere", 40.0)
 	var bs := burn_scale(fuel)
 	if _flame != null:
-		_flame.emitting = bs > 0.02
-		_flame.scale = Vector3.ONE * (0.4 + 0.6 * bs)
+		_stir_flame(delta, bs, g)
 	if _smoke != null:
 		_smoke.emitting = fuel > 0.0 and not flue_draws
 	if indoor_grate and fuel > 0.0:

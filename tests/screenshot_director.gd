@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=fl"):
+		await _flame_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=bl"):
 		await _bellows_shots(p)
 		get_tree().quit()
@@ -6576,6 +6580,34 @@ func _bellows_shots(p: Player) -> void:
 	fs._out.append("copper_ingot")
 	await _wait(10)
 	await _shot_now("bl_after.png")
+
+
+func _flame_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.time_of_day = 0.45
+	var at := Vector3(9.0, 0.0, 6.0)
+	p.global_position = at + Vector3(-2.5, 0.2, -1.0)
+	var fire := CampfireSpot.new()
+	main.add_child(fire)
+	fire.global_position = at
+	for k in 8:
+		var a := float(k) / 8.0 * TAU
+		var rock := Art.box(Vector3(0.22, 0.16, 0.2), Color(0.55, 0.53, 0.5))
+		rock.position = at + Vector3(cos(a) * 0.42, 0.08, sin(a) * 0.42)
+		main.add_child(rock)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 45.0
+	cam.position = at + Vector3(-0.9, 1.3, 2.3)
+	cam.look_at(at + Vector3(0, 0.4, 0))
+	await _wait(60)
+	await _shot_now("fl_day.png")
+	Game.time_of_day = 0.9
+	await _wait(60)
+	await _shot_now("fl_night.png")
 
 
 func _wish_lantern_shots(p: Player) -> void:
