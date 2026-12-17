@@ -16,7 +16,7 @@ func _run() -> void:
 		"test_economy", "test_sell_all", "test_farm_cycle", "test_dry_crop_does_not_grow",
 		"test_no_seeds", "test_tree_chop_and_regrow", "test_mining", "test_feel_and_grading", "test_shop_station", "test_clock_text",
 		"test_save_roundtrip", "test_door_enter_exit", "test_npc_schedule", "test_npc_routine_movement",
-		"test_lockpick", "test_loot_container", "test_carry_limit", "test_witness_cone", "test_witness_meter", "test_heat", "test_fence_reputation", "test_police", "test_car", "test_fishing", "test_delivery", "test_crops", "test_traffic", "test_police_car", "test_audio_settings", "test_sfx", "test_steps", "test_settings_menu", "test_tutorial", "test_gamepad", "test_engine_sfx", "test_music", "test_music_fade", "test_main_menu", "test_input_prompts", "test_closet", "test_fence_cap", "test_shop_rep", "test_npc_barks", "test_crafting", "test_book_rules", "test_book_screen", "test_craft_show", "test_tree_notch", "test_sign_declutter", "test_jump_step", "test_stamina", "test_pickaxe_upgrade", "test_axe_combo", "test_build_mode", "test_carry_weight", "test_props_furniture", "test_hunting", "test_drop_items", "test_campfire_taming", "test_riding", "test_car_parts", "test_timber_chest", "test_gem_pickaxe_cracks", "test_story", "test_furnace", "test_anvil", "test_invention", "test_glider_chips", "test_slingshot_weather", "test_lightning_vacuum", "test_mine", "test_rock_mesh", "test_sweet_spot", "test_rock_breaking", "test_crystal_lamp", "test_boom_turnip", "test_meadow", "test_momentum_bounce", "test_felled_trunk", "test_bugs", "test_fish_fight", "test_pond_life", "test_fish_log_and_models", "test_car_physics", "test_car_damage_parts", "test_street_props", "test_harvest_regrow_compost", "test_crop_models", "test_giant_crops", "test_sprinkler",
+		"test_lockpick", "test_loot_container", "test_carry_limit", "test_witness_cone", "test_witness_meter", "test_heat", "test_fence_reputation", "test_police", "test_car", "test_fishing", "test_delivery", "test_crops", "test_traffic", "test_police_car", "test_audio_settings", "test_sfx", "test_steps", "test_settings_menu", "test_tutorial", "test_gamepad", "test_engine_sfx", "test_music", "test_music_fade", "test_main_menu", "test_input_prompts", "test_closet", "test_fence_cap", "test_shop_rep", "test_npc_barks", "test_crafting", "test_book_rules", "test_book_screen", "test_craft_show", "test_tree_notch", "test_sign_declutter", "test_jump_step", "test_stamina", "test_pickaxe_upgrade", "test_axe_combo", "test_build_mode", "test_carry_weight", "test_props_furniture", "test_hunting", "test_drop_items", "test_campfire_taming", "test_riding", "test_car_parts", "test_timber_chest", "test_gem_pickaxe_cracks", "test_story", "test_furnace", "test_bellows", "test_anvil", "test_invention", "test_glider_chips", "test_slingshot_weather", "test_lightning_vacuum", "test_mine", "test_rock_mesh", "test_sweet_spot", "test_rock_breaking", "test_crystal_lamp", "test_boom_turnip", "test_meadow", "test_momentum_bounce", "test_felled_trunk", "test_bugs", "test_fish_fight", "test_pond_life", "test_fish_log_and_models", "test_car_physics", "test_car_damage_parts", "test_street_props", "test_harvest_regrow_compost", "test_crop_models", "test_giant_crops", "test_sprinkler",
 		"test_stealth_gaze", "test_stealth_marker_and_hearing", "test_vision_cone_clip", "test_velvet_picks", "test_abandon_lock", "test_decoy_logic", "test_npc_distraction", "test_lock_meter", "test_heist_art", "test_door_swing", "test_room_dressing",
 		"test_edge_snapping", "test_support_and_collapse", "test_roof_shapes", "test_build_aim", "test_door_cutaway_comfort", "test_build_models",
 		"test_pet_friendship", "test_animal_rig", "test_chicken_flight_and_jobs_logic", "test_goat_ram", "test_mount_steer", "test_pet_gear_and_save",
@@ -2292,6 +2292,35 @@ func test_furnace() -> bool:
 	check(g.craft(_recipe_index_of("furnace")) and g.count("furnace") == 1, "furnace recipe: 8 stone + 2 wood")
 	check(GameState.SMELTABLE["copper_ore"]["ore"] < GameState.RECIPES[_recipe_index_of("copper_ingot")]["in"]["copper_ore"], "furnace is cheaper than hand-smelting")
 	g.free()
+	return true
+
+
+func test_bellows() -> bool:
+	check(FurnaceSpot.puff(1.0) > FurnaceSpot.puff(0.6) * 4.0, "a full breath is worth far more than a hurried one")
+	check(FurnaceSpot.puff(0.12) < 0.12 * FurnaceSpot.HEAT_FADE, "mashing loses to the fading fire")
+	check(FurnaceSpot.heat_speed(0.0) == 1.0 and FurnaceSpot.heat_speed(1.0) > 2.0, "a hot fire smelts faster")
+	var x := FurnaceBellows.SQUEEZED
+	var v := 0.0
+	var t := 0.0
+	while x < 0.85 and t < 3.0:
+		var s := FurnaceBellows.reopen(x, v, 1.0 / 60.0)
+		x = s.x
+		v = s.y
+		t += 1.0 / 60.0
+	check(t > 0.3 and t < 1.1, "the bellows take a readable beat to refill (%.2f s)" % t)
+	var fs := FurnaceSpot.new()
+	root.add_child(fs)
+	check(fs.bellows != null and fs.bellows.is_in_group("interactable"), "a furnace comes with bellows")
+	check(fs.blow(1.0) == 0.0 and fs.heat == 0.0, "a cold furnace takes no heat")
+	fs._queue.append(20.0)
+	fs._out.append("copper_ingot")
+	for i in 3:
+		fs.bellows.openness = 1.0
+		fs.bellows.pump()
+	check(fs.heat >= FurnaceSpot.WHITE_HOT and fs.bellows.openness == FurnaceBellows.SQUEEZED, "three good pumps reach white heat")
+	fs._process(1.0)
+	check(fs._queue[0] < 18.0, "the batch runs faster when pumped")
+	fs.free()
 	return true
 
 

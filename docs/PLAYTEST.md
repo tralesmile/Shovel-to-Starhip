@@ -113,3 +113,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 105 note) Starlight Lamps untested by hand: craft at the bench (needs 2 Star Shards), bolt on at the car, drive at dusk/night. Check: are the shafts pretty rather than distracting, and is the beam range useful?
 
 (Run 106 note) Stump yanking untested by hand: with a car and a Tow Chain, park north-east of Gran's back patch (the store is in the way due east), [E] on a stump (Axe not out), get in and drive away hard; back up for slack and yank again. Check the stop at the end of the chain feels punchy, not glitchy.
+
+(Run 110 note) Furnace bellows untested by hand: place a Stone Furnace, smelt, then stand at the bellows on its left and press [E] when the prompt says PUMP NOW. Check the refill beat (about 0.6 s) feels good and [E] picks the bellows or the mouth as you expect.

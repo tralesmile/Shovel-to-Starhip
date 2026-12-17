@@ -77,6 +77,10 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [x] WISH LANTERN DONE run 104 (feel + make + graphics): crafted from a Star Shard, hay and a plank; warmed by holding [E], lifts, drifts on the wind, swings, grants a night-time wish buff.
 - [ ] Next: a Star Shard rocket part for the Moon trip, Gran's spyglass picking out constellations, a lantern festival where townsfolk release theirs with you.
 
+### Run 110 (no web search; Thursday)
+- [x] APPLIED run 110 (feel + make + graphics, run 97 backlog): FURNACE BELLOWS. Every Stone Furnace has sprung leather bellows on its left; [E] pumps while something is smelting, a pump on a full refill adds far more heat than mashing, heat smelts up to 2.5x faster, the mouth goes white and a white-hot ingot shoots out in sparks.
+- [ ] Next: the same timing on the anvil; hands on the bellows handle (arm IK).
+
 ### Research backlog 2026-12-14 (run 102; 3 searches, links only, ideas from titles plus genre knowledge)
 - Weakest part vs Stardew Valley (Festival of Ice, Trout Derby): nothing ever happened on a date and the neighbours never competed, so a big fish was only worth its sell price and there was no day to look forward to or prepare for.
 - [x] APPLIED run 102 (make + feel + graphics): GRAN'S POND DERBY. Days 3, 7, 11...: sign on at the scale by the jetty, 150 s, best three lengths win against Pip (many small), Gertrude and Bork (few big), who fish visibly round the pond. Standings are on a chalkboard and the HUD the whole time (no hidden reveal). Catches fly onto a spring-mounted pan; the needle overshoots and settles. Craftable Stink Balls (1 turnip + 1 hay = 3): Crouch + [E] at the jetty lobs one, the shoal drifts in and a big stranger visits. Shaders: derby_dial, chum_cloud.

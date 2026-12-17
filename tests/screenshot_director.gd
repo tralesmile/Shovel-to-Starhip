@@ -50,6 +50,10 @@ func _run() -> void:
 	var p: Player = main.player
 	if OS.get_cmdline_user_args().has("--only=wm"):
 		await _worm_shots(p)
+	if OS.get_cmdline_user_args().has("--only=bl"):
+		await _bellows_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=gt"):
 		await _gran_tin_shots(p)
 		get_tree().quit()
@@ -6543,6 +6547,35 @@ func _gran_tin_shots(p: Player) -> void:
 		patch.tin.interact(Game)
 	await _wait(14)
 	await _shot_now("gt_open.png")
+
+
+func _bellows_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.time_of_day = 0.45
+	var at := Vector3(9.0, 0.0, 6.0)
+	p.global_position = at + Vector3(-2.5, 0.2, -1.0)
+	var fs := FurnaceSpot.new()
+	var body := Art.box(Vector3(1.0, 1.0, 0.9), Color(0.5, 0.5, 0.55))
+	body.position.y = 0.5
+	fs.add_child(body)
+	main.add_child(fs)
+	fs.global_position = at
+	fs.bellows.visible = false
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 45.0
+	cam.position = at + Vector3(-1.4, 1.5, 2.6)
+	cam.look_at(at + Vector3(-0.5, 0.35, 0))
+	await _wait(20)
+	await _shot_now("bl_before.png")
+	fs.bellows.visible = true
+	fs._queue.append(60.0)
+	fs._out.append("copper_ingot")
+	await _wait(10)
+	await _shot_now("bl_after.png")
 
 
 func _wish_lantern_shots(p: Player) -> void:

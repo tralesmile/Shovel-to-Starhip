@@ -8,6 +8,9 @@ var _light: OmniLight3D
 var _t := 0.0
 var _hot := false   ## last batch burned Firewood: brighter, white-gold glow + chimney sparks
 var _sparks: CPUParticles3D
+## Fire heat from pumping the bellows, 0..1: smelts faster and glows whiter, dies down on its own.
+var heat := 0.0
+var bellows: FurnaceBellows
 var _queue: Array = []   ## seconds left per batch
 var _out: Array = []
 
@@ -39,7 +42,43 @@ static func glow(busy: bool, t: float) -> float:
 	return (1.6 + 0.4 * sin(t * 11.0)) if busy else 0.5
 
 
+const HEAT_FADE := 0.12   ## heat lost per second
+const WHITE_HOT := 0.75
+
+
+## Pure (tested): heat from one pump, by how far the bellows had reopened (0..1). Patience pays.
+static func puff(openness: float) -> float:
+	if openness >= 0.85:
+		return 0.3
+	return 0.12 * openness * openness
+
+
+## Pure (tested): smelting speed at this heat.
+static func heat_speed(h: float) -> float:
+	return 1.0 + 1.5 * clampf(h, 0.0, 1.0)
+
+
+## A pump on the bellows: only a fire that is burning takes the air. Returns the heat gained.
+func blow(openness: float) -> float:
+	if _queue.is_empty():
+		return 0.0
+	var before := heat
+	heat = minf(1.0, heat + puff(openness))
+	var power := 0.3 + 0.7 * openness
+	FX.burst(self, to_global(Vector3(0, 0.4, 0.55)), Color(1.0, 0.55, 0.15).lerp(Color(1.0, 0.95, 0.7), heat), int(6 + 14 * power), 0.06, 1.5 + 2.5 * power, -3.0, "sphere", 45.0)
+	if before < WHITE_HOT and heat >= WHITE_HOT:
+		Sfx.play_on(self, "tring", 0.7)
+		var game := get_node("/root/Game") as GameState
+		game.say("WHITE HOT! The furnace is showing off now.")
+		game.shake.emit(0.15)
+	return heat - before
+
+
 func _ready() -> void:
+	bellows = FurnaceBellows.new()
+	bellows.furnace = self
+	bellows.position = Vector3(-0.95, 0.0, 0.15)
+	add_child(bellows)
 	_smoke = FX.emitter(self, Color(0.5, 0.5, 0.54, 0.5), 10, 2.2, 0.24, Vector3(0.08, 0.02, 0.08), Vector3(0.1, 1.0, 0), false, "sphere")
 	_smoke.position = Vector3(0.25, 1.55, -0.2)
 	_smoke.emitting = false
@@ -77,7 +116,7 @@ func interact(game: GameState) -> void:
 	_hot = _hot or fid != "wood"
 	_out.append(d["out"])
 	Sfx.play_on(self, "sizzle", 0.8)
-	FX.burst(self, global_position + Vector3(0, 0.5, 0.6), Color(1.0, 0.7, 0.2), 10, 0.07, 3.0, -4.0, "sphere", 60.0)
+	FX.burst(self, to_global(Vector3(0, 0.5, 0.6)), Color(1.0, 0.7, 0.2), 10, 0.07, 3.0, -4.0, "sphere", 60.0)
 	game.say("Whoosh! The furnace takes it. Smelting...")
 
 
@@ -88,17 +127,19 @@ func _process(delta: float) -> void:
 		_smoke.emitting = busy
 	if not busy:
 		_hot = false
+	heat = maxf(0.0, heat - HEAT_FADE * delta) if busy else 0.0
 	if _sparks != null:
 		_sparks.emitting = busy and _hot
 	if _light != null:
-		_light.light_energy = glow(busy, _t) * (1.4 if not _hot else 1.9) if busy else 0.0
+		_light.light_energy = glow(busy, _t) * (1.4 if not _hot else 1.9) * (1.0 + 1.6 * heat) if busy else 0.0
 	if mouth != null and mouth.material_override is StandardMaterial3D:
 		var m := mouth.material_override as StandardMaterial3D
 		m.emission_enabled = true
 		m.emission = Color(1.0, 0.7, 0.3) if (busy and _hot) else Color(1.0, 0.45, 0.1)
-		m.emission_energy_multiplier = glow(busy, _t)
+		m.emission = m.emission.lerp(Color(1.0, 0.97, 0.82), heat)
+		m.emission_energy_multiplier = glow(busy, _t) * (1.0 + heat)
 	for i in range(_queue.size() - 1, -1, -1):
-		_queue[i] -= delta
+		_queue[i] -= delta * heat_speed(heat)
 		if _queue[i] <= 0.0:
 			var id: String = _out[i]
 			_queue.remove_at(i)
@@ -116,8 +157,11 @@ func _done(id: String) -> void:
 	p.amount = 1
 	p.chunk_color = WoodLog.drop_color(id)
 	host.add_child(p)
-	p.global_position = global_position + Vector3(0, 1.0, 0.8)
-	p.pop()
-	FX.burst(self, global_position + Vector3(0, 0.5, 0.7), Color(1.0, 0.9, 0.5), 12, 0.1, 3.0, -2.0, "sphere", 70.0)
+	p.global_position = to_global(Vector3(0, 1.0, 0.8))
+	var white := heat >= WHITE_HOT
+	p.pop(global_transform.basis.z * 1.2 + Vector3.UP * 2.0 if white else Vector3.ZERO)
+	if white:   # a white-hot fire spits its ingot out in a shower of sparks
+		FX.burst(self, to_global(Vector3(0, 0.6, 0.7)), Color(1.0, 0.98, 0.8), 30, 0.05, 5.0, -9.0, "sphere", 55.0)
+	FX.burst(self, to_global(Vector3(0, 0.5, 0.7)), Color(1.0, 0.9, 0.5), 12, 0.1, 3.0, -2.0, "sphere", 70.0)
 	Sfx.play_on(self, "happy")
 	p.game.say("Clang! A fresh ingot, still too hot to lick.")
