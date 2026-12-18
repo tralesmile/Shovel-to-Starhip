@@ -22,6 +22,7 @@ const OPTIONS := {
 		{"id": "faithful", "name": "Old Faithful", "cost": {}, "stats": {}, "line": "A boiler with ambitions."},
 		{"id": "triple", "name": "Triple Boosters", "cost": {"copper_ingot": 3, "rocket_plate": 1}, "stats": {"lift": 0.3, "range": -0.12, "cool": -0.15}, "line": "Three times the shove. Runs hot."},
 		{"id": "turnip", "name": "Turnip Reactor", "cost": {"turnip": 8, "gem": 1}, "stats": {"range": 0.35, "lift": -0.05, "balance": -0.1}, "line": "Sips fuel. Hiccups."},
+		{"id": "star", "name": "Star Drive", "cost": {"star_shard": 2, "copper_ingot": 2, "gem": 1}, "stats": {"lift": 0.18, "cool": 0.3, "balance": 0.1}, "line": "A fallen star in a bell. Cool, steady, gold."},
 	],
 	"paint": [
 		{"id": "red", "name": "Gran's Red", "cost": {}, "stats": {}, "color": Color(0.92, 0.27, 0.22)},

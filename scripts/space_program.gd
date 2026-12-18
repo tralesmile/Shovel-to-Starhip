@@ -41,6 +41,15 @@ var _lean_warned := false
 var _shout_t := 0.0
 
 
+## Flame colour per engine: turnip green, star gold-white, otherwise orange.
+static func engine_tint(engine: String) -> Color:
+	if engine == "turnip":
+		return Color(0.55, 0.9, 0.25)
+	if engine == "star":
+		return Color(1.0, 0.92, 0.55)
+	return Color(1.0, 0.38, 0.06)
+
+
 ## True while the player is anywhere but the valley (flying or on the Moon).
 func away() -> bool:
 	return state != State.IDLE and state != State.WORKSHOP
@@ -210,7 +219,7 @@ func _make_ship(with_boosters: bool) -> void:
 	var built := ShipModel.build(game.ship_design)
 	tilt.add_child(built["root"])
 	_flames = []
-	var tint := Color(0.55, 0.9, 0.25) if game.ship_design["engine"] == "turnip" else Color(1.0, 0.38, 0.06)
+	var tint := engine_tint(str(game.ship_design["engine"]))
 	for nz in ShipModel.nozzles(game.ship_design["engine"]):
 		var f := ShipModel.flame(float(nz[1]) * 0.95, tint)
 		f.position = nz[0]

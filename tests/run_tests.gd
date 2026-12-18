@@ -3651,6 +3651,13 @@ func test_starship_design() -> bool:
 	check(not StarshipDesign.unlock("engine", "triple", game), "never pay twice")
 	check(ShipWorkshop.launch_block(true, d, game.ship_unlocked) == "", "ready to launch")
 	check(ShipWorkshop.launch_block(false, d, game.ship_unlocked) != "", "story must be finished")
+	var sd := StarshipDesign.default_design()
+	sd["engine"] = "star"
+	var ss := StarshipDesign.stats(sd)
+	check(ss["cool"] > 1.2 and ss["lift"] > 1.1 and ss["range"] == 1.0, "star drive: cool, steady, no range cost")
+	check(StarshipDesign.missing("engine", "star", game).find("Fallen Star Shard") >= 0, "star drive needs shards")
+	check(ShipModel.build(sd)["root"] != null and SpaceProgram.engine_tint("star").r > 0.9, "star drive builds and glows gold")
+	check(StarshipDesign.sanitize(sd)["engine"] == "star", "star drive survives save sanitising")
 	check(StarshipDesign.ending(3.0)["id"] == "hero" and StarshipDesign.ending(-3.0)["id"] == "outlaw", "two endings")
 	game.ship_design = d.duplicate()
 	game.moon_landings = 2

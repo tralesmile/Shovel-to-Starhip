@@ -76,7 +76,8 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [x] STARLIGHT LAMPS DONE run 105 (graphics + make): car part (2 Star Shards + 2 copper ingots + 1 gem, once, Wheels chapter): cool-white beams 36 m long / 44 deg wide, on earlier at dusk, glowing lenses and two visible light shafts (star_beam.gdshader, additive with drifting star-dust). (SHAFTS IN FOG/RAIN + ANIMAL EYESHINE DONE run 107.) Still to do: fish eyes, Star Shard rocket part.
 - [x] WISH LANTERN DONE run 104 (feel + make + graphics): crafted from a Star Shard, hay and a plank; warmed by holding [E], lifts, drifts on the wind, swings, grants a night-time wish buff.
 - [x] SPYGLASS CONSTELLATIONS DONE run 113 (graphics): night [E] at the crow's nest draws The Goat, The Shovel and The Rocket in the sky for 30 s.
-- [ ] Next: a Star Shard rocket part for the Moon trip, a lantern festival where townsfolk release theirs with you.
+- [x] STAR DRIVE DONE run 114 (make + feel): Starship workshop engine option (2 Star Shards + 2 copper ingots + 1 gem): +18% lift, +30% cooling, +10% balance, gold-white flame, caged glowing star in the bell.
+- [ ] Next: a lantern festival where townsfolk release theirs with you.
 
 ### Run 110 (no web search; Thursday)
 - [x] APPLIED run 110 (feel + make + graphics, run 97 backlog): FURNACE BELLOWS. Every Stone Furnace has sprung leather bellows on its left; [E] pumps while something is smelting, a pump on a full refill adds far more heat than mashing, heat smelts up to 2.5x faster, the mouth goes white and a white-hot ingot shoots out in sparks.

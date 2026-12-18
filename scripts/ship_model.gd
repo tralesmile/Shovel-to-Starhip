@@ -188,6 +188,17 @@ static func _engine(id: String) -> Node3D:
 			leaf.position = Vector3(-0.18 + 0.18 * k, 1.55, 1.03)
 			leaf.rotation.z = 0.45 - 0.45 * k
 			e.add_child(leaf)
+	if id == "star":
+		# A caged fallen star glowing in the bell, with a ring of gold studs.
+		var star := Art.sphere(0.3, Color(1.0, 0.9, 0.5), 8, 12)
+		star.material_override = Art.mat(Color(1.0, 0.9, 0.5), true)
+		star.position = Vector3(0, NOZZLE_Y + 0.5, 0)
+		e.add_child(star)
+		for k in 6:
+			var a := k * TAU / 6.0
+			var stud := Art.sphere(0.07, Color(1.0, 0.8, 0.3), 4, 6)
+			stud.position = Vector3(cos(a) * 0.7, NOZZLE_Y + 0.05, sin(a) * 0.7)
+			e.add_child(stud)
 	return e
 
 
