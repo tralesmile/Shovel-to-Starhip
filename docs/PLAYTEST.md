@@ -115,3 +115,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 106 note) Stump yanking untested by hand: with a car and a Tow Chain, park north-east of Gran's back patch (the store is in the way due east), [E] on a stump (Axe not out), get in and drive away hard; back up for slack and yank again. Check the stop at the end of the chain feels punchy, not glitchy.
 
 (Run 110 note) Furnace bellows untested by hand: place a Stone Furnace, smelt, then stand at the bellows on its left and press [E] when the prompt says PUMP NOW. Check the refill beat (about 0.6 s) feels good and [E] picks the bellows or the mouth as you expect.
+
+(Run 115 note) Boulder Patch untested by hand: `-- --boulders`. Roll the four boulders off the strip east of the farm (north of the back patch); check the strip does not overlap a tree/building and that the plots rise when the last one leaves.

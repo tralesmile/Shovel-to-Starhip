@@ -51,6 +51,7 @@ func _ready() -> void:
 	barrow.name = "Barrow"
 	add_child(barrow)
 	add_child(BackPatch.new())
+	add_child(BoulderPatch.new())
 	var water_cart := WaterCart.new()
 	water_cart.name = "WaterCart"
 	add_child(water_cart)
@@ -291,6 +292,9 @@ func _ready() -> void:
 		Game.say("Playtest: outdoors, hold Crouch and press [E] to set a lantern down.")
 	if OS.get_cmdline_user_args().has("--stumps"):
 		_playtest_stumps()
+	if OS.get_cmdline_user_args().has("--boulders"):
+		player.position = Vector3(4.0, 1.0, -9.0)
+		Game.say("Playtest: four boulders squat on the patch east of here. Walk into them, heave with [E], or chain them to the car. Clear the strip for four new plots.")
 	if OS.get_cmdline_user_args().has("--book"):
 		for pair in [["wood", 14], ["plank", 8], ["stone", 6], ["copper_ingot", 3], ["hay", 7], ["gem", 1]]:
 			Game.add_item(pair[0], pair[1])

@@ -96,7 +96,7 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [x] YANK THE STUMPS DONE run 106 (feel + gathering): Tow Chain hooks a back-patch stump to the car; the stump stops the car dead at the end of the chain, a run-up yank rips a root, steady throttle wears them slowly, the stump flies out toward the car.
 - [x] HANDS ON THE STUMP + PAD RUMBLE DONE run 108 (feel): two-bone arm IK (ArmReach, a SkeletonModifier3D) holds the lip as it tips, sweat near slipping, controller rumble rising with strain.
 - [x] BURIED FIND DONE run 109 (graphics): Great-Gran's painted biscuit tin leaps from the last stump's crater; three pries, lid flies, coins, gems and pick-ups.
-- [ ] Next: a second expansion with boulders (goat or Tow Chain pulls them).
+- [x] BOULDER PATCH DONE run 115 (feel + gathering): four big boulders squat on a strip north-east of the field (scripts/boulder_patch.gd); roll, heave, goat-headbutt, tow or crush them off the strip and four new plots (Plot_20-23) rise; boulders saved by the patch. Next: a buried find under the last boulder, goat-towed boulders.
 
 ### Research backlog 2026-12-14 (run 98; 3 searches, links only, ideas from titles plus genre knowledge)
 - Weakest part vs RDR2 / Breath of the Wild / Palworld: there was one mount, a faster walk with a floaty jump and nothing to jump over; mounts had no personality or skill.
