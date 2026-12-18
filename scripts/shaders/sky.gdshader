@@ -13,6 +13,10 @@ uniform float overcast = 0.0;   // rain: 0 clear .. 1 grey storm
 uniform float moon_phase = 0.0;  // 0 full .. 0.5 new .. 1 full again
 uniform vec3 meteor_from = vec3(1.0, 1.0, 0.0);
 uniform vec3 meteor_to = vec3(0.0, 1.0, 1.0);
+uniform vec3 con_a[16];
+uniform vec3 con_b[16];
+uniform int con_n = 0;
+uniform float con_glow = 0.0;    // spyglass: 0 hidden .. 1 constellation lines drawn
 uniform float meteor_p = -1.0;   // shooting star: 0..1 along its path, < 0 none
 
 uniform vec3 day_top : source_color = vec3(0.30, 0.55, 0.92);
@@ -114,6 +118,23 @@ void sky() {
 		float streak = (1.0 - smoothstep(0.0, 0.0008 + 0.0028 * t, dist)) * t * t;
 		float glow = pow(max(dot(d, head), 0.0), 9000.0);
 		col += (vec3(0.8, 0.88, 1.0) * streak * 1.6 + vec3(1.0, 0.95, 0.8) * glow) * sin(3.14159 * meteor_p) * night * (1.0 - overcast);
+	}
+	// Gran's constellations: soft chalk lines with bright end stars, only while she is looking.
+	if (con_glow > 0.001) {
+		float lines = 0.0;
+		float dots = 0.0;
+		for (int i = 0; i < 16; i++) {
+			if (i >= con_n) { break; }
+			vec3 a = normalize(con_a[i]);
+			vec3 b = normalize(con_b[i]);
+			vec3 sg = b - a;
+			float t = clamp(dot(d - a, sg) / max(dot(sg, sg), 0.00001), 0.0, 1.0);
+			float dist = length(d - a - sg * t);
+			lines = max(lines, 1.0 - smoothstep(0.0015, 0.005, dist));
+			dots = max(dots, max(1.0 - smoothstep(0.004, 0.011, length(d - a)), 1.0 - smoothstep(0.004, 0.011, length(d - b))));
+		}
+		float pulse = 0.8 + 0.2 * sin(TIME * 2.5);
+		col += (vec3(0.55, 0.75, 1.0) * lines * 0.55 + vec3(1.0, 0.95, 0.8) * dots) * con_glow * pulse * smoothstep(0.0, 0.15, d.y) * night * (1.0 - overcast);
 	}
 	// Stars.
 	vec3 cell = floor(d * 220.0);

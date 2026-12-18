@@ -21,7 +21,14 @@ func get_prompt(_game: GameState) -> String:
 	return "[E] Look through Gran's spyglass"
 
 
-func interact(_game: GameState) -> void:
+func interact(game: GameState) -> void:
+	var sf := get_tree().root.find_child("StarFall", true, false) as StarFall
+	var cam := get_viewport().get_camera_3d()
+	if sf != null and cam != null and StarFall.can_see_constellations(game.time_of_day, game.weather()):
+		var line := sf.look_through(game, -cam.global_transform.basis.z)
+		if line != "":
+			game.say(line)
+			Sfx.play_on(self, "coin", 1.4)
 	var map := get_tree().get_first_node_in_group("worldmap") as WorldMap
 	if map != null:
 		map.survey(Vector2(Windmill.SPOT.x, Windmill.SPOT.z))

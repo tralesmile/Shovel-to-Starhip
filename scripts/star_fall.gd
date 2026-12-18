@@ -16,6 +16,8 @@ var falling := -1.0          ## seconds into the fall, < 0 none
 var _from := Vector3.ZERO
 var _ball: Node3D
 var _streak := -1.0
+var con_glow := 0.0         ## constellation lines through Gran's spyglass, fades out
+const CON_TIME := 30.0
 var _wait := 4.0
 var _crater: MeshInstance3D
 var _crater_age := 0.0
@@ -86,6 +88,7 @@ func tick(delta: float, g: GameState, player_pos: Vector3, outside: bool) -> voi
 	if sky_mat != null:
 		sky_mat.set_shader_parameter("moon_phase", moon_phase(g.day))
 	_tick_streak(delta, g)
+	_tick_constellations(delta, g)
 	_tick_crater(delta)
 	if falling >= 0.0:
 		_tick_fall(delta, g)
@@ -220,3 +223,35 @@ func _clear_crater() -> void:
 	if _crater != null:
 		_crater.queue_free()
 		_crater = null
+
+
+## Pure (tested): the spyglass can pick out constellations only on a clear, dark night.
+static func can_see_constellations(t: float, weather: String) -> bool:
+	return is_dark(t) and weather == Weather.CLEAR
+
+
+## Gran's spyglass at night: the lines appear for half a minute. Returns the line to say.
+func look_through(g: GameState, look: Vector3) -> String:
+	if not can_see_constellations(g.time_of_day, g.weather()):
+		return ""
+	con_glow = 1.0
+	if sky_mat != null:
+		var seg := Constellations.segments()
+		sky_mat.set_shader_parameter("con_a", seg["a"])
+		sky_mat.set_shader_parameter("con_b", seg["b"])
+		sky_mat.set_shader_parameter("con_n", seg["n"])
+	var c := Constellations.nearest(look)
+	if c < 0:
+		return "Gran's chalk lines glow across the sky. Look around: a goat, a shovel, a rocket!"
+	return Constellations.BLURBS[c]
+
+
+func _tick_constellations(delta: float, g: GameState) -> void:
+	if con_glow <= 0.0:
+		return
+	if not can_see_constellations(g.time_of_day, g.weather()):
+		con_glow = 0.0
+	else:
+		con_glow = maxf(con_glow - delta / CON_TIME, 0.0)
+	if sky_mat != null:
+		sky_mat.set_shader_parameter("con_glow", minf(con_glow * 4.0, 1.0))
