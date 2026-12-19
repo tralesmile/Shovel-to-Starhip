@@ -60,6 +60,10 @@ func _run() -> void:
 		await _bellows_shots(p)
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--only=fo"):
+		await _fossil_shots(p)
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--only=gt"):
 		await _gran_tin_shots(p)
 		get_tree().quit()
@@ -6553,6 +6557,33 @@ func _gran_tin_shots(p: Player) -> void:
 		patch.tin.interact(Game)
 	await _wait(14)
 	await _shot_now("gt_open.png")
+
+
+func _fossil_shots(p: Player) -> void:
+	for c in main.get_children():
+		if c is Hud:
+			c.set_help_visible(false)
+	Game.day = 3
+	Game.time_of_day = 0.45
+	p.global_position = Vector3(6.0, 0.2, -6.0)
+	var patch := main.get_node("BoulderPatch") as BoulderPatch
+	for b in patch.boulders:
+		b.position = Vector3(30.0, 1.0, -3.0)
+	patch._refresh()
+	await _wait(30)
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.current = true
+	cam.fov = 45.0
+	var at := patch.fossil.global_position
+	cam.position = at + Vector3(0.6, 1.8, 1.8)
+	cam.look_at(at)
+	await _wait(10)
+	await _shot_now("fo_dusty.png")
+	for i in 3:
+		patch.fossil.interact(Game)
+	await _wait(40)
+	await _shot_now("fo_clean.png")
 
 
 func _bellows_shots(p: Player) -> void:

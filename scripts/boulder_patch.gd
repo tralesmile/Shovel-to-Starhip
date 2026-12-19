@@ -17,6 +17,7 @@ const Z1 := -5.8
 var boulders: Array[Boulder] = []
 var plots: Array[FarmPlot] = []
 var cleared := false
+var fossil: FossilFind     ## run 116: under the last boulder
 var _sign: Label3D
 var _holes: Array = []
 var _was_in: Array = []
@@ -102,6 +103,10 @@ func _refresh() -> void:
 		_open(true)
 	elif cleared:
 		_open(false)
+	if cleared and fossil == null:
+		fossil = FossilFind.new()
+		fossil.position = Vector3(FossilFind.SPOT.x, Terrain.height_at(FossilFind.SPOT.x, FossilFind.SPOT.z), FossilFind.SPOT.z)
+		add_child(fossil)
 	_sign.text = "BOULDER PATCH" if cleared else "GRAN'S BOULDER PATCH\n%d boulder%s to move" % [n, "" if n == 1 else "s"]
 	if not cleared and n < _was_in.size() and is_inside_tree():
 		var g := get_node_or_null("/root/Game") as GameState
@@ -136,7 +141,7 @@ func to_dict() -> Dictionary:
 	for b in boulders:
 		if is_instance_valid(b) and not b.is_queued_for_deletion() and not b.captured:
 			rows.append([b.kind, snappedf(b.position.x, 0.01), snappedf(b.position.y, 0.01), snappedf(b.position.z, 0.01)])
-	return {"cleared": cleared, "boulders": rows}
+	return {"cleared": cleared, "boulders": rows, "fossil_done": fossil != null and fossil.done}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -155,3 +160,5 @@ func from_dict(d: Dictionary) -> void:
 	if cleared:
 		_open(false)
 	_refresh()
+	if fossil != null and d.has("fossil_done"):
+		fossil.set_done(bool(d["fossil_done"]))

@@ -117,3 +117,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 110 note) Furnace bellows untested by hand: place a Stone Furnace, smelt, then stand at the bellows on its left and press [E] when the prompt says PUMP NOW. Check the refill beat (about 0.6 s) feels good and [E] picks the bellows or the mouth as you expect.
 
 (Run 115 note) Boulder Patch untested by hand: `-- --boulders`. Roll the four boulders off the strip east of the farm (north of the back patch); check the strip does not overlap a tree/building and that the plots rise when the last one leaves.
+
+(Run 116 note) Fossil Find untested by hand: `-- --boulders`, clear the strip, brush the slab in the middle hollow. Check the skeleton reads against the stone and the three brushes feel right.
