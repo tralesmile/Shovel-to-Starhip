@@ -8,6 +8,7 @@ var env: Environment
 var _clouds: Array[Node3D] = []
 var _sky_mat: ShaderMaterial
 var _starfall: StarFall
+var _festival: LanternFestival
 var _lamps: Array[OmniLight3D] = []
 var _lamp_mat: ShaderMaterial
 var _fireflies: Array[CPUParticles3D] = []
@@ -989,6 +990,11 @@ func _update_starfall(delta: float) -> void:
 	var outside: bool = player != null and not (space != null and space.away()) and not MineCave.inside(player.global_position) \
 		and not MineRun.inside(player.global_position) and not Game.building and not Game.in_closet
 	_starfall.tick(delta, Game, player.global_position if player != null else Vector3.ZERO, outside)
+	if _festival == null:
+		_festival = LanternFestival.new()
+		_festival.name = "LanternFestival"
+		add_child(_festival)
+	_festival.tick(delta, Game, player.global_position if player != null else Vector3.ZERO, outside)
 
 
 ## Watchers fill a suspicion meter while the player picks a lock in their view.

@@ -189,11 +189,12 @@ func grant() -> void:
 		game.say("A lovely lantern. Wishes only work after dark, mind.")
 		return
 	var w := wish_for(game.day)
-	game.buffs = FoodBuffs.add_buff(game.buffs, w["kind"], WISH_SECS)
+	var secs := LanternFestival.wish_secs(WISH_SECS, game.day, game.time_of_day)
+	game.buffs = FoodBuffs.add_buff(game.buffs, w["kind"], secs)
 	if starfall != null:
 		starfall.streak_now()
 	FX.burst(self, global_position + Vector3(0, 0.8, 0), Color(1.0, 0.95, 0.7), 26, 0.14, 3.5, 0.0, "sphere", 180.0, true)
-	game.say(w["line"])
+	game.say(w["line"] + (" Lantern night doubles it!" if secs > WISH_SECS else ""))
 
 
 func _apply_look() -> void:

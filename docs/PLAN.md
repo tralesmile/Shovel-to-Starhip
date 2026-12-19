@@ -79,7 +79,7 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [x] SPYGLASS CONSTELLATIONS DONE run 113 (graphics): night [E] at the crow's nest draws The Goat, The Shovel and The Rocket in the sky for 30 s.
 - [x] STAR DRIVE DONE run 114 (make + feel): Starship workshop engine option (2 Star Shards + 2 copper ingots + 1 gem): +18% lift, +30% cooling, +10% balance, gold-white flame, caged glowing star in the bell.
 - [x] GOAT-TOWED BOULDERS DONE run 117 (feel + gathering): ridden goat + Tow Chain, [E] on a boulder within 7 m chains it to her tail; she slows to 58% while it hauls, take-up yanks stall her, hook pings off at 70% of a car's stretch; [E] unhooks, dismount frees. Next: goat-towed trunks, stuck cow.
-- [ ] Next: a lantern festival where townsfolk release theirs with you.
+- [x] LANTERN FESTIVAL DONE v1 run 118 (graphics + feel): every 7th day from dusk the village releases lanterns from the green by the gate (lantern_festival.gd, shared paper shader, capped at 28); your own wish lantern lasts double that night. Next: goat-towed trunks, festival food stall.
 
 ### Run 110 (no web search; Thursday)
 - [x] APPLIED run 110 (feel + make + graphics, run 97 backlog): FURNACE BELLOWS. Every Stone Furnace has sprung leather bellows on its left; [E] pumps while something is smelting, a pump on a full refill adds far more heat than mashing, heat smelts up to 2.5x faster, the mouth goes white and a white-hot ingot shoots out in sparks.

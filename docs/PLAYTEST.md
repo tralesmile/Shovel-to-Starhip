@@ -121,3 +121,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 116 note) Fossil Find untested by hand: `-- --boulders`, clear the strip, brush the slab in the middle hollow. Check the skeleton reads against the stone and the three brushes feel right.
 
 (Run 117 note) Goat-towed boulders untested by hand: ride a goat with a Tow Chain in the pack, [E] a boulder within 7 m and gallop off. Check the slowdown feels heavy not annoying, and the hook pop distance.
+
+(Run 118 note) Lantern festival untested by hand: on day 7/14/... after dusk (0.78+) look toward the green NW-south of the gate (-14, 14). Check the crowd reads as a festival, not clutter, and the spot isn't inside a building.
