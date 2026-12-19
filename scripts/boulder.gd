@@ -40,6 +40,7 @@ var _tow_rope := TowRules.ROPE
 var _tow_slack := 0.0
 var _tow_taut := false
 var _tow_line: TowLine
+var tow_rider: Node = null   ## run 117: chained to the goat you ride
 
 
 ## The E target that rides along with the boulder (stays upright while the rock tumbles).
@@ -47,6 +48,10 @@ class Spot extends Interactable:
 	var rock: Boulder
 
 	func get_prompt(g: GameState) -> String:
+		if rock.tow_rider != null:
+			return "[E] Unhook the Tow Chain from the goat"
+		if Boulder.goat_rider(rock, g) != null:
+			return "[E] Chain the %s to your goat. Gallop slowly, she is not a car" % Boulder.KINDS[rock.kind]["label"]
 		if rock.tow_car != null:
 			return "[E] Unhook the Tow Chain.  Tow it into Gran's Rock Muncher"
 		if g.current_tool != GameState.Tool.PICKAXE and g.count("tow_chain") > 0 and TowLine.free_car(rock, rock.global_position) != null:
@@ -56,6 +61,14 @@ class Spot extends Interactable:
 		return "[E] Heave!  Or just walk into the %s to roll it" % Boulder.KINDS[rock.kind]["label"]
 
 	func interact(g: GameState) -> void:
+		if rock.tow_rider != null:
+			rock.unhook_car()
+			g.say("Chain off. The goat looks around, then looks relieved.")
+			return
+		var rd := Boulder.goat_rider(rock, g)
+		if rd != null and rock.hook_goat(rd):
+			g.say("Clink. One boulder on the goat. She has opinions about this.")
+			return
 		if rock.tow_car != null:
 			rock.unhook_car()
 			g.say("Chain off. The boulder rolls to a stop.")
@@ -228,6 +241,73 @@ func _build_visual() -> void:
 
 # ---------------------------------------------------------------- towing (run 96)
 
+## The player, if mounted on a goat within reach of this rock with a Tow Chain and no tool in hand.
+static func goat_rider(rock: Boulder, g: GameState) -> Node:
+	if g.current_tool == GameState.Tool.PICKAXE or g.count("tow_chain") <= 0 or rock.captured or rock._done or rock.tow_car != null or rock.tow_rider != null:
+		return null
+	var p = rock.get_tree().get_first_node_in_group("player") if rock.is_inside_tree() else null
+	if p == null or p.mount == null or p.mount.kind != Critter.Kind.GOAT:
+		return null
+	if Vector2(p.global_position.x - rock.global_position.x, p.global_position.z - rock.global_position.z).length() > TowRules.HOOK_REACH:
+		return null
+	return p
+
+
+func goat_anchor() -> Vector3:
+	return TowRules.goat_hitch(tow_rider.global_position, tow_rider.mount.rotation.y if tow_rider.mount != null else tow_rider.rotation.y)
+
+
+func hook_goat(p: Node) -> bool:
+	if p == null or captured or _done or tow_car != null or tow_rider != null:
+		return false
+	tow_rider = p
+	_tow_rope = maxf(TowRules.ROPE, Vector2(goat_anchor().x - global_position.x, goat_anchor().z - global_position.z).length())
+	_tow_slack = 1.0
+	_tow_taut = false
+	sleeping = false
+	Sfx.play_on(self, "clang", 0.75)
+	if _tow_line == null:
+		_tow_line = TowLine.new()
+		add_child(_tow_line)
+	return true
+
+
+## Hauled behind a ridden goat: same rolling rock as the car tow, but she feels every take-up.
+func _goat_tick(delta: float) -> void:
+	var p = tow_rider
+	if not is_instance_valid(p) or p.mount == null:
+		unhook_car()
+		return
+	sleeping = false
+	_tow_rope = move_toward(_tow_rope, TowRules.ROPE, 1.2 * delta)
+	var h := goat_anchor()
+	var r := TowRules.roll_step(global_position, linear_velocity, h, p.velocity, _tow_rope)
+	_tow_taut = r["stretch"] > 0.0
+	p.tow_pace = TowRules.goat_pace(p.tow_pace, _tow_taut, delta)
+	if TowRules.goat_pops(r["stretch"]):
+		unhook_car()
+		if is_inside_tree():
+			Sfx.play_on(self, "boing", 0.6)
+		if game != null:
+			game.say("PING! The boulder would not come and the hook flew off the goat.")
+		return
+	var j: float = r["jerk"] if _tow_slack >= TowRules.SLACK_TIME else 0.0
+	_tow_slack = 0.0 if _tow_taut else _tow_slack + delta
+	var v: Vector3 = r["vel"]
+	linear_velocity = v
+	angular_velocity = angular_velocity.lerp(Vector3(v.z, 0.0, -v.x) / RADIUS, minf(1.0, 10.0 * delta))
+	if j > TowRules.JERK_FREE:
+		p.tow_pace = minf(p.tow_pace, 0.3)   # yanked back mid-stride
+		linear_velocity.y += minf(2.5, j * 0.2)
+		_strain = 0.3
+		if is_inside_tree():
+			Sfx.play_on(self, "clang", clampf(1.2 - j * 0.03, 0.8, 1.2))
+			Sfx.play_on(p.mount, "blip", 0.7)
+			FX.burst(self, global_position + Vector3(0, -RADIUS + 0.1, 0), Color(0.75, 0.65, 0.48), int(clampf(j * 1.5, 4.0, 16.0)), 0.16, 2.4, -2.0, "sphere", 85.0)
+		if game != null:
+			game.shake.emit(clampf(j * 0.025, 0.04, 0.25))
+
+
 func hook_car(c: Car) -> bool:
 	if c == null or captured or _done or tow_car != null:
 		return false
@@ -245,6 +325,12 @@ func hook_car(c: Car) -> bool:
 
 
 func unhook_car() -> void:
+	if tow_rider != null:
+		if is_instance_valid(tow_rider):
+			tow_rider.tow_pace = 1.0
+		tow_rider = null
+		if _tow_line != null:
+			_tow_line.visible = false
 	if tow_car == null:
 		return
 	TowLine.detach(tow_car, self, self)
@@ -295,7 +381,14 @@ func _tow_tick(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if tow_car != null and is_instance_valid(tow_car) and _tow_line != null:
+	if tow_rider != null and is_instance_valid(tow_rider) and _tow_line != null:
+		var gb := global_position
+		var ga := goat_anchor()
+		var tg := ga - gb
+		tg.y = 0.0
+		gb += tg.normalized() * RADIUS * 0.85 if tg.length() > 0.01 else Vector3.ZERO
+		_tow_line.draw(ga + Vector3(0, 0.5, 0), gb, _tow_rope, global_position.y - RADIUS + 0.06, _tow_taut, delta)
+	elif tow_car != null and is_instance_valid(tow_car) and _tow_line != null:
 		var b := global_position
 		var floor_y := b.y - RADIUS + 0.06
 		var to_car := tow_car.hitch_pos() - b
@@ -429,6 +522,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if tow_car != null:
 		_tow_tick(delta)
+	elif tow_rider != null:
+		_goat_tick(delta)
 	if game != null and GiantBall.lost(global_position, Terrain.is_water(global_position.x, global_position.z)):
 		unhook_car()
 		linear_velocity = Vector3.ZERO

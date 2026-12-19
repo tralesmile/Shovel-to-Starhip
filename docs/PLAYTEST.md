@@ -119,3 +119,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 115 note) Boulder Patch untested by hand: `-- --boulders`. Roll the four boulders off the strip east of the farm (north of the back patch); check the strip does not overlap a tree/building and that the plots rise when the last one leaves.
 
 (Run 116 note) Fossil Find untested by hand: `-- --boulders`, clear the strip, brush the slab in the middle hollow. Check the skeleton reads against the stone and the three brushes feel right.
+
+(Run 117 note) Goat-towed boulders untested by hand: ride a goat with a Tow Chain in the pack, [E] a boulder within 7 m and gallop off. Check the slowdown feels heavy not annoying, and the hook pop distance.

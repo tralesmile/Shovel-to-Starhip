@@ -56,6 +56,7 @@ var face_yaw: float:
 		return _model.rotation.y if _model != null else rotation.y
 const HELD_HEIGHT := 1.6
 var _lunge := 0.0
+var tow_pace := 1.0           ## run 117: a boulder chained to the goat holds her pace down (set by the Boulder)
 var _ram_cd := 0.0
 var _ram_done := {}
 var _mount_lean := 0.0
@@ -1685,6 +1686,7 @@ func dismount() -> void:
 	if mount == null:
 		return
 	_lunge = 0.0
+	tow_pace = 1.0
 	var was := mount.kind
 	mount.rig.position.y = 0.0
 	mount.set_ridden(false)
@@ -2241,6 +2243,7 @@ func _physics_process(delta: float) -> void:
 		speed = Critter.mount_speed(sr["sprinting"], FX.carry_speed_mult(Game.carry_weight(), Game.carry_free()), mount.kind)
 		if _cart() != null:
 			speed *= _cart().speed_mult_for(mount)
+		speed *= tow_pace
 	else:
 		speed *= FX.carry_speed_mult(Game.carry_weight(), Game.carry_free())
 	if hauling != null:

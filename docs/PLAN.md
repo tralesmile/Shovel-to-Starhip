@@ -78,6 +78,7 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [x] WISH LANTERN DONE run 104 (feel + make + graphics): crafted from a Star Shard, hay and a plank; warmed by holding [E], lifts, drifts on the wind, swings, grants a night-time wish buff.
 - [x] SPYGLASS CONSTELLATIONS DONE run 113 (graphics): night [E] at the crow's nest draws The Goat, The Shovel and The Rocket in the sky for 30 s.
 - [x] STAR DRIVE DONE run 114 (make + feel): Starship workshop engine option (2 Star Shards + 2 copper ingots + 1 gem): +18% lift, +30% cooling, +10% balance, gold-white flame, caged glowing star in the bell.
+- [x] GOAT-TOWED BOULDERS DONE run 117 (feel + gathering): ridden goat + Tow Chain, [E] on a boulder within 7 m chains it to her tail; she slows to 58% while it hauls, take-up yanks stall her, hook pings off at 70% of a car's stretch; [E] unhooks, dismount frees. Next: goat-towed trunks, stuck cow.
 - [ ] Next: a lantern festival where townsfolk release theirs with you.
 
 ### Run 110 (no web search; Thursday)

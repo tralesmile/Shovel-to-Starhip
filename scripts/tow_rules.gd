@@ -87,3 +87,23 @@ static func pops(stretch: float, spring: bool) -> bool:
 static func head_lift(taut: bool, speed: float, t: float) -> float:
 	var bounce := absf(sin(t * 11.0)) * clampf(speed / 12.0, 0.0, 1.0) * 0.12
 	return LIFT + (LIFT_TAUT if taut else 0.0) + bounce
+
+
+## Run 117: a ridden goat on the chain. The hitch is her tail end; a goat is no car, so a taut
+## chain with a boulder behind it holds her pace down and the hook gives sooner.
+const GOAT_BACK := 1.15       ## the chain's hitch sits this far behind the goat
+const GOAT_PACE := 0.58       ## her pace fraction while the chain is hauling a boulder
+const GOAT_SNAP := 0.7        ## a goat's hook gives at this fraction of a car's stretch
+
+
+static func goat_hitch(pos: Vector3, yaw: float) -> Vector3:
+	return pos - Vector3(sin(yaw), 0.0, cos(yaw)) * GOAT_BACK
+
+
+## Pace multiplier for the rider: slack = free, hauling = slow, easing between (`now` -> target).
+static func goat_pace(now: float, taut: bool, delta: float) -> float:
+	return move_toward(now, GOAT_PACE if taut else 1.0, (1.4 if taut else 0.9) * delta)
+
+
+static func goat_pops(stretch: float) -> bool:
+	return stretch > SNAP_AT * GOAT_SNAP
