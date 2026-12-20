@@ -107,3 +107,12 @@ static func goat_pace(now: float, taut: bool, delta: float) -> float:
 
 static func goat_pops(stretch: float) -> bool:
 	return stretch > SNAP_AT * GOAT_SNAP
+
+
+## Run 119: a felled trunk behind the goat. Longer trunks slow her more; she is never stalled outright.
+static func goat_trunk_pace(sections: int) -> float:
+	return clampf(0.7 - 0.06 * float(sections), 0.35, 0.65)
+
+
+static func goat_trunk_pops(gap: float, snag: float) -> bool:
+	return gap > 5.0 or snag > SNAG_TIME * 0.8

@@ -123,3 +123,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 117 note) Goat-towed boulders untested by hand: ride a goat with a Tow Chain in the pack, [E] a boulder within 7 m and gallop off. Check the slowdown feels heavy not annoying, and the hook pop distance.
 
 (Run 118 note) Lantern festival untested by hand: on day 7/14/... after dusk (0.78+) look toward the green NW-south of the gate (-14, 14). Check the crowd reads as a festival, not clutter, and the spot isn't inside a building.
+
+(Run 119 note) Goat-towed trunks untested by hand: ride a goat with a Tow Chain, [E] a felled trunk within 7 m (axe not out) and walk it toward the sawmill. Check the trunk trails sensibly behind turns and the hook does not pop too eagerly.

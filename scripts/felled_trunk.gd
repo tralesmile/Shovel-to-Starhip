@@ -38,6 +38,8 @@ var _tracks: SkidMarks
 var _scrape: AudioStreamPlayer
 var _mats: Array[ShaderMaterial] = []
 var tow_car: Car = null      ## run 96: chained to the back of the car
+var tow_rider: Node = null   ## run 119: chained to the goat you ride
+var _goat_pace := 1.0
 var _tow_head := Vector2.ZERO
 var _tow_rope := TowRules.ROPE
 var _tow_slack := 0.0
@@ -255,7 +257,122 @@ func hook_car(c: Car) -> bool:
 	return true
 
 
+## The player, if riding a goat within chain reach of this trunk with a Tow Chain and no axe out.
+func _goat_rider(g: GameState) -> Node:
+	if g.count("tow_chain") <= 0 or captured != null or hauler != null or tow_car != null or tow_rider != null or sections <= 0 or not is_inside_tree():
+		return null
+	var p = get_tree().get_first_node_in_group("player")
+	if p == null or p.mount == null or p.mount.kind != Critter.Kind.GOAT:
+		return null
+	var n := end_point(nearer_end(body.global_position, axis(), p.global_position))
+	if Vector2(p.global_position.x - n.x, p.global_position.z - n.z).length() > TowRules.HOOK_REACH:
+		return null
+	return p
+
+
+## Run 119: chain the nearer end to the tail of the goat you are riding.
+func hook_goat(p: Node) -> bool:
+	if p == null or captured != null or hauler != null or tow_car != null or tow_rider != null or sections <= 0:
+		return false
+	tow_rider = p
+	grab_sign = nearer_end(body.global_position, axis(), p.global_position)
+	var near := end_point(grab_sign)
+	var far := end_point(-grab_sign)
+	_tow_head = Vector2(near.x, near.z)
+	_tail = Vector2(far.x, far.z)
+	var h := _goat_hitch()
+	_tow_rope = maxf(TowRules.ROPE, Vector2(h.x - near.x, h.z - near.z).length())
+	_tow_slack = 1.0
+	_tow_taut = false
+	_snag = 0.0
+	_grab_age = 0.0
+	_rut_from = Vector3.INF
+	body.sleeping = false
+	body.gravity_scale = 0.0
+	if _tow_line == null:
+		_tow_line = TowLine.new()
+		add_child(_tow_line)
+	if is_inside_tree():
+		Sfx.play_on(self, "clang", 0.8)
+		FX.burst(self, near, Color(0.74, 0.64, 0.48), 8, 0.12, 1.4, -1.5, "sphere", 85.0)
+	return true
+
+
+func _goat_yaw() -> float:
+	return tow_rider.mount.rotation.y if tow_rider.mount != null else tow_rider.rotation.y
+
+
+func _goat_hitch() -> Vector3:
+	return TowRules.goat_hitch(tow_rider.global_position, _goat_yaw())
+
+
+func unhook_goat() -> void:
+	if tow_rider == null:
+		return
+	if is_instance_valid(tow_rider):
+		tow_rider.tow_pace = 1.0
+	tow_rider = null
+	body.gravity_scale = 1.0
+	body.linear_velocity *= 0.35
+	body.angular_velocity *= 0.3
+	_stop_scrape()
+	if _tow_line != null:
+		_tow_line.visible = false
+
+
+func _goat_tick(delta: float) -> void:
+	var p = tow_rider
+	if not is_instance_valid(p) or p.mount == null:
+		unhook_goat()
+		return
+	_grab_age += delta
+	body.sleeping = false
+	var h3 := _goat_hitch()
+	_tow_rope = move_toward(_tow_rope, TowRules.ROPE, 1.2 * delta)
+	var step := TowRules.head_step(_tow_head, Vector2(h3.x, h3.z), _tow_rope)
+	_tow_head = step["head"]
+	_tow_taut = step["taut"]
+	p.tow_pace = move_toward(p.tow_pace, TowRules.goat_trunk_pace(sections) if _tow_taut else 1.0, (1.4 if _tow_taut else 0.9) * delta)
+	var j := TowRules.jerk(step["pulled"], delta, _tow_slack)
+	_tow_slack = 0.0 if step["pulled"] > 0.0 else _tow_slack + delta
+	if j > TowRules.JERK_FREE:
+		p.tow_pace = minf(p.tow_pace, 0.3)
+		_tow_hop = maxf(_tow_hop, minf(0.55, j * 0.045))
+		if is_inside_tree():
+			Sfx.play_on(self, "clang", clampf(1.25 - j * 0.03, 0.8, 1.2))
+			Sfx.play_on(p.mount, "blip", 0.7)
+			FX.burst(self, end_point(grab_sign), Color(0.62, 0.5, 0.34), int(clampf(j * 1.5, 4.0, 14.0)), 0.1, 2.2, -4.0, "box", 110.0)
+		if game != null:
+			game.shake.emit(clampf(j * 0.025, 0.04, 0.2))
+	var length := sections * SECTION
+	var fwd := Vector2(sin(_goat_yaw()), cos(_goat_yaw()))
+	var pose := haul_pose(_tow_head, _tail, length, -fwd)
+	_tail = pose["tail"]
+	var centre: Vector2 = pose["centre"]
+	var dir: Vector2 = pose["dir"]
+	var speed := Vector2(body.linear_velocity.x, body.linear_velocity.z).length()
+	_tow_hop = move_toward(_tow_hop, 0.0, 2.2 * delta)
+	var head_y := Terrain.height_at(_tow_head.x, _tow_head.y) + RADIUS + TowRules.head_lift(_tow_taut, speed, Time.get_ticks_msec() * 0.001) + _tow_hop
+	var tail_y := Terrain.height_at(_tail.x, _tail.y) + RADIUS + 0.03
+	var want := Vector3(centre.x, (head_y + tail_y) * 0.5, centre.y)
+	var along := Vector3(-dir.x * length, head_y - tail_y, -dir.y * length).normalized() * grab_sign
+	var gap := _steer_to(want, along)
+	var flat_gap := Vector2(gap.x, gap.z).length()
+	_snag = _snag + delta if flat_gap > TowRules.SNAG_GAP and _grab_age > GRAB_GRACE else 0.0
+	if TowRules.goat_trunk_pops(flat_gap, _snag):
+		unhook_goat()
+		Sfx.play_on(self, "boing", 0.6)
+		if game != null:
+			game.say("PING! The trunk snagged and the hook flew off the goat.")
+			game.shake.emit(0.3)
+		return
+	_drag_effects(delta)
+
+
 func unhook_car() -> void:
+	if tow_rider != null:
+		unhook_goat()
+		return
 	if tow_car == null:
 		return
 	TowLine.detach(tow_car, self, body)
@@ -336,6 +453,9 @@ func _tow_yank(felt: float, raw: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if tow_rider != null and is_instance_valid(tow_rider) and _tow_line != null and body != null:
+		var gb := end_point(grab_sign)
+		_tow_line.draw(_goat_hitch(), gb, _tow_rope, Terrain.height_at(gb.x, gb.z) + 0.06, _tow_taut, delta)
 	if tow_car != null and is_instance_valid(tow_car) and _tow_line != null and body != null:
 		var b := end_point(grab_sign)
 		_tow_line.draw(tow_car.hitch_pos(), b, _tow_rope, Terrain.height_at(b.x, b.z) + 0.06, _tow_taut, delta)
@@ -491,6 +611,8 @@ func _physics_process(delta: float) -> void:
 		_haul_tick(delta)
 	elif tow_car != null:
 		_tow_tick(delta)
+	elif tow_rider != null:
+		_goat_tick(delta)
 	var at := body.global_position
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl != null:
@@ -502,6 +624,10 @@ func _physics_process(delta: float) -> void:
 
 
 func get_prompt(g: GameState) -> String:
+	if tow_rider != null:
+		return "[E] Unhook the Tow Chain from the goat"
+	if g.current_tool != GameState.Tool.AXE and hauler == null and tow_car == null and _goat_rider(g) != null:
+		return "[E] Chain the trunk to your goat (%d logs long).  She will grumble." % sections
 	if tow_car != null:
 		return "[E] Unhook the Tow Chain.  Tow it up the ramp of Gran's Sawmill (west of the Rockfall)"
 	if g.current_tool != GameState.Tool.AXE and g.count("tow_chain") > 0 and hauler == null and TowLine.free_car(self, body.global_position) != null:
@@ -517,10 +643,15 @@ func interact(g: GameState) -> void:
 	if sections <= 0:
 		return
 	game = g
-	if tow_car != null:
+	if tow_car != null or tow_rider != null:
 		unhook_car()
 		g.say("Chain off. The trunk thumps down where it is.")
 		return
+	if g.current_tool != GameState.Tool.AXE and hauler == null:
+		var gr := _goat_rider(g)
+		if gr != null and hook_goat(gr):
+			g.say("Clink. Chained to the goat's tail. She has opinions.")
+			return
 	if g.current_tool != GameState.Tool.AXE and g.count("tow_chain") > 0 and hauler == null:
 		var c := TowLine.free_car(self, body.global_position)
 		if c != null and hook_car(c):
