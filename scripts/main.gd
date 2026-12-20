@@ -9,6 +9,7 @@ var _clouds: Array[Node3D] = []
 var _sky_mat: ShaderMaterial
 var _starfall: StarFall
 var _festival: LanternFestival
+var _stall: FestivalStall
 var _lamps: Array[OmniLight3D] = []
 var _lamp_mat: ShaderMaterial
 var _fireflies: Array[CPUParticles3D] = []
@@ -995,6 +996,11 @@ func _update_starfall(delta: float) -> void:
 		_festival.name = "LanternFestival"
 		add_child(_festival)
 	_festival.tick(delta, Game, player.global_position if player != null else Vector3.ZERO, outside)
+	if _stall == null:
+		_stall = FestivalStall.new()
+		_stall.name = "FestivalStall"
+		add_child(_stall)
+	_stall.tick(delta, Game, _festival.lanterns, outside)
 
 
 ## Watchers fill a suspicion meter while the player picks a lock in their view.

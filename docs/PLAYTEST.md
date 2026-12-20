@@ -125,3 +125,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 118 note) Lantern festival untested by hand: on day 7/14/... after dusk (0.78+) look toward the green NW-south of the gate (-14, 14). Check the crowd reads as a festival, not clutter, and the spot isn't inside a building.
 
 (Run 119 note) Goat-towed trunks untested by hand: ride a goat with a Tow Chain, [E] a felled trunk within 7 m (axe not out) and walk it toward the sawmill. Check the trunk trails sensibly behind turns and the hook does not pop too eagerly.
+
+(Run 120 note) Festival stall untested by hand: on day 7/14 after dusk look east of the green (-10, 12). Check the stall is not inside a building and the crowd light is not too orange.

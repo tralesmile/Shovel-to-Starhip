@@ -786,3 +786,4 @@ Weakest part vs Valheim/Core Keeper: a felled tree did not say what it would giv
 - [x] APPLIED run 100: Blue Ribbon: a plant that never went to bed thirsty shows a rosette when ripe and Gran tips 25% of its value.
 - Sources: https://stardewvalleywiki.com/Crops | https://stardewvalleywiki.com/Farming | https://godotshaders.com/shader/liquid-in-mesh/ | https://gamerant.com/things-farming-simulators-get-wrong/
 - [ ] Next: hitch the Watering Cart behind the goat; a bigger tank upgrade; liquid-feed (stir Leaf Mould into the tank to compost what you spray); rain filling a puddle the cart splashes through; ribbon crops as townsfolk gifts and a harvest-show table.
+- [x] FESTIVAL STALL + BUNTING DONE run 120 (graphics). Backlog: make Wish Lanterns buyable at the stall; goat-towed stumps.
