@@ -122,3 +122,16 @@ static func wear_root(roots: Array, damage: float) -> Dictionary:
 		return {"snapped": -1, "out": false}
 	roots[i] = 0.0
 	return {"snapped": i, "out": living(roots) == 0}
+
+
+## Run 121: a ridden goat on the chain. She is lighter and slower than a car, so a smaller take-up
+## counts, yanks bite a little less and steady leaning is slower; but she never needs a car park.
+const GOAT_YANK_MIN := 1.5
+const GOAT_YANK_WEAR := 0.07
+const GOAT_PULL_WEAR := 0.05
+
+
+static func goat_wear(speed: float, yanked: bool, straining: bool, delta: float) -> float:
+	if yanked and speed > GOAT_YANK_MIN:
+		return clampf((speed - GOAT_YANK_MIN) * GOAT_YANK_WEAR, 0.0, ROOT_HP)
+	return GOAT_PULL_WEAR * delta if straining else 0.0

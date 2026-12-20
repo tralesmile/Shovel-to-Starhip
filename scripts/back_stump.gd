@@ -30,6 +30,7 @@ var _angle_vel := 0.0
 var _creak := 0.0
 var _cued := false
 var tow_car: Car = null      ## run 106: chained to the back of the car
+var tow_rider: Node = null   ## run 121: chained to the goat you ride
 var _tow_line: TowLine
 var _tow_rope := StumpRules.TOW_ROPE
 var _tow_slack := 0.0
@@ -158,6 +159,10 @@ func get_prompt(_game: GameState) -> String:
 	if out:
 		return ""
 	var left := StumpRules.living(roots)
+	if tow_rider != null:
+		return "[E] Unhook the goat  (back her off, then gallop: yank out %d roots)" % left
+	if _goat_rider(_game) != null:
+		return "[E] Chain the stump to your goat and YANK it out  (Axe out: heave by hand)"
 	if tow_car != null:
 		return "[E] Unhook the Tow Chain  (back up, then floor it: yank out %d roots)" % left
 	if _can_chain(_game) != null:
@@ -176,9 +181,13 @@ func get_prompt(_game: GameState) -> String:
 func interact(game: GameState) -> void:
 	if out or not is_inside_tree():
 		return
-	if tow_car != null:
+	if tow_car != null or tow_rider != null:
 		unhook_car()
 		game.say("Chain off. The stump looks smug.")
+		return
+	var gr := _goat_rider(game)
+	if gr != null and hook_goat(gr):
+		game.say("Clink. Back the goat off for slack, then gallop. She will not enjoy it.")
 		return
 	var c := _can_chain(game)
 	if c != null:
@@ -198,6 +207,98 @@ func _can_chain(g: GameState) -> Car:
 	return TowLine.free_car(self, global_position)
 
 
+## The player, if riding a goat within chain reach of this stump with a Tow Chain and no axe out.
+func _goat_rider(g: GameState) -> Node:
+	if g == null or out or tow_car != null or tow_rider != null or not is_inside_tree():
+		return null
+	if g.current_tool == GameState.Tool.AXE or g.count("tow_chain") <= 0:
+		return null
+	var p: Node = get_tree().get_first_node_in_group("player")
+	if p == null or p.mount == null or p.mount.kind != Critter.Kind.GOAT:
+		return null
+	if Vector2(p.global_position.x - global_position.x, p.global_position.z - global_position.z).length() > TowRules.HOOK_REACH:
+		return null
+	return p
+
+
+func _goat_anchor() -> Vector3:
+	return TowRules.goat_hitch(tow_rider.global_position, tow_rider.mount.rotation.y if tow_rider.mount != null else tow_rider.rotation.y)
+
+
+func hook_goat(p: Node) -> bool:
+	if p == null or out or tow_car != null or tow_rider != null:
+		return false
+	tow_rider = p
+	var h := _goat_anchor()
+	_tow_rope = maxf(StumpRules.TOW_ROPE, Vector2(h.x - global_position.x, h.z - global_position.z).length())
+	_tow_slack = 0.0
+	Sfx.play_on(self, "clang", 0.75)
+	if _tow_line == null:
+		_tow_line = TowLine.new()
+		add_child(_tow_line)
+	return true
+
+
+## Goat on the chain: the stump holds, the chain holds her tail on a circle round the roots.
+func _goat_tick(delta: float) -> void:
+	var p = tow_rider
+	if out or not is_instance_valid(p) or p.mount == null:
+		unhook_car()
+		return
+	var h := _goat_anchor()
+	var away := Vector3(h.x - global_position.x, 0, h.z - global_position.z)
+	var d := away.length()
+	if d > _tow_rope + 8.0:
+		unhook_car()
+		return
+	var dir := away / d if d > 0.001 else Vector3(0, 0, 1)
+	var taut := d >= _tow_rope - 0.05
+	if not taut:
+		_tow_rope = maxf(StumpRules.TOW_ROPE, move_toward(_tow_rope, d, 1.2 * delta))
+		_tow_slack += delta
+		p.tow_pace = move_toward(p.tow_pace, 1.0, 0.9 * delta)
+		heave["tension"] = maxf(0.0, float(heave["tension"]) - 2.5 * delta)
+		heave["held"] = false
+		return
+	pull_dir = dir
+	var out_speed: float = maxf(0.0, Vector3(p.velocity.x, 0, p.velocity.z).dot(dir))
+	if d > _tow_rope:
+		p.global_position -= dir * (d - _tow_rope)
+	var yanked := _tow_slack >= TowRules.SLACK_TIME and out_speed > StumpRules.GOAT_YANK_MIN
+	_tow_slack = 0.0
+	var straining := out_speed > 0.02
+	p.tow_pace = move_toward(p.tow_pace, 0.25, 2.0 * delta)
+	var damage := StumpRules.goat_wear(out_speed, yanked, straining, delta)
+	if yanked:
+		p.tow_pace = 0.1
+		_angle_vel += minf(3.0, out_speed * 0.4)
+		Sfx.play_on(self, "clang", clampf(1.2 - out_speed * 0.03, 0.8, 1.2))
+		Sfx.play_on(p.mount, "blip", 0.7)
+		if is_inside_tree():
+			FX.burst(self, global_position + Vector3(0, 0.15, 0), Color(0.34, 0.22, 0.13), int(clampf(out_speed * 3.0, 8.0, 24.0)), 0.1, 3.4, -10.0, "box", 75.0)
+			FX.float_text(self, h + Vector3(0, 1.4, 0), "YANK!", Color(1.0, 0.85, 0.3))
+		var g := get_node_or_null("/root/Game") as GameState
+		if g != null:
+			g.shake.emit(clampf(out_speed * 0.04, 0.1, 0.35))
+	if straining:
+		heave["tension"] = minf(0.9, float(heave["tension"]) + delta * 3.0)
+		heave["held"] = true
+		_spin_fx -= delta
+		if _spin_fx <= 0.0 and is_inside_tree():
+			_spin_fx = 0.14
+			FX.burst(self, p.global_position + Vector3(0, 0.1, 0) + dir * -0.6, Color(0.62, 0.48, 0.32), 4, 0.1, 2.2, -6.0, "sphere", 70.0)
+			Sfx.play_on(self, "creak", 1.1)
+	else:
+		heave["tension"] = maxf(0.0, float(heave["tension"]) - 1.0 * delta)
+		heave["held"] = false
+	var ev := StumpRules.wear_root(roots, damage)
+	if ev["snapped"] >= 0:
+		_snap(ev["snapped"])
+	if ev["out"]:
+		unhook_car()
+		_pop(4.0)
+
+
 func hook_car(c: Car) -> bool:
 	if c == null or out or tow_car != null:
 		return false
@@ -213,6 +314,14 @@ func hook_car(c: Car) -> bool:
 
 
 func unhook_car() -> void:
+	if tow_rider != null:
+		if is_instance_valid(tow_rider):
+			tow_rider.tow_pace = 1.0
+		tow_rider = null
+		if _tow_line != null:
+			_tow_line.visible = false
+		heave = StumpRules.fresh()
+		return
 	if tow_car == null:
 		return
 	if is_instance_valid(tow_car):
@@ -226,6 +335,8 @@ func unhook_car() -> void:
 func _physics_process(delta: float) -> void:
 	if tow_car != null:
 		tow_tick(delta)
+	elif tow_rider != null:
+		_goat_tick(delta)
 
 
 ## The stump does not move, so the car is the thing that stops: the chain holds the hitch on a
@@ -483,6 +594,9 @@ func _process(delta: float) -> void:
 	if tow_car != null and is_instance_valid(tow_car) and _tow_line != null:
 		var top := global_position + pull_dir * BODY_R + Vector3(0, BODY_H * 0.6, 0)
 		_tow_line.draw(tow_car.hitch_pos(), top, _tow_rope, 0.06, float(heave["tension"]) > 0.3, delta)
+	if tow_rider != null and is_instance_valid(tow_rider) and _tow_line != null:
+		var top2 := global_position + pull_dir * BODY_R + Vector3(0, BODY_H * 0.6, 0)
+		_tow_line.draw(_goat_anchor(), top2, _tow_rope, 0.06, float(heave["tension"]) > 0.3, delta)
 	var t: float = heave["tension"]
 	var held: bool = heave["held"]
 	# Underdamped spring: lets go, swings past, rocks back toward the farmer. That is the cue.

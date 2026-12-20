@@ -127,3 +127,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 119 note) Goat-towed trunks untested by hand: ride a goat with a Tow Chain, [E] a felled trunk within 7 m (axe not out) and walk it toward the sawmill. Check the trunk trails sensibly behind turns and the hook does not pop too eagerly.
 
 (Run 120 note) Festival stall untested by hand: on day 7/14 after dusk look east of the green (-10, 12). Check the stall is not inside a building and the crowd light is not too orange.
+
+(Run 121 note) Goat-towed stumps untested by hand: ride a goat with a Tow Chain, [E] a back-patch stump, back off, gallop. Check the goat slows rather than glitching at the chain end and that the stump comes out within a few yanks.
