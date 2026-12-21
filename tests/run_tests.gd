@@ -11398,6 +11398,23 @@ func test_festival_stall() -> bool:
 	for i in 40:
 		s.tick(0.1, game, [], true)
 	check(not s.visible, "hidden by day")
+	check(FestivalStall.price_for(0) == 90 and FestivalStall.price_for(2) == 160 and FestivalStall.price_for(3) == -1, "price climbs, then sold out")
+	game.day = 7
+	game.time_of_day = 0.9
+	for i in 40:
+		s.tick(0.1, game, [], true)
+	game.money = 1000
+	var had := game.count(WishLantern.ITEM)
+	s.interact(game)
+	check(game.count(WishLantern.ITEM) == had + 1 and game.money == 910 and not (s._jars[0] as Node3D).visible, "buy one, jar leaves the counter")
+	s.interact(game)
+	s.interact(game)
+	s.interact(game)
+	check(game.count(WishLantern.ITEM) == had + 3 and game.money == 1000 - 90 - 125 - 160, "three in stock, then no more")
+	game.money = 0
+	game.day = 14
+	s.interact(game)
+	check(game.count(WishLantern.ITEM) == had + 3 and s._sold == 0, "too poor buys nothing; new festival restocks")
 	s.queue_free()
 	return true
 

@@ -1,5 +1,5 @@
 class_name FestivalStall
-extends Node3D
+extends Interactable
 ## Lantern-night decor on the green: a striped stall, a sagging line of bunting with warm bulbs
 ## that switch on in a ripple, and one soft light that follows the crowd of rising lanterns.
 ## Everything is code-built, shared materials, and hidden by day. No assets.
@@ -7,6 +7,12 @@ extends Node3D
 const CENTRE := Vector3(-14.0, 0.0, 14.0)
 const BULBS := 11
 const STALL_OFFSET := Vector3(4.2, 0.0, -1.5)
+const STOCK := 3                 ## lanterns on the counter each festival evening
+const PRICE := 90                ## first one; each next costs 35 more (the stallholder knows a keen buyer)
+
+var _sold := 0
+var _stock_day := -1
+var _jars: Array = []
 
 var level := 0.0                 ## 0..1 how lit the evening is
 var _bulbs: Array = []           ## MeshInstance3D
@@ -35,6 +41,46 @@ static func glow_energy(count: int, max_count: int) -> float:
 	return 0.15 + 1.6 * clampf(float(count) / float(maxi(max_count, 1)), 0.0, 1.0)
 
 
+## Pure (tested): price of the next lantern after `sold` were bought, or -1 when the counter is bare.
+static func price_for(sold: int) -> int:
+	if sold < 0 or sold >= STOCK:
+		return -1
+	return PRICE + 35 * sold
+
+
+func get_prompt(game: GameState) -> String:
+	if level < 0.5:
+		return ""
+	var p := price_for(_sold if _stock_day == game.day else 0)
+	if p < 0:
+		return "The stallholder waves: all sold out tonight!"
+	return "[E] Buy a Wish Lantern ($%d)" % p
+
+
+func interact(game: GameState) -> void:
+	if level < 0.5:
+		return
+	if _stock_day != game.day:
+		_stock_day = game.day
+		_sold = 0
+		_refresh_jars()
+	var p := price_for(_sold)
+	if p < 0:
+		game.say("Sold out! Come back next festival.")
+	elif not game.spend(p):
+		game.say("A lantern costs $%d." % p)
+	else:
+		_sold += 1
+		game.add_item(WishLantern.ITEM, 1)
+		game.say("One Wish Lantern, warm from the stallholder's lamp. (Crouch + [E] under open sky)")
+		_refresh_jars()
+
+
+func _refresh_jars() -> void:
+	for i in _jars.size():
+		(_jars[i] as Node3D).visible = i >= _sold
+
+
 func tick(delta: float, game: GameState, lanterns: Array, outside: bool) -> void:
 	var target := level_for(game.day, game.time_of_day) if outside else 0.0
 	level = move_toward(level, target, delta * 0.6)
@@ -61,6 +107,7 @@ func tick(delta: float, game: GameState, lanterns: Array, outside: bool) -> void
 func _build() -> void:
 	_built = true
 	global_position = CENTRE + STALL_OFFSET
+	interact_radius = 2.6
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.5, 0.33, 0.18)
 	wood.roughness = 0.9
@@ -94,6 +141,7 @@ func _build() -> void:
 		jar.material_override = _bulb_mat
 		jar.position = Vector3(-0.6 + i * 0.6, 1.02, 0.0)
 		add_child(jar)
+		_jars.append(jar)
 	# bunting line from the stall to a pole, bulbs hung along the sag
 	var pole_end := Vector3(-STALL_OFFSET.x * 0.9, 0.0, -STALL_OFFSET.z * 0.9)
 	_box(Vector3(0.12, 3.0, 0.12), pole_end + Vector3(0, 1.5, 0), wood)

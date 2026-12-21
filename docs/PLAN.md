@@ -787,3 +787,7 @@ Weakest part vs Valheim/Core Keeper: a felled tree did not say what it would giv
 - Sources: https://stardewvalleywiki.com/Crops | https://stardewvalleywiki.com/Farming | https://godotshaders.com/shader/liquid-in-mesh/ | https://gamerant.com/things-farming-simulators-get-wrong/
 - [ ] Next: hitch the Watering Cart behind the goat; a bigger tank upgrade; liquid-feed (stir Leaf Mould into the tank to compost what you spray); rain filling a puddle the cart splashes through; ribbon crops as townsfolk gifts and a harvest-show table.
 - [x] FESTIVAL STALL + BUNTING DONE run 120 (graphics). Backlog: make Wish Lanterns buyable at the stall; goat-towed stumps.
+
+### Run 122 (Monday research: 1 search, generic listicles only)
+- [x] BUY WISH LANTERNS at the festival stall DONE (make + graphics).
+- [ ] Weakest vs Stardew/Core Keeper: sell-side shops are rare; idea: stall sells festival-only goods (paper kites, lantern-making kit). Source: https://www.gamesradar.com/best-crafting-games
