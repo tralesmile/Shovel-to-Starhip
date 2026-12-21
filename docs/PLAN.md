@@ -83,7 +83,8 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 
 ### Run 110 (no web search; Thursday)
 - [x] APPLIED run 110 (feel + make + graphics, run 97 backlog): FURNACE BELLOWS. Every Stone Furnace has sprung leather bellows on its left; [E] pumps while something is smelting, a pump on a full refill adds far more heat than mashing, heat smelts up to 2.5x faster, the mouth goes white and a white-hot ingot shoots out in sparks.
-- [ ] Next: the same timing on the anvil; hands on the bellows handle (arm IK).
+- [x] ANVIL RING DONE run 123: strike the anvil on a 0.9 s beat (PERFECT +-0.12 s, GOOD +-0.3 s); on-beat blows throw big sparks, shake and RING!; every blow after the opener on the beat = Gran's Mark (1 copper ingot back).
+- [ ] Next: hands on the bellows handle (arm IK); anvil beat ring visual.
 
 ### Research backlog 2026-12-14 (run 102; 3 searches, links only, ideas from titles plus genre knowledge)
 - Weakest part vs Stardew Valley (Festival of Ice, Trout Derby): nothing ever happened on a date and the neighbours never competed, so a big fish was only worth its sell price and there was no day to look forward to or prepare for.

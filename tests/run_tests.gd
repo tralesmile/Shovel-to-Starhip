@@ -2375,6 +2375,8 @@ func test_bellows() -> bool:
 
 
 func test_anvil() -> bool:
+	check(AnvilSpot.grade(0.9) == 2 and AnvilSpot.grade(0.7) == 1 and AnvilSpot.grade(0.1) == 0 and AnvilSpot.grade(2.0) == 0, "anvil blow grades by beat")
+	check(AnvilSpot.marked(2, 3) and not AnvilSpot.marked(1, 3) and not AnvilSpot.marked(0, 1), "anvil mark needs every later blow perfect")
 	check(BuildWorld.is_furniture("anvil") and BuildWorld.PIECE_ORDER.has("anvil"), "anvil is a furniture piece")
 	check(AnvilSpot.ready_recipe({"copper_ingot": 2}).get("out", "") == "rocket_plate", "2 ingots can be hammered")
 	check(AnvilSpot.ready_recipe({"copper_ingot": 1}).is_empty(), "1 ingot is not enough")
