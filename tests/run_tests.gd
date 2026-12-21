@@ -2384,6 +2384,8 @@ func test_anvil() -> bool:
 	var wb: Dictionary = GameState.RECIPES[_recipe_index_of("rocket_plate")]
 	check(int(r["in"]["copper_ingot"]) < int(wb["in"]["copper_ingot"]), "anvil plate is cheaper than workbench plate")
 	check(AnvilSpot.strike_squash(0.0) < 1.0 and is_equal_approx(AnvilSpot.strike_squash(1.0), 1.0), "face squashes then recovers")
+	check(is_equal_approx(AnvilSpot.ring_scale(AnvilSpot.BEAT), 1.0) and AnvilSpot.ring_scale(0.0) > 2.0, "beat ring closes to 1.0 on the beat")
+	check(AnvilSpot.ring_glow(-1.0) == 0.0 and AnvilSpot.ring_glow(AnvilSpot.BEAT) == 1.0 and AnvilSpot.ring_glow(3.0) == 0.0 and AnvilSpot.ring_glow(0.4) > 0.0, "beat ring glows, flares on beat, fades out")
 	check(FX.chip_count(3, 3) > FX.chip_count(1, 3) and FX.chip_count(99, 3) <= 20, "chips grow per hit, capped")
 	var g := GameState.new()
 	g.add_item("copper_ingot", 4)

@@ -7,6 +7,8 @@ var _strikes := 0
 var _squash := 0.0
 var _last_ms := -1
 var _perfects := 0
+var _ring: MeshInstance3D
+var _ring_mat: StandardMaterial3D
 
 const BEAT := 0.9  ## seconds between blows that rings true
 const PERFECT := 0.12
@@ -41,6 +43,39 @@ static func ready_recipe(inv: Dictionary) -> Dictionary:
 ## Pure (tested): anvil face squash after a hammer blow (1 = rest, dips then recovers).
 static func strike_squash(t: float) -> float:
 	return 1.0 - 0.25 * clampf(1.0 - t * 6.0, 0.0, 1.0)
+
+
+## Pure (tested): beat-ring radius scale t seconds after a blow: starts wide, closes to 1.0 exactly on the beat.
+static func ring_scale(t: float) -> float:
+	return 1.0 + 1.6 * clampf(1.0 - t / BEAT, 0.0, 1.0)
+
+
+## Pure (tested): beat-ring brightness 0..1: fades in as it closes, flares on the beat, gone once the window is lost.
+static func ring_glow(t: float) -> float:
+	if t < 0.0 or t > BEAT + GOOD:
+		return 0.0
+	if absf(t - BEAT) <= PERFECT:
+		return 1.0
+	if t < BEAT:
+		return clampf(t / BEAT, 0.0, 1.0) * 0.6
+	return clampf(1.0 - (t - BEAT - PERFECT) / (GOOD - PERFECT), 0.0, 1.0) * 0.6
+
+
+func _make_ring() -> void:
+	_ring = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.42
+	tm.outer_radius = 0.48
+	_ring.mesh = tm
+	_ring_mat = StandardMaterial3D.new()
+	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_mat.albedo_color = Color(1.0, 0.85, 0.35, 0.0)
+	_ring.material_override = _ring_mat
+	_ring.position = Vector3(0, 1.0, 0)
+	_ring.visible = false
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ring)
 
 
 func get_prompt(game: GameState) -> String:
@@ -90,6 +125,15 @@ func interact(game: GameState) -> void:
 
 
 func _process(delta: float) -> void:
+	if _ring == null:
+		_make_ring()
+	var t := float(Time.get_ticks_msec() - _last_ms) / 1000.0 if _last_ms >= 0 and _strikes > 0 else -1.0
+	var glow := ring_glow(t)
+	_ring.visible = glow > 0.0
+	if _ring.visible:
+		var sc := ring_scale(t)
+		_ring.scale = Vector3(sc, 1.0, sc)
+		_ring_mat.albedo_color = Color(1.0, 0.95 if glow >= 1.0 else 0.8, 0.5 if glow >= 1.0 else 0.3, glow)
 	if _squash > 0.0:
 		_squash = maxf(0.0, _squash - delta)
 	if face != null:
