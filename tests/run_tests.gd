@@ -10736,6 +10736,7 @@ func test_goat_tow() -> bool:
 	b._goat_dist = 30.0
 	b.capture()
 	check(game.money == cash + 36 and b.tow_rider == null and b._goat_dist == 0.0, "a long goat haul to the muncher pays her tip")
+	check(TowRules.goat_pride_scale(0.0) == 1.0 and TowRules.goat_pride_scale(9.0) == 1.0 and TowRules.goat_pride_scale(0.8) > 1.1, "goat pride: puffs mid-pose, 1.0 outside")
 	holder.queue_free()
 	return true
 

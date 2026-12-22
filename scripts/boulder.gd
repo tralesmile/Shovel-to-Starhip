@@ -410,6 +410,8 @@ func _goat_tip(tip: int, goat) -> void:
 		Sfx.play_on(goat, "blip", 1.3)
 		if goat.has_method("_hearts_burst"):
 			goat._hearts_burst(3)
+		if goat.has_method("pride"):
+			goat.pride()
 		if game != null:
 			game.shake.emit(0.08)
 	_goat_dist = 0.0

@@ -127,3 +127,15 @@ static func goat_haul_tip(dist: float) -> int:
 	if dist < GOAT_TIP_MIN:
 		return 0
 	return mini(GOAT_TIP_CAP, int(dist * 1.2))
+
+
+## Run 126: the goat's pride pose after a tip. Chest swells up fast, holds, then settles.
+## t_left = seconds left of GOAT_PRIDE_TIME; returns the body scale multiplier (1.0 outside the pose).
+const GOAT_PRIDE_TIME := 1.6
+
+static func goat_pride_scale(t_left: float) -> float:
+	if t_left <= 0.0 or t_left >= GOAT_PRIDE_TIME:
+		return 1.0
+	var k := 1.0 - t_left / GOAT_PRIDE_TIME
+	var swell := smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.7, 1.0, k))
+	return 1.0 + 0.16 * swell + 0.03 * sin(k * 18.0) * swell

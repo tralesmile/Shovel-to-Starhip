@@ -498,6 +498,23 @@ func voice_pitch() -> float:
 	return 0.55 if kind == Kind.OSTRICH else 1.0
 
 
+## Run 126: puff up proud with a gold star shower (after a haul tip).
+var _pride_t := 0.0
+
+
+func pride() -> void:
+	_pride_t = TowRules.GOAT_PRIDE_TIME
+	if is_inside_tree():
+		FX.burst(self, global_position + Vector3(0, 1.6, 0), Color(1.0, 0.85, 0.3), 12, 0.1, 2.6, -2.0, "sphere", 70.0, true)
+
+
+func _pride_tick(delta: float) -> void:
+	if _pride_t <= 0.0 or _body == null:
+		return
+	_pride_t = maxf(0.0, _pride_t - delta)
+	_body.scale = Vector3.ONE * TowRules.goat_pride_scale(_pride_t)
+
+
 func _hearts_burst(n: int) -> void:
 	if is_inside_tree():
 		FX.burst(self, global_position + Vector3(0, 1.0, 0), Color(1, 0.3, 0.45), n, 0.12, 1.8, -1.0, "sphere", 45.0)
@@ -1189,6 +1206,7 @@ func _build_bird() -> void:
 # ---------------------------------------------------------------- behaviour
 
 func _process(delta: float) -> void:
+	_pride_tick(delta)
 	if ridden or held or wheeling:
 		_prev_pos = position
 		return   # the rider (ride_tick) or the carrier (hold_tick) drives
