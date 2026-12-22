@@ -11356,6 +11356,8 @@ func test_patch_tin() -> bool:
 func test_goat_trunk() -> bool:
 	check(TowRules.goat_trunk_pace(1) > TowRules.goat_trunk_pace(5), "a longer trunk slows the goat more")
 	check(TowRules.goat_trunk_pace(50) >= 0.35 and TowRules.goat_trunk_pace(0) <= 0.65, "pace is clamped")
+	check(TowRules.goat_trunk_tip(3.0, 4) == 0 and TowRules.goat_trunk_tip(20.0, 3) == 30 and TowRules.goat_trunk_tip(500.0, 5) == TowRules.GOAT_TIP_CAP, "trunk tip: none for short hops, per metre plus sections, capped")
+	check(TowRules.goat_trunk_tip(20.0, 5) > TowRules.goat_trunk_tip(20.0, 1), "longer trunk tips more")
 	check(TowRules.goat_trunk_pops(6.0, 0.0) and TowRules.goat_trunk_pops(2.0, 0.5) and not TowRules.goat_trunk_pops(2.0, 0.1), "big gap or long snag pops the hook")
 	return true
 

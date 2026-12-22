@@ -45,6 +45,7 @@ var _tow_rope := TowRules.ROPE
 var _tow_slack := 0.0
 var _tow_taut := false
 var _tow_line: TowLine
+var _goat_dist := 0.0         ## run 127: metres hauled behind the goat this hook
 var _tow_hop := 0.0           ## the chained end leaps up on a yank and settles
 
 
@@ -307,6 +308,7 @@ func _goat_hitch() -> Vector3:
 
 
 func unhook_goat() -> void:
+	_goat_dist = 0.0
 	if tow_rider == null:
 		return
 	if is_instance_valid(tow_rider):
@@ -351,6 +353,7 @@ func _goat_tick(delta: float) -> void:
 	var centre: Vector2 = pose["centre"]
 	var dir: Vector2 = pose["dir"]
 	var speed := Vector2(body.linear_velocity.x, body.linear_velocity.z).length()
+	_goat_dist += speed * delta
 	_tow_hop = move_toward(_tow_hop, 0.0, 2.2 * delta)
 	var head_y := Terrain.height_at(_tow_head.x, _tow_head.y) + RADIUS + TowRules.head_lift(_tow_taut, speed, Time.get_ticks_msec() * 0.001) + _tow_hop
 	var tail_y := Terrain.height_at(_tail.x, _tail.y) + RADIUS + 0.03
@@ -465,7 +468,11 @@ func _process(delta: float) -> void:
 
 ## The sawmill takes it: no physics, no prompt, no more dragging.
 func capture(by: Node3D) -> void:
+	var tip := TowRules.goat_trunk_tip(_goat_dist, sections) if tow_rider != null else 0
+	var goat = tow_rider.mount if tip > 0 and is_instance_valid(tow_rider) else null
 	unhook_car()
+	if tip > 0:
+		_goat_tip(tip, goat)
 	if hauler != null:
 		if hauler.has_method("release_trunk"):
 			hauler.release_trunk()
@@ -484,6 +491,22 @@ func capture(by: Node3D) -> void:
 			Sfx.play_on(self, "rustle", 0.8)
 		_crown.queue_free()
 		_crown = null
+
+
+## Run 127: the goat's tip for hauling a trunk all the way to the sawmill.
+func _goat_tip(tip: int, goat) -> void:
+	if game != null:
+		game.earn(tip)
+		game.say("Timber by goat! She earned a $%d tip and wants everyone to know." % tip)
+	if is_inside_tree() and goat != null and is_instance_valid(goat):
+		Sfx.play_on(goat, "blip", 1.3)
+		if goat.has_method("_hearts_burst"):
+			goat._hearts_burst(3)
+		if goat.has_method("pride"):
+			goat.pride()
+		if game != null:
+			game.shake.emit(0.08)
+	_goat_dist = 0.0
 
 
 ## Hide everything on the far side of a world-space plane (the saw blade).

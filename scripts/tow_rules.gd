@@ -129,6 +129,13 @@ static func goat_haul_tip(dist: float) -> int:
 	return mini(GOAT_TIP_CAP, int(dist * 1.2))
 
 
+## Run 127: trunks pay the same per metre plus 2 coins a section, same cap.
+static func goat_trunk_tip(dist: float, sections: int) -> int:
+	if dist < GOAT_TIP_MIN:
+		return 0
+	return mini(GOAT_TIP_CAP, int(dist * 1.2) + 2 * maxi(sections, 0))
+
+
 ## Run 126: the goat's pride pose after a tip. Chest swells up fast, holds, then settles.
 ## t_left = seconds left of GOAT_PRIDE_TIME; returns the body scale multiplier (1.0 outside the pose).
 const GOAT_PRIDE_TIME := 1.6
