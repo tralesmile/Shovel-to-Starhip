@@ -39,6 +39,7 @@ var tow_car: Car = null    ## run 96: chained to the back of the car
 var _tow_rope := TowRules.ROPE
 var _tow_slack := 0.0
 var _tow_taut := false
+var _goat_dist := 0.0   ## run 125: metres hauled behind the goat this hook
 var _tow_line: TowLine
 var tow_rider: Node = null   ## run 117: chained to the goat you ride
 
@@ -264,6 +265,7 @@ func hook_goat(p: Node) -> bool:
 	_tow_rope = maxf(TowRules.ROPE, Vector2(goat_anchor().x - global_position.x, goat_anchor().z - global_position.z).length())
 	_tow_slack = 1.0
 	_tow_taut = false
+	_goat_dist = 0.0
 	sleeping = false
 	Sfx.play_on(self, "clang", 0.75)
 	if _tow_line == null:
@@ -295,6 +297,8 @@ func _goat_tick(delta: float) -> void:
 	_tow_slack = 0.0 if _tow_taut else _tow_slack + delta
 	var v: Vector3 = r["vel"]
 	linear_velocity = v
+	if _tow_taut:
+		_goat_dist += Vector2(v.x, v.z).length() * delta
 	angular_velocity = angular_velocity.lerp(Vector3(v.z, 0.0, -v.x) / RADIUS, minf(1.0, 10.0 * delta))
 	if j > TowRules.JERK_FREE:
 		p.tow_pace = minf(p.tow_pace, 0.3)   # yanked back mid-stride
@@ -397,9 +401,27 @@ func _process(delta: float) -> void:
 		_tow_line.draw(tow_car.hitch_pos(), b, _tow_rope, floor_y, _tow_taut, delta)
 
 
+## Run 125: the goat is paid for a long haul: coins, a bleat, a hop and hearts.
+func _goat_tip(tip: int, goat) -> void:
+	if game != null:
+		game.earn(tip)
+		game.say("Delivered by goat! She earned a $%d tip and wants everyone to know." % tip)
+	if is_inside_tree() and goat != null and is_instance_valid(goat):
+		Sfx.play_on(goat, "blip", 1.3)
+		if goat.has_method("_hearts_burst"):
+			goat._hearts_burst(3)
+		if game != null:
+			game.shake.emit(0.08)
+	_goat_dist = 0.0
+
+
 ## The crusher takes it: no physics, no prompt.
 func capture() -> void:
+	var tip := TowRules.goat_haul_tip(_goat_dist) if tow_rider != null else 0
+	var goat = tow_rider.mount if tip > 0 and is_instance_valid(tow_rider) else null
 	unhook_car()
+	if tip > 0:
+		_goat_tip(tip, goat)
 	captured = true
 	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	freeze = true

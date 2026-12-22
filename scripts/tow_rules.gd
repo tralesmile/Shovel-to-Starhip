@@ -116,3 +116,14 @@ static func goat_trunk_pace(sections: int) -> float:
 
 static func goat_trunk_pops(gap: float, snag: float) -> bool:
 	return gap > 5.0 or snag > SNAG_TIME * 0.8
+
+
+## Run 125: the goat's tip for hauling a boulder all the way to the Rock Muncher. Short hops pay
+## nothing; a long honest haul pays 1.2 coins a metre, capped.
+const GOAT_TIP_MIN := 8.0
+const GOAT_TIP_CAP := 60
+
+static func goat_haul_tip(dist: float) -> int:
+	if dist < GOAT_TIP_MIN:
+		return 0
+	return mini(GOAT_TIP_CAP, int(dist * 1.2))

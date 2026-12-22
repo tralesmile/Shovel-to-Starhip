@@ -131,3 +131,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 121 note) Goat-towed stumps untested by hand: ride a goat with a Tow Chain, [E] a back-patch stump, back off, gallop. Check the goat slows rather than glitching at the chain end and that the stump comes out within a few yanks.
 
 (Run 124 note) Anvil beat ring untested by hand: strike once, ring should close on the anvil as the beat lands. Check it reads in daylight and does not hide the prompt.
+
+(Run 125 note) Goat haul tip untested by hand: tow a boulder 20+ m behind the goat into the Rock Muncher; expect a coin tip message, bleat and hearts.

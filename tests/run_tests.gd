@@ -10730,6 +10730,12 @@ func test_goat_tow() -> bool:
 	pl.tow_pace = 0.5
 	b.unhook_car()
 	check(b.tow_rider == null and pl.tow_pace == 1.0, "unhooking frees her pace")
+	check(TowRules.goat_haul_tip(3.0) == 0 and TowRules.goat_haul_tip(20.0) == 24 and TowRules.goat_haul_tip(500.0) == TowRules.GOAT_TIP_CAP, "goat tip: nothing for short hops, scaled, capped")
+	var cash := game.money
+	check(b.hook_goat(pl), "re-hook")
+	b._goat_dist = 30.0
+	b.capture()
+	check(game.money == cash + 36 and b.tow_rider == null and b._goat_dist == 0.0, "a long goat haul to the muncher pays her tip")
 	holder.queue_free()
 	return true
 
