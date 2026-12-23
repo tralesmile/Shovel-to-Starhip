@@ -30,6 +30,7 @@ var _angle_vel := 0.0
 var _creak := 0.0
 var _cued := false
 var tow_car: Car = null      ## run 106: chained to the back of the car
+var _goat_yanks := 0          ## run 129: yanks the goat landed this hook
 var tow_rider: Node = null   ## run 121: chained to the goat you ride
 var _tow_line: TowLine
 var _tow_rope := StumpRules.TOW_ROPE
@@ -229,6 +230,7 @@ func hook_goat(p: Node) -> bool:
 	if p == null or out or tow_car != null or tow_rider != null:
 		return false
 	tow_rider = p
+	_goat_yanks = 0
 	var h := _goat_anchor()
 	_tow_rope = maxf(StumpRules.TOW_ROPE, Vector2(h.x - global_position.x, h.z - global_position.z).length())
 	_tow_slack = 0.0
@@ -270,6 +272,7 @@ func _goat_tick(delta: float) -> void:
 	p.tow_pace = move_toward(p.tow_pace, 0.25, 2.0 * delta)
 	var damage := StumpRules.goat_wear(out_speed, yanked, straining, delta)
 	if yanked:
+		_goat_yanks += 1
 		p.tow_pace = 0.1
 		_angle_vel += minf(3.0, out_speed * 0.4)
 		Sfx.play_on(self, "clang", clampf(1.2 - out_speed * 0.03, 0.8, 1.2))
@@ -295,8 +298,12 @@ func _goat_tick(delta: float) -> void:
 	if ev["snapped"] >= 0:
 		_snap(ev["snapped"])
 	if ev["out"]:
+		var tip := TowRules.goat_stump_tip(_goat_yanks)
+		var goat = p.mount
 		unhook_car()
 		_pop(4.0)
+		if tip > 0:
+			_goat_tip(tip, goat)
 
 
 func hook_car(c: Car) -> bool:
@@ -450,6 +457,21 @@ func pull(held: bool, lever: bool, delta: float) -> Dictionary:
 	if ev["out"]:
 		_pop()
 	return ev
+
+
+## Run 129: the goat's tip for pulling a stump clean out.
+func _goat_tip(tip: int, goat) -> void:
+	var g := get_node_or_null("/root/Game") as GameState
+	if g != null:
+		g.earn(tip)
+		g.say("Stump pulled by goat! She earned a $%d tip and is not being humble." % tip)
+		g.shake.emit(0.08)
+	if is_inside_tree() and goat != null and is_instance_valid(goat):
+		Sfx.play_on(goat, "blip", 1.3)
+		if goat.has_method("_hearts_burst"):
+			goat._hearts_burst(3)
+		if goat.has_method("pride"):
+			goat.pride()
 
 
 func _snap(i: int) -> void:

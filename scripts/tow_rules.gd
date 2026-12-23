@@ -136,6 +136,16 @@ static func goat_trunk_tip(dist: float, sections: int) -> int:
 	return mini(GOAT_TIP_CAP, int(dist * 1.2) + 2 * maxi(sections, 0))
 
 
+## Run 129: pulling a stump with the goat: a base fee for the pop plus 3 coins per landed yank.
+## No yanks (she was never really pulling) pays nothing.
+const GOAT_STUMP_CAP := 30
+
+static func goat_stump_tip(yanks: int) -> int:
+	if yanks <= 0:
+		return 0
+	return mini(GOAT_STUMP_CAP, 5 + 3 * yanks)
+
+
 ## Run 126: the goat's pride pose after a tip. Chest swells up fast, holds, then settles.
 ## t_left = seconds left of GOAT_PRIDE_TIME; returns the body scale multiplier (1.0 outside the pose).
 const GOAT_PRIDE_TIME := 1.6
