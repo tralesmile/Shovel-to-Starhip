@@ -137,3 +137,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 126 note) Goat pride pose untested by hand: after a haul tip she should swell briefly with gold sparks; check the puff is not too big on a ridden goat.
 
 (Run 127 note) Goat timber tip untested by hand: tow a trunk 20+ m behind the goat onto the sawmill; expect tip message, hearts and puff.
+
+(Run 128 note) Drag dust untested by hand: tow a boulder behind the goat; expect small dust puffs trailing it, denser at a gallop; check they are not too opaque.

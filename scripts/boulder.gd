@@ -39,6 +39,7 @@ var tow_car: Car = null    ## run 96: chained to the back of the car
 var _tow_rope := TowRules.ROPE
 var _tow_slack := 0.0
 var _tow_taut := false
+var _dust_t := 0.0   ## run 128: drag dust timer
 var _goat_dist := 0.0   ## run 125: metres hauled behind the goat this hook
 var _tow_line: TowLine
 var tow_rider: Node = null   ## run 117: chained to the goat you ride
@@ -298,7 +299,14 @@ func _goat_tick(delta: float) -> void:
 	var v: Vector3 = r["vel"]
 	linear_velocity = v
 	if _tow_taut:
-		_goat_dist += Vector2(v.x, v.z).length() * delta
+		var spd := Vector2(v.x, v.z).length()
+		_goat_dist += spd * delta
+		_dust_t -= delta
+		var gap := TowRules.drag_dust_gap(spd, true)
+		if gap > 0.0 and _dust_t <= 0.0 and is_inside_tree():
+			_dust_t = gap
+			var back := -Vector3(v.x, 0.0, v.z).normalized()
+			FX.burst(self, global_position + Vector3(0, -RADIUS + 0.12, 0) + back * RADIUS * 0.8, Color(0.72, 0.62, 0.46, 0.8), 3, 0.2, 1.1, -0.6, "sphere", 60.0)
 	angular_velocity = angular_velocity.lerp(Vector3(v.z, 0.0, -v.x) / RADIUS, minf(1.0, 10.0 * delta))
 	if j > TowRules.JERK_FREE:
 		p.tow_pace = minf(p.tow_pace, 0.3)   # yanked back mid-stride

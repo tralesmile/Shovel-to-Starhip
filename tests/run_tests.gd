@@ -10737,6 +10737,7 @@ func test_goat_tow() -> bool:
 	b.capture()
 	check(game.money == cash + 36 and b.tow_rider == null and b._goat_dist == 0.0, "a long goat haul to the muncher pays her tip")
 	check(TowRules.goat_pride_scale(0.0) == 1.0 and TowRules.goat_pride_scale(9.0) == 1.0 and TowRules.goat_pride_scale(0.8) > 1.1, "goat pride: puffs mid-pose, 1.0 outside")
+	check(TowRules.drag_dust_gap(0.5, true) == 0.0 and TowRules.drag_dust_gap(5.0, false) == 0.0 and TowRules.drag_dust_gap(5.0, true) > 0.0 and TowRules.drag_dust_gap(5.0, true) >= TowRules.drag_dust_gap(12.0, true), "drag dust: none when slow or slack, faster puffs when quicker")
 	holder.queue_free()
 	return true
 

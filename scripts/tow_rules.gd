@@ -146,3 +146,11 @@ static func goat_pride_scale(t_left: float) -> float:
 	var k := 1.0 - t_left / GOAT_PRIDE_TIME
 	var swell := smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.7, 1.0, k))
 	return 1.0 + 0.16 * swell + 0.03 * sin(k * 18.0) * swell
+
+
+## run 128: dust kicked up by a hauled boulder. Returns seconds between puffs (0 = none).
+const DUST_MIN_SPEED := 1.5
+static func drag_dust_gap(speed: float, taut: bool) -> float:
+	if not taut or speed < DUST_MIN_SPEED:
+		return 0.0
+	return clampf(0.45 - speed * 0.03, 0.12, 0.4)
