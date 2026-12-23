@@ -11360,6 +11360,9 @@ func test_goat_trunk() -> bool:
 	check(TowRules.goat_trunk_tip(3.0, 4) == 0 and TowRules.goat_trunk_tip(20.0, 3) == 30 and TowRules.goat_trunk_tip(500.0, 5) == TowRules.GOAT_TIP_CAP, "trunk tip: none for short hops, per metre plus sections, capped")
 	check(TowRules.goat_trunk_tip(20.0, 5) > TowRules.goat_trunk_tip(20.0, 1), "longer trunk tips more")
 	check(TowRules.goat_trunk_pops(6.0, 0.0) and TowRules.goat_trunk_pops(2.0, 0.5) and not TowRules.goat_trunk_pops(2.0, 0.1), "big gap or long snag pops the hook")
+	var tr := FelledTrunk.new()
+	check(tr._dust_t == 0.0 and TowRules.drag_dust_gap(5.0, true) > 0.0, "trunk drag dust timer starts ready")
+	tr.free()
 	return true
 
 

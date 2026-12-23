@@ -141,3 +141,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 128 note) Drag dust untested by hand: tow a boulder behind the goat; expect small dust puffs trailing it, denser at a gallop; check they are not too opaque.
 
 (Run 129 note) Goat stump tip untested by hand: yank a stump out with the goat; expect tip message, hearts and puff right after POP.
+
+(Run 130 note) Trunk drag dust untested by hand: tow a felled trunk behind the goat; expect dust puffs at the tail end, not at the goat. Check they are not too opaque.

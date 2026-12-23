@@ -45,6 +45,7 @@ var _tow_rope := TowRules.ROPE
 var _tow_slack := 0.0
 var _tow_taut := false
 var _tow_line: TowLine
+var _dust_t := 0.0            ## run 130: drag dust timer
 var _goat_dist := 0.0         ## run 127: metres hauled behind the goat this hook
 var _tow_hop := 0.0           ## the chained end leaps up on a yank and settles
 
@@ -64,6 +65,11 @@ static func closest_on_axis(centre: Vector3, axis: Vector3, length: float, p: Ve
 ## Pure: where the trunk centre rests for a tree at `base` that fell along `dir`.
 static func rest_centre(base: Vector3, dir: Vector3, count: int) -> Vector3:
 	return base + dir * (STUMP_GAP + count * SECTION * 0.5) + Vector3(0, RADIUS + 0.12, 0)
+
+
+## run 130: ground height under the dragged tail end.
+func tail_ground_y() -> float:
+	return Terrain.height_at(_tail.x, _tail.y) + 0.12
 
 
 ## Pure: the basis whose local +z points along the fall line (towards the old tree top).
@@ -354,6 +360,11 @@ func _goat_tick(delta: float) -> void:
 	var dir: Vector2 = pose["dir"]
 	var speed := Vector2(body.linear_velocity.x, body.linear_velocity.z).length()
 	_goat_dist += speed * delta
+	_dust_t -= delta
+	var dgap := TowRules.drag_dust_gap(speed, _tow_taut)
+	if dgap > 0.0 and _dust_t <= 0.0 and is_inside_tree():
+		_dust_t = dgap
+		FX.burst(self, Vector3(_tail.x, tail_ground_y(), _tail.y), Color(0.72, 0.62, 0.46, 0.8), 3, 0.2, 1.1, -0.6, "sphere", 60.0)
 	_tow_hop = move_toward(_tow_hop, 0.0, 2.2 * delta)
 	var head_y := Terrain.height_at(_tow_head.x, _tow_head.y) + RADIUS + TowRules.head_lift(_tow_taut, speed, Time.get_ticks_msec() * 0.001) + _tow_hop
 	var tail_y := Terrain.height_at(_tail.x, _tail.y) + RADIUS + 0.03
