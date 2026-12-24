@@ -164,3 +164,14 @@ static func drag_dust_gap(speed: float, taut: bool) -> float:
 	if not taut or speed < DUST_MIN_SPEED:
 		return 0.0
 	return clampf(0.45 - speed * 0.03, 0.12, 0.4)
+
+
+## run 131: gamepad rumble (weak motor, strong motor) for a goat-tow yank of strength j, and its length in s.
+static func yank_rumble(j: float) -> Vector2:
+	if j <= 0.0:
+		return Vector2.ZERO
+	var k := clampf(j / 12.0, 0.0, 1.0)
+	return Vector2(0.15 + 0.35 * k, 0.3 + 0.7 * k)
+
+static func yank_rumble_time(j: float) -> float:
+	return 0.12 + 0.18 * clampf(j / 12.0, 0.0, 1.0)

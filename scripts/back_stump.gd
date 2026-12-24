@@ -283,6 +283,8 @@ func _goat_tick(delta: float) -> void:
 		var g := get_node_or_null("/root/Game") as GameState
 		if g != null:
 			g.shake.emit(clampf(out_speed * 0.04, 0.1, 0.35))
+		if p.has_method("tow_rumble"):
+			p.tow_rumble(out_speed * 0.6)
 	if straining:
 		heave["tension"] = minf(0.9, float(heave["tension"]) + delta * 3.0)
 		heave["held"] = true

@@ -352,6 +352,8 @@ func _goat_tick(delta: float) -> void:
 			FX.burst(self, end_point(grab_sign), Color(0.62, 0.5, 0.34), int(clampf(j * 1.5, 4.0, 14.0)), 0.1, 2.2, -4.0, "box", 110.0)
 		if game != null:
 			game.shake.emit(clampf(j * 0.025, 0.04, 0.2))
+		if p.has_method("tow_rumble"):
+			p.tow_rumble(j)
 	var length := sections * SECTION
 	var fwd := Vector2(sin(_goat_yaw()), cos(_goat_yaw()))
 	var pose := haul_pose(_tow_head, _tail, length, -fwd)

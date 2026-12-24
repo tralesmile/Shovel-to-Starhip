@@ -318,6 +318,8 @@ func _goat_tick(delta: float) -> void:
 			FX.burst(self, global_position + Vector3(0, -RADIUS + 0.1, 0), Color(0.75, 0.65, 0.48), int(clampf(j * 1.5, 4.0, 16.0)), 0.16, 2.4, -2.0, "sphere", 85.0)
 		if game != null:
 			game.shake.emit(clampf(j * 0.025, 0.04, 0.25))
+		if p.has_method("tow_rumble"):
+			p.tow_rumble(j)
 
 
 func hook_car(c: Car) -> bool:

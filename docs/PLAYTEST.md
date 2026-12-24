@@ -143,3 +143,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 129 note) Goat stump tip untested by hand: yank a stump out with the goat; expect tip message, hearts and puff right after POP.
 
 (Run 130 note) Trunk drag dust untested by hand: tow a felled trunk behind the goat; expect dust puffs at the tail end, not at the goat. Check they are not too opaque.
+
+(Run 131 note) Goat yank rumble untested by hand: with a gamepad, goat-tow a boulder/trunk/stump; yanks should buzz, harder yanks stronger.

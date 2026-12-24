@@ -3941,6 +3941,11 @@ func _stump_hands(s: BackStump, held: bool, delta: float) -> void:
 		FX.burst(self, global_position + Vector3(0, 1.75, 0), Color(0.65, 0.85, 1.0), 3, 0.05, 2.2, -9.0, "sphere", 80.0)
 
 
+## run 131: goat-tow yanks buzz the pad (called by the towed boulder, trunk and stump).
+func tow_rumble(j: float) -> void:
+	_pad_rumble(TowRules.yank_rumble(j), TowRules.yank_rumble_time(j))
+
+
 func _pad_rumble(amount: Vector2, seconds: float) -> void:
 	for pad in Input.get_connected_joypads():
 		if amount == Vector2.ZERO:
