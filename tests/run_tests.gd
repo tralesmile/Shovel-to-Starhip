@@ -11367,6 +11367,7 @@ func test_goat_trunk() -> bool:
 
 
 func test_goat_stump() -> bool:
+	check(TowRules.stump_soil_puffs(0.1, false) == 0 and TowRules.stump_soil_puffs(3.0, false) > 0 and TowRules.stump_soil_puffs(3.0, true) > TowRules.stump_soil_puffs(3.0, false) and TowRules.stump_soil_puffs(99.0, true) == 12, "stump soil: none when idle, more on yanks, capped")
 	check(TowRules.goat_stump_tip(0) == 0 and TowRules.goat_stump_tip(2) == 11 and TowRules.goat_stump_tip(99) == TowRules.GOAT_STUMP_CAP, "stump tip: none without yanks, base plus per yank, capped")
 	check(StumpRules.goat_wear(1.0, true, true, 0.1) == StumpRules.GOAT_PULL_WEAR * 0.1, "a gentle take-up is only leaning")
 	check(StumpRules.goat_wear(6.0, true, true, 0.1) > StumpRules.goat_wear(3.0, true, true, 0.1), "harder yanks bite more")

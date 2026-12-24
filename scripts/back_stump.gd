@@ -279,6 +279,7 @@ func _goat_tick(delta: float) -> void:
 		Sfx.play_on(p.mount, "blip", 0.7)
 		if is_inside_tree():
 			FX.burst(self, global_position + Vector3(0, 0.15, 0), Color(0.34, 0.22, 0.13), int(clampf(out_speed * 3.0, 8.0, 24.0)), 0.1, 3.4, -10.0, "box", 75.0)
+			FX.burst(self, global_position + Vector3(0, 0.05, 0), Color(0.45, 0.33, 0.2, 0.9), TowRules.stump_soil_puffs(out_speed, true), 0.24, 1.6, -0.6, "sphere", 55.0)
 			FX.float_text(self, h + Vector3(0, 1.4, 0), "YANK!", Color(1.0, 0.85, 0.3))
 		var g := get_node_or_null("/root/Game") as GameState
 		if g != null:
@@ -292,6 +293,10 @@ func _goat_tick(delta: float) -> void:
 		if _spin_fx <= 0.0 and is_inside_tree():
 			_spin_fx = 0.14
 			FX.burst(self, p.global_position + Vector3(0, 0.1, 0) + dir * -0.6, Color(0.62, 0.48, 0.32), 4, 0.1, 2.2, -6.0, "sphere", 70.0)
+			# run 132: soil crumbles and puffs up where the roots strain
+			var soil := TowRules.stump_soil_puffs(out_speed, false)
+			if soil > 0:
+				FX.burst(self, global_position + Vector3(0, 0.08, 0) - dir * 0.3, Color(0.4, 0.29, 0.18, 0.85), soil, 0.18, 1.3, -0.8, "sphere", 60.0)
 			Sfx.play_on(self, "creak", 1.1)
 	else:
 		heave["tension"] = maxf(0.0, float(heave["tension"]) - 1.0 * delta)

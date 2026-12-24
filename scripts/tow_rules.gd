@@ -166,6 +166,13 @@ static func drag_dust_gap(speed: float, taut: bool) -> float:
 	return clampf(0.45 - speed * 0.03, 0.12, 0.4)
 
 
+## run 132: soil crumbling off a stump the goat strains against. Returns puff count (0 = none).
+static func stump_soil_puffs(out_speed: float, yanked: bool) -> int:
+	if out_speed < 0.3 and not yanked:
+		return 0
+	return clampi(2 + int(out_speed * 1.2) + (4 if yanked else 0), 2, 12)
+
+
 ## run 131: gamepad rumble (weak motor, strong motor) for a goat-tow yank of strength j, and its length in s.
 static func yank_rumble(j: float) -> Vector2:
 	if j <= 0.0:

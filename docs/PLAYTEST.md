@@ -145,3 +145,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 130 note) Trunk drag dust untested by hand: tow a felled trunk behind the goat; expect dust puffs at the tail end, not at the goat. Check they are not too opaque.
 
 (Run 131 note) Goat yank rumble untested by hand: with a gamepad, goat-tow a boulder/trunk/stump; yanks should buzz, harder yanks stronger.
+
+(Run 132 note) Stump soil puffs untested by hand: goat-tow a stump; expect brown soil puffs at its base while straining, bigger on yanks. Check not too opaque.
