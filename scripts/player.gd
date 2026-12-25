@@ -2120,6 +2120,7 @@ func cough(level: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_strain_bleat_cd = maxf(0.0, _strain_bleat_cd - delta)
 	_sling_cd = maxf(0.0, _sling_cd - delta)
 	_bow_tick(delta)
 	_bomb_cd = maxf(0.0, _bomb_cd - delta)
@@ -3944,6 +3945,14 @@ func _stump_hands(s: BackStump, held: bool, delta: float) -> void:
 ## run 131: goat-tow yanks buzz the pad (called by the towed boulder, trunk and stump).
 func tow_rumble(j: float) -> void:
 	_pad_rumble(TowRules.yank_rumble(j), TowRules.yank_rumble_time(j))
+	# run 134: the goat complains about a hard yank (not more than once every 1.2 s)
+	var pitch := TowRules.strain_bleat(j, _strain_bleat_cd)
+	if pitch > 0.0 and mount != null:
+		_strain_bleat_cd = 1.2
+		Sfx.play_on(mount, "bleat", pitch)
+
+
+var _strain_bleat_cd := 0.0
 
 
 func _pad_rumble(amount: Vector2, seconds: float) -> void:

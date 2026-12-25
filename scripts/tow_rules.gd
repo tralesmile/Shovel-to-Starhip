@@ -182,3 +182,11 @@ static func yank_rumble(j: float) -> Vector2:
 
 static func yank_rumble_time(j: float) -> float:
 	return 0.12 + 0.18 * clampf(j / 12.0, 0.0, 1.0)
+
+
+## run 134: the goat bleats at a hard yank (j = yank strength). Returns the pitch, 0 = silent.
+const BLEAT_MIN_YANK := 4.0
+static func strain_bleat(j: float, cooldown: float) -> float:
+	if j < BLEAT_MIN_YANK or cooldown > 0.0:
+		return 0.0
+	return clampf(1.0 - 0.012 * j, 0.7, 1.0)   # bigger yank = lower, more pained

@@ -147,3 +147,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 131 note) Goat yank rumble untested by hand: with a gamepad, goat-tow a boulder/trunk/stump; yanks should buzz, harder yanks stronger.
 
 (Run 132 note) Stump soil puffs untested by hand: goat-tow a stump; expect brown soil puffs at its base while straining, bigger on yanks. Check not too opaque.
+
+(Run 134 note) Goat strain bleat untested by hand: tow with the goat and yank hard; expect a lower bleat, not more than about once a second. Check it is not annoying.

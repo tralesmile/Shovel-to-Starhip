@@ -11380,6 +11380,8 @@ func test_goat_stump() -> bool:
 	check(TowRules.yank_rumble(0.0) == Vector2.ZERO, "no yank, no rumble")
 	check(TowRules.yank_rumble(12.0).y > TowRules.yank_rumble(2.0).y and TowRules.yank_rumble(99.0).y <= 1.0, "harder yank buzzes more, capped")
 	check(TowRules.yank_rumble_time(12.0) > TowRules.yank_rumble_time(1.0), "harder yank buzzes longer")
+	check(TowRules.strain_bleat(2.0, 0.0) == 0.0 and TowRules.strain_bleat(8.0, 0.5) == 0.0, "no bleat on a soft yank or during cooldown")
+	check(TowRules.strain_bleat(12.0, 0.0) < TowRules.strain_bleat(5.0, 0.0) and TowRules.strain_bleat(99.0, 0.0) >= 0.7, "harder yank = lower bleat, floored")
 	return true
 
 
