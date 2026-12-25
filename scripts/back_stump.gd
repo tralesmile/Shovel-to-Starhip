@@ -539,6 +539,7 @@ func _pop(fling: float = 0.8) -> void:
 	FX.burst(self, global_position + Vector3(0, 0.2, 0), Color(0.26, 0.16, 0.09), 40, 0.14, 5.5, -12.0, "box", 65.0)
 	FX.burst(self, global_position + Vector3(0, 0.3, 0), Color(0.72, 0.6, 0.42, 0.8), 14, 0.24, 2.0, -0.5, "sphere", 90.0)
 	FX.shock_ring(self, global_position, Color(0.6, 0.48, 0.32), 2.6, 0.5)
+	_crater_scar(host, TowRules.crater_radius(fling, _goat_yanks))
 	FX.float_text(self, global_position + Vector3(0, 1.7, 0), "POP!", Color(1.0, 0.85, 0.3))
 	var g := get_node_or_null("/root/Game") as GameState
 	if g != null:
@@ -547,6 +548,19 @@ func _pop(fling: float = 0.8) -> void:
 	get_tree().create_timer(2.6).timeout.connect(_break_up.bind(body))
 	if patch != null:
 		patch.stump_out(self)
+
+
+## run 135: a torn-earth scar where the root ball ripped out; it swells open, then settles and fades.
+func _crater_scar(host: Node, r: float) -> void:
+	var disc := Art.cylinder(r, r, 0.02, Color(0.17, 0.1, 0.05, 1.0), 14)
+	host.add_child(disc)
+	disc.global_position = global_position + Vector3(0, 0.02, 0)
+	disc.scale = Vector3(0.2, 1.0, 0.2)
+	var tw := disc.create_tween()
+	tw.tween_property(disc, "scale", Vector3(1.0, 1.0, 1.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(TowRules.CRATER_LIFE)
+	tw.tween_property(disc, "scale", Vector3(0.7, 1.0, 0.7), 4.0)
+	tw.tween_callback(disc.queue_free)
 
 
 func _break_up(body: RigidBody3D) -> void:

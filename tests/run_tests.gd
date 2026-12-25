@@ -11367,6 +11367,7 @@ func test_goat_trunk() -> bool:
 
 
 func test_goat_stump() -> bool:
+	check(TowRules.crater_radius(0.8, 0) < TowRules.crater_radius(4.0, 5) and TowRules.crater_radius(99.0, 99) == 1.3 and TowRules.crater_radius(0.0, 0) >= 0.75, "crater scar: grows with fling and yanks, capped")
 	check(TowRules.stump_soil_puffs(0.1, false) == 0 and TowRules.stump_soil_puffs(3.0, false) > 0 and TowRules.stump_soil_puffs(3.0, true) > TowRules.stump_soil_puffs(3.0, false) and TowRules.stump_soil_puffs(99.0, true) == 12, "stump soil: none when idle, more on yanks, capped")
 	check(TowRules.goat_stump_tip(0) == 0 and TowRules.goat_stump_tip(2) == 11 and TowRules.goat_stump_tip(99) == TowRules.GOAT_STUMP_CAP, "stump tip: none without yanks, base plus per yank, capped")
 	check(StumpRules.goat_wear(1.0, true, true, 0.1) == StumpRules.GOAT_PULL_WEAR * 0.1, "a gentle take-up is only leaning")

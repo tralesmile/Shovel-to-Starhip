@@ -173,6 +173,12 @@ static func stump_soil_puffs(out_speed: float, yanked: bool) -> int:
 	return clampi(2 + int(out_speed * 1.2) + (4 if yanked else 0), 2, 12)
 
 
+## run 135: radius of the torn-earth scar left when a stump rips out (bigger for a hard-fought goat tow).
+const CRATER_LIFE := 25.0
+static func crater_radius(fling: float, yanks: int) -> float:
+	return clampf(0.75 + fling * 0.04 + yanks * 0.06, 0.75, 1.3)
+
+
 ## run 131: gamepad rumble (weak motor, strong motor) for a goat-tow yank of strength j, and its length in s.
 static func yank_rumble(j: float) -> Vector2:
 	if j <= 0.0:
