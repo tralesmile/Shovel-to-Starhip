@@ -559,8 +559,34 @@ func _crater_scar(host: Node, r: float) -> void:
 	var tw := disc.create_tween()
 	tw.tween_property(disc, "scale", Vector3(1.0, 1.0, 1.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(TowRules.CRATER_LIFE)
+	disc.set_meta("kick_cd", 0.0)
+	var kick := Timer.new()
+	kick.wait_time = 0.1
+	kick.timeout.connect(_crater_kick.bind(disc, r))
+	disc.add_child(kick)
+	kick.start()
 	tw.tween_property(disc, "scale", Vector3(0.7, 1.0, 0.7), 4.0)
 	tw.tween_callback(disc.queue_free)
+
+
+## run 136: the farmer (or goat) running through the scar scuffs soil up out of it.
+func _crater_kick(disc: Node3D, r: float) -> void:
+	if not is_instance_valid(disc) or not disc.is_inside_tree():
+		return
+	var cd := maxf(0.0, float(disc.get_meta("kick_cd", 0.0)) - 0.1)
+	disc.set_meta("kick_cd", cd)
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	if p == null:
+		return
+	var d := Vector2(p.global_position.x - disc.global_position.x, p.global_position.z - disc.global_position.z).length()
+	var spd := 0.0
+	if "velocity" in p:
+		spd = Vector2(p.velocity.x, p.velocity.z).length()
+	var n := TowRules.crater_kick(d, r * disc.scale.x, spd, cd)
+	if n > 0:
+		disc.set_meta("kick_cd", 0.25)
+		FX.burst(disc, p.global_position + Vector3(0, 0.1, 0), Color(0.26, 0.16, 0.09), n, 0.1, 2.5, -9.0, "box", 70.0)
+		Sfx.play_on(disc, "thud", 0.9)
 
 
 func _break_up(body: RigidBody3D) -> void:

@@ -179,6 +179,13 @@ static func crater_radius(fling: float, yanks: int) -> float:
 	return clampf(0.75 + fling * 0.04 + yanks * 0.06, 0.75, 1.3)
 
 
+## run 136: running through a fresh crater scar kicks soil. Returns puff count (0 = none), by distance from the scar centre.
+static func crater_kick(dist: float, r: float, speed: float, cooldown: float) -> int:
+	if cooldown > 0.0 or dist > r or speed < 1.0:
+		return 0
+	return clampi(2 + int(speed * 0.6), 2, 8)
+
+
 ## run 131: gamepad rumble (weak motor, strong motor) for a goat-tow yank of strength j, and its length in s.
 static func yank_rumble(j: float) -> Vector2:
 	if j <= 0.0:

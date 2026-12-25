@@ -151,3 +151,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 134 note) Goat strain bleat untested by hand: tow with the goat and yank hard; expect a lower bleat, not more than about once a second. Check it is not annoying.
 
 (Run 135 note) Crater scar untested by hand: pop a stump; expect a dark earth disc at the hole that fades after about 25 s. Check it does not z-fight with the ground.
+
+(Run 136 note) Crater soil kick untested by hand: sprint through a fresh stump crater; expect soil puffs and a thud, not spammy.
