@@ -42,6 +42,19 @@ static func nudge(rel: Vector2, vel: Vector2) -> float:
 	return clampf(rel.x * vel.y - rel.y * vel.x, -1.0, 1.0) * -1.6 * (vel.length() / 8.0)
 
 
+## Pure (tested): kick for one [E] spin. A fresh spin picks a random side (`coin` 0..1); a spin
+## while it is still turning pushes the SAME way and adds more, so quick taps wind it up.
+static func spin_kick(cur: float, coin: float) -> float:
+	if absf(cur) > 2.0:
+		return signf(cur) * SPIN_KICK * 0.7
+	return SPIN_KICK * (1.0 if coin < 0.5 else -1.0)
+
+
+## Pure (tested): creak pitch rises with how fast it is whirling.
+static func creak_pitch(spd: float) -> float:
+	return clampf(1.4 + absf(spd) * 0.06, 1.4, 2.4)
+
+
 ## Pure (tested): the line [E] reads out.
 static func report(wind: Vector2, tomorrow: String) -> String:
 	var sky := "a clear day"
@@ -102,8 +115,11 @@ func get_prompt(_game: GameState) -> String:
 
 
 func interact(game: GameState) -> void:
-	speed = clampf(speed + SPIN_KICK * (1.0 if randf() < 0.5 else -1.0), -MAX_SPEED, MAX_SPEED)
-	Sfx.play_on(self, "creak", 1.6)
+	speed = clampf(speed + spin_kick(speed, randf()), -MAX_SPEED, MAX_SPEED)
+	Sfx.play_on(self, "creak", creak_pitch(speed))
+	if absf(speed) > MAX_SPEED * 0.9:
+		game.say("WHIRL! The rooster is a blur.")
+		return
 	game.say(report(Wind.dir_for(game.day), Weather.for_day(game.day + 1)))
 
 
