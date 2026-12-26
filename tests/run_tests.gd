@@ -11367,6 +11367,8 @@ func test_goat_trunk() -> bool:
 
 
 func test_goat_stump() -> bool:
+	var clods := TowRules.crater_clods(1.0, 9, 5)
+	check(clods.size() == 9 and clods.all(func(c): return Vector2(c.x, c.y).length() >= 0.99 and Vector2(c.x, c.y).length() <= 1.26 and c.z >= 0.08 and c.z <= 0.2) and clods == TowRules.crater_clods(1.0, 9, 5), "crater clods: ragged ring just outside the rim, repeatable")
 	check(TowRules.crater_radius(0.8, 0) < TowRules.crater_radius(4.0, 5) and TowRules.crater_radius(99.0, 99) == 1.3 and TowRules.crater_radius(0.0, 0) >= 0.75, "crater scar: grows with fling and yanks, capped")
 	check(TowRules.crater_kick(0.5, 1.0, 5.0, 0.0) > 0 and TowRules.crater_kick(2.0, 1.0, 5.0, 0.0) == 0 and TowRules.crater_kick(0.5, 1.0, 0.2, 0.0) == 0 and TowRules.crater_kick(0.5, 1.0, 5.0, 0.2) == 0 and TowRules.crater_kick(0.0, 1.0, 99.0, 0.0) == 8, "crater kick: only when running inside, off cooldown, capped")
 	check(TowRules.stump_soil_puffs(0.1, false) == 0 and TowRules.stump_soil_puffs(3.0, false) > 0 and TowRules.stump_soil_puffs(3.0, true) > TowRules.stump_soil_puffs(3.0, false) and TowRules.stump_soil_puffs(99.0, true) == 12, "stump soil: none when idle, more on yanks, capped")

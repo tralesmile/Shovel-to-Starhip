@@ -560,6 +560,21 @@ func _crater_scar(host: Node, r: float) -> void:
 	tw.tween_property(disc, "scale", Vector3(1.0, 1.0, 1.0), 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(TowRules.CRATER_LIFE)
 	disc.set_meta("kick_cd", 0.0)
+	# run 137: a ragged rim of thrown clods, and a pink worm that wriggles out and burrows away.
+	for c in TowRules.crater_clods(r, 9, int(global_position.x * 31.0 + global_position.z * 17.0)):
+		var clod := Art.box(Vector3(c.z * 1.6, c.z, c.z * 1.3), Color(0.22, 0.13, 0.07))
+		disc.add_child(clod)
+		clod.position = Vector3(c.x, c.z * 0.4, c.y)
+		clod.rotation = Vector3(randf() * 0.6, randf() * TAU, randf() * 0.6)
+	var worm := Art.cylinder(0.025, 0.025, 0.28, Color(0.86, 0.5, 0.52), 6)
+	disc.add_child(worm)
+	worm.position = Vector3(0.0, 0.05, 0.0)
+	worm.rotation.z = 1.2
+	var wt := worm.create_tween()
+	wt.tween_property(worm, "position", Vector3(r * 0.9, 0.05, r * 0.4), 2.5).set_delay(0.8)
+	wt.parallel().tween_property(worm, "rotation:y", 0.9, 2.5).set_delay(0.8)
+	wt.tween_property(worm, "position:y", -0.3, 0.4)
+	wt.tween_callback(worm.queue_free)
 	var kick := Timer.new()
 	kick.wait_time = 0.1
 	kick.timeout.connect(_crater_kick.bind(disc, r))

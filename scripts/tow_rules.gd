@@ -186,6 +186,18 @@ static func crater_kick(dist: float, r: float, speed: float, cooldown: float) ->
 	return clampi(2 + int(speed * 0.6), 2, 8)
 
 
+## run 137: dirt clods thrown up around a crater rim. Returns n (x, z, size) triples on a ragged ring just outside radius r.
+static func crater_clods(r: float, n: int, seed_v: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var out: Array = []
+	for i in n:
+		var a := TAU * (float(i) + rng.randf_range(-0.3, 0.3)) / float(maxi(n, 1))
+		var d := r * rng.randf_range(1.0, 1.25)
+		out.append(Vector3(cos(a) * d, sin(a) * d, rng.randf_range(0.08, 0.2)))
+	return out
+
+
 ## run 131: gamepad rumble (weak motor, strong motor) for a goat-tow yank of strength j, and its length in s.
 static func yank_rumble(j: float) -> Vector2:
 	if j <= 0.0:
