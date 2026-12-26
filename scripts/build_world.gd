@@ -49,11 +49,12 @@ const PIECES := {
 	"show_jump": {"name": "Show Jump", "size": Vector3(2.55, 1.9, 0.5), "color": Color(0.96, 0.94, 0.88), "style": "showjump"},
 	"bird_table": {"name": "Robin's Bird Table", "size": Vector3(0.6, 1.45, 0.6), "color": Color(0.55, 0.4, 0.24), "style": "birdtable"},
 	"bragging_board": {"name": "Gran's Bragging Board", "size": Vector3(1.8, 1.7, 0.3), "color": Color(0.5, 0.32, 0.18), "style": "trophy"},
+	"weathervane": {"name": "Gran's Weathervane", "size": Vector3(0.5, 2.15, 0.5), "color": Color(0.62, 0.66, 0.72), "style": "weathervane"},
 	"garden_torch": {"name": "Garden Torch", "size": Vector3(0.3, 1.45, 0.3), "color": Color(0.45, 0.3, 0.17), "style": "torch"},
 	"zip_tall": {"name": "Zip Post (tall)", "size": Vector3(0.34, 4.8, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 	"zip_short": {"name": "Zip Post (short)", "size": Vector3(0.34, 2.7, 0.34), "color": Color(0.58, 0.4, 0.24), "style": "zippost"},
 }
-const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "hearth_rug", "cat_bowl", "compost_bin", "woodpile", "worm_fiddle", "bird_table", "show_jump", "garden_torch", "kicker_ramp", "zip_tall", "zip_short"]
+const PIECE_ORDER := ["fence_panel", "stone_wall", "wood_floor", "wood_wall", "wood_door", "wood_roof", "wood_table", "wood_chair", "wood_bed", "lantern", "storage_chest", "campfire", "hearth", "chimney", "furnace", "anvil", "invention_bench", "hay_bale", "firefly_jar", "sprinkler", "wood_window", "wood_stairs", "crystal_lamp", "scarecrow", "pen_gate", "nest_box", "bait_pile", "spring_cap", "glow_lamp", "rain_barrel", "crystal_chime", "bragging_board", "hearth_rug", "cat_bowl", "compost_bin", "woodpile", "worm_fiddle", "bird_table", "show_jump", "garden_torch", "weathervane", "kicker_ramp", "zip_tall", "zip_short"]
 
 var pieces := {}   ## cell key -> BuildPiece
 var piece_id := "fence_panel"
@@ -121,7 +122,7 @@ static func default_level(id: String) -> int:
 
 ## Pure (tested): furniture lives in its own key space (one per cell, stands on floors).
 static func is_furniture(id: String) -> bool:
-	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker", "hearth", "rug", "catbowl", "compostbin", "wormfiddle", "birdtable", "torch"]
+	return PIECES.has(id) and PIECES[id]["style"] in ["table", "chair", "lantern", "bed", "campfire", "chest", "furnace", "anvil", "invention", "bale", "firejar", "sprinkler", "crystallamp", "scarecrow", "nest", "bait", "springcap", "glowlamp", "rainbarrel", "zippost", "chime", "trophy", "kicker", "hearth", "rug", "catbowl", "compostbin", "wormfiddle", "birdtable", "torch", "weathervane"]
 
 
 ## Pure (tested): height above the ground a piece sits at (roofs rest on top of 2.2m walls).
@@ -270,7 +271,7 @@ func _rebuild_ghost(shape: Array = [0, 1, true, true]) -> void:
 		box.position.y = sz.y * 0.5
 		model.add_child(box)
 	for n in model.get_children():
-		if n is GateLeaf or n is NestSpot or n is BaitSpot or n is RainBarrelSpot or n is CatBowlSpot or n is CompostBinSpot or n is WormFiddleSpot or n is WoodpileSpot or n is BirdTableSpot or n is HurdleSpot:
+		if n is GateLeaf or n is NestSpot or n is BaitSpot or n is RainBarrelSpot or n is CatBowlSpot or n is CompostBinSpot or n is WormFiddleSpot or n is WoodpileSpot or n is BirdTableSpot or n is HurdleSpot or n is WeathervaneSpot:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
 			n.remove_from_group("interactable")
 			n.remove_from_group("nest")

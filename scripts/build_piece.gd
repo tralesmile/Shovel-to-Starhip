@@ -280,6 +280,10 @@ func _ready() -> void:
 		var torch := TorchSpot.new()
 		torch.interact_radius = 1.5
 		add_child(torch)
+	elif def["style"] == "weathervane":
+		var vane := WeathervaneSpot.new()
+		vane.interact_radius = 1.6
+		add_child(vane)
 	elif def["style"] == "nest":
 		var nest := NestSpot.new()
 		nest.interact_radius = 1.4

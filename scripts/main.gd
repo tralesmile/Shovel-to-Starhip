@@ -282,6 +282,9 @@ func _ready() -> void:
 		_playtest_watercart()
 	if OS.get_cmdline_user_args().has("--woodpile"):
 		_playtest_woodpile()
+	if OS.get_cmdline_user_args().has("--weathervane"):
+		Game.add_item("weathervane", 2)
+		Game.say("Playtest: build the Weathervane, sprint past it, press [E] to spin it.")
 	if OS.get_cmdline_user_args().has("--torch"):
 		Game.time_of_day = 0.9
 		Game.add_item("garden_torch", 4)

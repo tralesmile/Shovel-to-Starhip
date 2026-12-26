@@ -16,7 +16,7 @@ func _run() -> void:
 		"test_economy", "test_sell_all", "test_farm_cycle", "test_dry_crop_does_not_grow",
 		"test_no_seeds", "test_tree_chop_and_regrow", "test_mining", "test_feel_and_grading", "test_shop_station", "test_clock_text",
 		"test_save_roundtrip", "test_door_enter_exit", "test_npc_schedule", "test_npc_routine_movement",
-		"test_lockpick", "test_loot_container", "test_carry_limit", "test_witness_cone", "test_witness_meter", "test_heat", "test_fence_reputation", "test_police", "test_car", "test_fishing", "test_delivery", "test_crops", "test_traffic", "test_police_car", "test_audio_settings", "test_sfx", "test_steps", "test_settings_menu", "test_tutorial", "test_gamepad", "test_engine_sfx", "test_music", "test_music_fade", "test_main_menu", "test_input_prompts", "test_closet", "test_fence_cap", "test_shop_rep", "test_npc_barks", "test_crafting", "test_book_rules", "test_book_screen", "test_craft_show", "test_tree_notch", "test_sign_declutter", "test_jump_step", "test_stamina", "test_pickaxe_upgrade", "test_axe_combo", "test_build_mode", "test_carry_weight", "test_props_furniture", "test_hunting", "test_drop_items", "test_campfire_taming", "test_riding", "test_car_parts", "test_timber_chest", "test_gem_pickaxe_cracks", "test_story", "test_furnace", "test_bellows", "test_flames", "test_garden_torch", "test_anvil", "test_invention", "test_glider_chips", "test_slingshot_weather", "test_lightning_vacuum", "test_mine", "test_rock_mesh", "test_sweet_spot", "test_rock_breaking", "test_crystal_lamp", "test_boom_turnip", "test_meadow", "test_momentum_bounce", "test_felled_trunk", "test_bugs", "test_fish_fight", "test_pond_life", "test_fish_log_and_models", "test_car_physics", "test_car_damage_parts", "test_street_props", "test_harvest_regrow_compost", "test_crop_models", "test_giant_crops", "test_sprinkler",
+		"test_lockpick", "test_loot_container", "test_carry_limit", "test_witness_cone", "test_witness_meter", "test_heat", "test_fence_reputation", "test_police", "test_car", "test_fishing", "test_delivery", "test_crops", "test_traffic", "test_police_car", "test_audio_settings", "test_sfx", "test_steps", "test_settings_menu", "test_tutorial", "test_gamepad", "test_engine_sfx", "test_music", "test_music_fade", "test_main_menu", "test_input_prompts", "test_closet", "test_fence_cap", "test_shop_rep", "test_npc_barks", "test_crafting", "test_book_rules", "test_book_screen", "test_craft_show", "test_tree_notch", "test_sign_declutter", "test_jump_step", "test_stamina", "test_pickaxe_upgrade", "test_axe_combo", "test_build_mode", "test_carry_weight", "test_props_furniture", "test_hunting", "test_drop_items", "test_campfire_taming", "test_riding", "test_car_parts", "test_timber_chest", "test_gem_pickaxe_cracks", "test_story", "test_furnace", "test_bellows", "test_flames", "test_garden_torch", "test_weathervane", "test_anvil", "test_invention", "test_glider_chips", "test_slingshot_weather", "test_lightning_vacuum", "test_mine", "test_rock_mesh", "test_sweet_spot", "test_rock_breaking", "test_crystal_lamp", "test_boom_turnip", "test_meadow", "test_momentum_bounce", "test_felled_trunk", "test_bugs", "test_fish_fight", "test_pond_life", "test_fish_log_and_models", "test_car_physics", "test_car_damage_parts", "test_street_props", "test_harvest_regrow_compost", "test_crop_models", "test_giant_crops", "test_sprinkler",
 		"test_stealth_gaze", "test_stealth_marker_and_hearing", "test_vision_cone_clip", "test_velvet_picks", "test_abandon_lock", "test_decoy_logic", "test_npc_distraction", "test_lock_meter", "test_heist_art", "test_door_swing", "test_room_dressing",
 		"test_edge_snapping", "test_support_and_collapse", "test_roof_shapes", "test_build_aim", "test_door_cutaway_comfort", "test_build_models",
 		"test_pet_friendship", "test_animal_rig", "test_chicken_flight_and_jobs_logic", "test_goat_ram", "test_mount_steer", "test_pet_gear_and_save",
@@ -11694,4 +11694,37 @@ func test_star_lamps() -> bool:
 	car._aim_eye_shine()
 	check(AnimalRig.shine_material().get_shader_parameter("lamp_on") == 0.0, "no eyeshine by day")
 	car.queue_free()
+	return true
+
+
+func test_weathervane() -> bool:
+	var t := WeathervaneSpot.target_angle(Vector2(0, -1), 0.0)
+	check(absf(absf(t) - PI) < 0.01, "wind blowing north: the rooster looks south, into it")
+	var a := 0.0
+	var v := 0.0
+	var peak := 0.0
+	for i in 600:
+		var r := WeathervaneSpot.step(a, v, 1.0, 1.0 / 60.0)
+		a = r[0]
+		v = r[1]
+		peak = maxf(peak, a)
+	check(peak > 1.02 and absf(a - 1.0) < 0.03, "it overshoots then settles on the wind")
+	var s := WeathervaneSpot.step(3.0, 0.0, -3.0, 0.1)
+	check(float(s[1]) > 0.0, "it turns the short way round past +-PI")
+	check(WeathervaneSpot.nudge(Vector2(1, 0), Vector2(0, 8)) != 0.0 and WeathervaneSpot.nudge(Vector2(5, 0), Vector2(0, 8)) == 0.0 and WeathervaneSpot.nudge(Vector2(1, 0), Vector2(0, 1)) == 0.0, "only a close sprint nudges it")
+	check(WeathervaneSpot.report(Vector2(0, -1), Weather.STORM).contains("STORM") and WeathervaneSpot.report(Vector2(0, -1), Weather.CLEAR).contains("north"), "it reads the wind and the sky")
+	var gs: GameState = root.get_node("Game")
+	var world := BuildWorld.new()
+	root.add_child(world)
+	var before := gs.built.duplicate(true)
+	gs.add_item("weathervane", 1)
+	check(world.place("weathervane", Vector3(40, 0, 44), 0, gs), "the vane can be planted")
+	var found := false
+	for piece in world.pieces.values():
+		for c in piece.get_children():
+			if c is WeathervaneSpot:
+				found = true
+	check(found, "a placed vane has its spot")
+	gs.built = before
+	world.queue_free()
 	return true

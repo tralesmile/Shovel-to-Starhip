@@ -1,0 +1,134 @@
+class_name WeathervaneSpot
+extends Interactable
+## Gran's Weathervane: a tin rooster on a post that swings to face the wind on a springy,
+## overshooting pivot. Gusts shove it about, sprinting past nudges it, [E] gives it a spin and
+## reads you the wind and tomorrow's sky.
+
+const STIFFNESS := 9.0      ## pull towards the wind
+const DAMPING := 1.6        ## low on purpose: it should overshoot and settle
+const SPIN_KICK := 11.0     ## rad/s from a spin
+const MAX_SPEED := 14.0
+const TOP_Y := 1.75
+
+var angle := 0.0            ## current heading (rad about Y)
+var speed := 0.0
+var _t := 0.0
+var _squeak_t := 0.0
+var _arm: Node3D
+var _cup_spin := 0.0
+var _cups: Node3D
+
+
+## Pure (tested): heading the rooster wants. It faces INTO the wind, so it looks where the wind
+## comes from; `gust` (-1..1) wobbles it a little.
+static func target_angle(wind: Vector2, gust: float) -> float:
+	if wind.length() < 0.01:
+		return 0.0
+	return atan2(wind.x, wind.y) + gust * 0.35
+
+
+## Pure (tested): one spring step; returns [angle, speed]. Angle takes the short way round.
+static func step(a: float, v: float, target: float, delta: float) -> Array:
+	var err := wrapf(target - a, -PI, PI)
+	v += (err * STIFFNESS - v * DAMPING) * delta
+	v = clampf(v, -MAX_SPEED, MAX_SPEED)
+	return [wrapf(a + v * delta, -PI, PI), v]
+
+
+## Pure (tested): shove from something passing at `rel` (vector from vane to it) with `vel`.
+static func nudge(rel: Vector2, vel: Vector2) -> float:
+	if rel.length() > 2.2 or vel.length() < 3.0:
+		return 0.0
+	return clampf(rel.x * vel.y - rel.y * vel.x, -1.0, 1.0) * -1.6 * (vel.length() / 8.0)
+
+
+## Pure (tested): the line [E] reads out.
+static func report(wind: Vector2, tomorrow: String) -> String:
+	var sky := "a clear day"
+	if tomorrow == Weather.STORM:
+		sky = "a STORM. Tie down the goat"
+	elif tomorrow == Weather.RAIN:
+		sky = "rain. The crops will drink for free"
+	return "Wind blows to the %s. Tomorrow: %s." % [Wind.compass(wind), sky]
+
+
+func _ready() -> void:
+	var tin := Color(0.62, 0.66, 0.72)
+	var post := Art.box(Vector3(0.08, TOP_Y, 0.08), Color(0.4, 0.29, 0.18))
+	post.position.y = TOP_Y * 0.5
+	add_child(post)
+	for i in 4:
+		var rod := Art.box(Vector3(0.5, 0.025, 0.025), Color(0.3, 0.32, 0.36))
+		rod.position.y = TOP_Y - 0.4
+		rod.rotation.y = i * PI * 0.25
+		add_child(rod)
+	_arm = Node3D.new()
+	_arm.position.y = TOP_Y
+	add_child(_arm)
+	var shaft := Art.box(Vector3(0.04, 0.04, 0.7), tin.darkened(0.2))
+	_arm.add_child(shaft)
+	var body := Art.sphere(0.13, Color(0.85, 0.28, 0.2), 5, 8)
+	body.scale = Vector3(0.7, 0.85, 1.35)
+	body.position = Vector3(0, 0.14, -0.1)
+	_arm.add_child(body)
+	var head := Art.sphere(0.07, Color(0.85, 0.28, 0.2), 5, 8)
+	head.position = Vector3(0, 0.3, -0.24)
+	_arm.add_child(head)
+	var beak := Art.box(Vector3(0.025, 0.025, 0.09), Color(0.95, 0.75, 0.2))
+	beak.position = Vector3(0, 0.29, -0.33)
+	_arm.add_child(beak)
+	var comb := Art.box(Vector3(0.02, 0.06, 0.07), Color(0.95, 0.15, 0.12))
+	comb.position = Vector3(0, 0.38, -0.24)
+	_arm.add_child(comb)
+	var tail := Art.box(Vector3(0.025, 0.3, 0.2), tin)
+	tail.position = Vector3(0, 0.2, 0.3)
+	tail.rotation.x = -0.4
+	_arm.add_child(tail)
+	var arrow := Art.box(Vector3(0.03, 0.12, 0.12), tin)
+	arrow.position = Vector3(0, 0, 0.38)
+	_arm.add_child(arrow)
+	_cups = Node3D.new()
+	_cups.position.y = TOP_Y - 0.4
+	add_child(_cups)
+	for i in 3:
+		var cup := Art.sphere(0.06, Color(0.9, 0.82, 0.45), 4, 6)
+		var a := i * TAU / 3.0
+		cup.position = Vector3(cos(a) * 0.26, 0.0, sin(a) * 0.26)
+		_cups.add_child(cup)
+
+
+func get_prompt(_game: GameState) -> String:
+	return "[E] Spin the weathervane"
+
+
+func interact(game: GameState) -> void:
+	speed = clampf(speed + SPIN_KICK * (1.0 if randf() < 0.5 else -1.0), -MAX_SPEED, MAX_SPEED)
+	Sfx.play_on(self, "creak", 1.6)
+	game.say(report(Wind.dir_for(game.day), Weather.for_day(game.day + 1)))
+
+
+func _process(delta: float) -> void:
+	var g := get_node_or_null("/root/Game") as GameState
+	if g == null:
+		return
+	_t += delta
+	var wind := Wind.dir_for(g.day)
+	var gust := sin(_t * 0.7 + position.x) * sin(_t * 1.9 + position.z * 0.5)
+	if Weather.is_wet(g.weather()):
+		gust *= 2.2
+	var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if pl != null:
+		var rel := Vector2(pl.global_position.x - global_position.x, pl.global_position.z - global_position.z)
+		speed += nudge(rel, Vector2(pl.velocity.x, pl.velocity.z)) * delta * 20.0
+	var before := speed
+	var r := step(angle, speed, target_angle(wind, gust), delta)
+	angle = r[0]
+	speed = r[1]
+	_arm.rotation.y = angle
+	_arm.rotation.z = clampf(speed * 0.012, -0.12, 0.12)
+	_cup_spin += delta * (2.0 + 5.0 * (1.0 + gust) + absf(speed))
+	_cups.rotation.y = _cup_spin
+	_squeak_t -= delta
+	if absf(speed) > 6.0 and absf(before) <= 6.0 and _squeak_t <= 0.0:
+		_squeak_t = 0.8
+		Sfx.play_on(self, "creak", randf_range(1.7, 2.1))

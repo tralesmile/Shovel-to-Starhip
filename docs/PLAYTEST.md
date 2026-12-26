@@ -155,3 +155,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 136 note) Crater soil kick untested by hand: sprint through a fresh stump crater; expect soil puffs and a thud, not spammy.
 
 (Run 137 note) Crater rim and worm untested by hand: pop a stump; expect clods round the hole and a worm crawling off after ~1 s. Check clods do not float.
+
+(Run 138 note) Weathervane untested by hand: place it, sprint past (should swing), [E] to spin and read tomorrow's weather. Check the rooster faces into the wind and the tail points downwind.

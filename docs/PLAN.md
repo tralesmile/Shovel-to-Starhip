@@ -81,6 +81,8 @@ Goal: make the sandbox feel like the best of the genre (Stardew Valley, Core Kee
 - [x] GOAT-TOWED BOULDERS DONE run 117 (feel + gathering): ridden goat + Tow Chain, [E] on a boulder within 7 m chains it to her tail; she slows to 58% while it hauls, take-up yanks stall her, hook pings off at 70% of a car's stretch; [E] unhooks, dismount frees. Next: goat-towed trunks, stuck cow.
 - [x] LANTERN FESTIVAL DONE v1 run 118 (graphics + feel): every 7th day from dusk the village releases lanterns from the green by the gate (lantern_festival.gd, shared paper shader, capped at 28); your own wish lantern lasts double that night. Next: goat-towed trunks, festival food stall.
 
+- [x] WEATHERVANE DONE run 138 (make + feel + graphics): Gran's Weathervane build piece, spring-swung rooster, [E] reads wind and tomorrow's sky.
+
 ### Run 110 (no web search; Thursday)
 - [x] APPLIED run 110 (feel + make + graphics, run 97 backlog): FURNACE BELLOWS. Every Stone Furnace has sprung leather bellows on its left; [E] pumps while something is smelting, a pump on a full refill adds far more heat than mashing, heat smelts up to 2.5x faster, the mouth goes white and a white-hot ingot shoots out in sparks.
 - [x] ANVIL RING DONE run 123: strike the anvil on a 0.9 s beat (PERFECT +-0.12 s, GOOD +-0.3 s); on-beat blows throw big sparks, shake and RING!; every blow after the opener on the beat = Gran's Mark (1 copper ingot back).
