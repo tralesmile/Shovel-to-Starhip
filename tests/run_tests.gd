@@ -11714,6 +11714,8 @@ func test_weathervane() -> bool:
 	check(WeathervaneSpot.spin_kick(0.0, 0.1) > 0.0 and WeathervaneSpot.spin_kick(0.0, 0.9) < 0.0, "fresh spin picks a side")
 	check(WeathervaneSpot.spin_kick(5.0, 0.9) > 0.0 and WeathervaneSpot.spin_kick(-5.0, 0.1) < 0.0, "tap while turning winds it up the same way")
 	check(WeathervaneSpot.creak_pitch(14.0) > WeathervaneSpot.creak_pitch(0.0), "faster whirl, higher creak")
+	check(WeathervaneSpot.blur_amount(1.0) == 0.0 and WeathervaneSpot.blur_amount(14.0) == 1.0, "blur only when whirling")
+	check(WeathervaneSpot.drip_interval(false, 5.0) == 0.0 and WeathervaneSpot.drip_interval(true, 0.0) > WeathervaneSpot.drip_interval(true, 10.0), "drips only in rain, faster when spinning")
 	check(WeathervaneSpot.nudge(Vector2(1, 0), Vector2(0, 8)) != 0.0 and WeathervaneSpot.nudge(Vector2(5, 0), Vector2(0, 8)) == 0.0 and WeathervaneSpot.nudge(Vector2(1, 0), Vector2(0, 1)) == 0.0, "only a close sprint nudges it")
 	check(WeathervaneSpot.report(Vector2(0, -1), Weather.STORM).contains("STORM") and WeathervaneSpot.report(Vector2(0, -1), Weather.CLEAR).contains("north"), "it reads the wind and the sky")
 	var gs: GameState = root.get_node("Game")

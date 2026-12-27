@@ -17,6 +17,8 @@ var _squeak_t := 0.0
 var _arm: Node3D
 var _cup_spin := 0.0
 var _cups: Node3D
+var _ghosts: Array = []     ## two fading copies of the rooster trailing behind a fast spin
+var _drip_t := 0.0
 
 
 ## Pure (tested): heading the rooster wants. It faces INTO the wind, so it looks where the wind
@@ -53,6 +55,18 @@ static func spin_kick(cur: float, coin: float) -> float:
 ## Pure (tested): creak pitch rises with how fast it is whirling.
 static func creak_pitch(spd: float) -> float:
 	return clampf(1.4 + absf(spd) * 0.06, 1.4, 2.4)
+
+
+## Pure (tested): how visible the blur ghosts are (0..1); none below a lazy swing.
+static func blur_amount(spd: float) -> float:
+	return clampf((absf(spd) - 3.0) / 8.0, 0.0, 1.0)
+
+
+## Pure (tested): seconds between rain drips off the tail; 0 means none (dry weather).
+static func drip_interval(wet: bool, spd: float) -> float:
+	if not wet:
+		return 0.0
+	return clampf(0.9 - absf(spd) * 0.06, 0.25, 0.9)
 
 
 ## Pure (tested): the line [E] reads out.
@@ -100,6 +114,13 @@ func _ready() -> void:
 	var arrow := Art.box(Vector3(0.03, 0.12, 0.12), tin)
 	arrow.position = Vector3(0, 0, 0.38)
 	_arm.add_child(arrow)
+	for gi in 2:
+		var gh := _arm.duplicate() as Node3D
+		add_child(gh)
+		gh.visible = false
+		for m in gh.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).transparency = 0.55 + gi * 0.25
+		_ghosts.append(gh)
 	_cups = Node3D.new()
 	_cups.position.y = TOP_Y - 0.4
 	add_child(_cups)
@@ -142,9 +163,35 @@ func _process(delta: float) -> void:
 	speed = r[1]
 	_arm.rotation.y = angle
 	_arm.rotation.z = clampf(speed * 0.012, -0.12, 0.12)
+	var blur := blur_amount(speed)
+	for gi in _ghosts.size():
+		var gh := _ghosts[gi] as Node3D
+		gh.visible = blur > 0.0
+		gh.position.y = TOP_Y
+		gh.rotation.y = angle - signf(speed) * 0.07 * (gi + 1) * (0.4 + blur)
+		gh.rotation.z = _arm.rotation.z
+	var wet := Weather.is_wet(g.weather())
+	var every := drip_interval(wet, speed)
+	if every > 0.0:
+		_drip_t -= delta
+		if _drip_t <= 0.0:
+			_drip_t = every * randf_range(0.8, 1.3)
+			_drip()
 	_cup_spin += delta * (2.0 + 5.0 * (1.0 + gust) + absf(speed))
 	_cups.rotation.y = _cup_spin
 	_squeak_t -= delta
 	if absf(speed) > 6.0 and absf(before) <= 6.0 and _squeak_t <= 0.0:
 		_squeak_t = 0.8
 		Sfx.play_on(self, "creak", randf_range(1.7, 2.1))
+
+
+func _drip() -> void:
+	## A bead of rain gathers on the tail and falls to the ground.
+	var tip := _arm.to_global(Vector3(0, 0.05, 0.4))
+	var d := Art.sphere(0.018, Color(0.7, 0.85, 1.0), 4, 6)
+	d.top_level = true
+	add_child(d)
+	d.global_position = tip
+	var tw := d.create_tween()
+	tw.tween_property(d, "global_position:y", global_position.y + 0.02, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(d.queue_free)

@@ -157,3 +157,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 137 note) Crater rim and worm untested by hand: pop a stump; expect clods round the hole and a worm crawling off after ~1 s. Check clods do not float.
 
 (Run 138 note) Weathervane untested by hand: place it, sprint past (should swing), [E] to spin and read tomorrow's weather. Check the rooster faces into the wind and the tail points downwind.
+
+(Run 140 note) Vane blur and rain drips untested by hand: spin the rooster fast, expect two faint trailing ghosts; in rain expect small drops falling off the tail.
