@@ -161,3 +161,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 140 note) Vane blur and rain drips untested by hand: spin the rooster fast, expect two faint trailing ghosts; in rain expect small drops falling off the tail.
 
 (Run 141 note) Magnet suck-in untested by hand: walk near dropped items; expect a slow start then a quick snap into you. Check it does not feel too slow at the edge.
+
+(Run 142 note) Vane sun glint untested by hand: spin the vane in daylight, expect a brief white sparkle on the tail when it faces the sun, none in rain/night. Check it is not too big.

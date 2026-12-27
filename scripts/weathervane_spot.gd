@@ -19,6 +19,9 @@ var _cup_spin := 0.0
 var _cups: Node3D
 var _ghosts: Array = []     ## two fading copies of the rooster trailing behind a fast spin
 var _drip_t := 0.0
+var _glint: MeshInstance3D
+var _sun: DirectionalLight3D
+var glint_now := 0.0
 
 
 ## Pure (tested): heading the rooster wants. It faces INTO the wind, so it looks where the wind
@@ -60,6 +63,22 @@ static func creak_pitch(spd: float) -> float:
 ## Pure (tested): how visible the blur ghosts are (0..1); none below a lazy swing.
 static func blur_amount(spd: float) -> float:
 	return clampf((absf(spd) - 3.0) / 8.0, 0.0, 1.0)
+
+
+## Pure (tested): 0..1 flash off the flat tin tail. The plate faces sideways from the rooster
+## (local X), so it throws a flash when that face points at the sun (`sun` = ground-plane
+## direction towards the sun, either side counts). Needs daylight and no rain.
+static func glint_amount(a: float, sun: Vector2, daylight: float, wet: bool) -> float:
+	if wet or daylight <= 0.05 or sun.length() < 0.01:
+		return 0.0
+	var n := Vector2(cos(a), -sin(a))
+	var d := absf(n.dot(sun.normalized()))
+	return clampf((d - 0.9) / 0.1, 0.0, 1.0) * clampf(daylight, 0.0, 1.0)
+
+
+## Pure (tested): the "ping" sound pitch/volume gate: only on the rising edge of a bright flash.
+static func glint_ping(prev: float, cur: float) -> bool:
+	return prev < 0.6 and cur >= 0.6
 
 
 ## Pure (tested): seconds between rain drips off the tail; 0 means none (dry weather).
@@ -121,6 +140,22 @@ func _ready() -> void:
 		for m in gh.find_children("*", "MeshInstance3D", true, false):
 			(m as MeshInstance3D).transparency = 0.55 + gi * 0.25
 		_ghosts.append(gh)
+	_glint = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.9, 0.9)
+	_glint.mesh = q
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	gm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	gm.albedo_texture = _star_tex()
+	gm.albedo_color = Color(1, 0.97, 0.85)
+	_glint.material_override = gm
+	_glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glint.position = Vector3(0, 0.2, 0.3)
+	_glint.visible = false
+	_arm.add_child(_glint)
 	_cups = Node3D.new()
 	_cups.position.y = TOP_Y - 0.4
 	add_child(_cups)
@@ -129,6 +164,27 @@ func _ready() -> void:
 		var a := i * TAU / 3.0
 		cup.position = Vector3(cos(a) * 0.26, 0.0, sin(a) * 0.26)
 		_cups.add_child(cup)
+
+
+## A little 4-point sparkle drawn in code (no asset): bright core, thin cross rays.
+static func _star_tex() -> ImageTexture:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var dx := (x + 0.5) / n * 2.0 - 1.0
+			var dy := (y + 0.5) / n * 2.0 - 1.0
+			var core := exp(-(dx * dx + dy * dy) * 18.0)
+			var ray := exp(-absf(dx) * 22.0) * exp(-absf(dy) * 2.2) + exp(-absf(dy) * 22.0) * exp(-absf(dx) * 2.2)
+			var v := clampf(core + ray * 0.8, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, v))
+	return ImageTexture.create_from_image(img)
+
+
+func _find_sun() -> void:
+	var l := get_tree().root.find_children("*", "DirectionalLight3D", true, false)
+	if not l.is_empty():
+		_sun = l[0] as DirectionalLight3D
 
 
 func get_prompt(_game: GameState) -> String:
@@ -179,6 +235,17 @@ func _process(delta: float) -> void:
 			_drip()
 	_cup_spin += delta * (2.0 + 5.0 * (1.0 + gust) + absf(speed))
 	_cups.rotation.y = _cup_spin
+	if _sun == null or not is_instance_valid(_sun):
+		_find_sun()
+	if _sun != null:
+		var to_sun := _sun.global_transform.basis.z
+		var gl := glint_amount(angle, Vector2(to_sun.x, to_sun.z), g.sun_amount(), Weather.is_wet(g.weather()))
+		if glint_ping(glint_now, gl):
+			Sfx.play_on(self, "blip", 2.2)
+		glint_now = gl
+		_glint.visible = gl > 0.02
+		_glint.scale = Vector3.ONE * (0.4 + gl * 0.9)
+		(_glint.material_override as StandardMaterial3D).albedo_color.a = gl
 	_squeak_t -= delta
 	if absf(speed) > 6.0 and absf(before) <= 6.0 and _squeak_t <= 0.0:
 		_squeak_t = 0.8
