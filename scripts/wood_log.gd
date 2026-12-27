@@ -36,6 +36,13 @@ static func state_for(dist: float, age_s: float, magnet_range: float = MAGNET_RA
 	return "idle"
 
 
+## Pure (tested): magnet pull speed. Goods hesitate at the edge of reach, then accelerate hard
+## as they close in, so pick-ups feel sucked in rather than dragged (base 7 m/s at mid range).
+static func magnet_pull(dist: float, magnet_range: float) -> float:
+	var near := 1.0 - clampf(dist / maxf(magnet_range, 0.1), 0.0, 1.0)
+	return lerpf(4.5, 11.0, near * near)
+
+
 ## Pure (tested): with the axe equipped a plain log waits to be chopped instead of flying to you.
 static func wants_chop(id: String, tool: int) -> bool:
 	return id == "wood" and tool == GameState.Tool.AXE
@@ -1276,7 +1283,7 @@ func _physics_process(delta: float) -> void:
 				lock_rotation = false
 			gravity_scale = 0.0
 			# a basket has to chase a bicycle, so goods fly after it faster than you ride
-			var pull := 7.0 if basket == null else 7.0 + absf(float(pl.get("bike_speed")))
+			var pull := magnet_pull(to.length(), GameState.magnet_range(false, false)) if basket == null else 7.0 + absf(float(pl.get("bike_speed")))
 			var swirl := FX.magnet_swirl(to, GameState.magnet_range(false, false), 1.0 if get_instance_id() % 2 == 0 else -1.0) if basket == null else Vector3.ZERO
 			linear_velocity = linear_velocity.lerp(to.normalized() * pull + swirl, min(1.0, delta * 10.0))
 		_:
