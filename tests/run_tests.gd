@@ -11700,6 +11700,8 @@ func test_star_lamps() -> bool:
 func test_magnet_pull() -> bool:
 	check(WoodLog.magnet_pull(2.5, 2.6) < 5.0 and WoodLog.magnet_pull(0.3, 2.6) > 9.0, "pick-ups hesitate far out, accelerate close in")
 	check(WoodLog.magnet_pull(1.0, 0.0) > 0.0, "zero range does not divide by zero")
+	check(WoodLog.magnet_spin(0.2, 2.6) > 3.0 * WoodLog.magnet_spin(2.5, 2.6), "pick-ups wind up their spin as they close in")
+	check(WoodLog.magnet_spin(1.0, 0.0) > 0.0, "spin safe at zero range")
 	return true
 
 

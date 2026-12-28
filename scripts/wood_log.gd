@@ -43,6 +43,12 @@ static func magnet_pull(dist: float, magnet_range: float) -> float:
 	return lerpf(4.5, 11.0, near * near)
 
 
+## Pure (tested): spin rate (rad/s) of a goods item being sucked in; it winds up as it closes.
+static func magnet_spin(dist: float, magnet_range: float) -> float:
+	var near := 1.0 - clampf(dist / maxf(magnet_range, 0.1), 0.0, 1.0)
+	return lerpf(1.5, 14.0, near * near)
+
+
 ## Pure (tested): with the axe equipped a plain log waits to be chopped instead of flying to you.
 static func wants_chop(id: String, tool: int) -> bool:
 	return id == "wood" and tool == GameState.Tool.AXE
@@ -1286,6 +1292,9 @@ func _physics_process(delta: float) -> void:
 			var pull := magnet_pull(to.length(), GameState.magnet_range(false, false)) if basket == null else 7.0 + absf(float(pl.get("bike_speed")))
 			var swirl := FX.magnet_swirl(to, GameState.magnet_range(false, false), 1.0 if get_instance_id() % 2 == 0 else -1.0) if basket == null else Vector3.ZERO
 			linear_velocity = linear_velocity.lerp(to.normalized() * pull + swirl, min(1.0, delta * 10.0))
+			if basket == null and not lock_rotation:
+				var spin := magnet_spin(to.length(), GameState.magnet_range(false, false)) * (1.0 if get_instance_id() % 2 == 0 else -1.0)
+				angular_velocity = angular_velocity.lerp(Vector3(0.0, spin, 0.0), min(1.0, delta * 8.0))
 		_:
 			if _magnet:
 				_magnet = false

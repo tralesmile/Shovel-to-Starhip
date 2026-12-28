@@ -794,3 +794,6 @@ Weakest part vs Valheim/Core Keeper: a felled tree did not say what it would giv
 ### Run 122 (Monday research: 1 search, generic listicles only)
 - [x] BUY WISH LANTERNS at the festival stall DONE (make + graphics).
 - [ ] Weakest vs Stardew/Core Keeper: sell-side shops are rare; idea: stall sells festival-only goods (paper kites, lantern-making kit). Source: https://www.gamesradar.com/best-crafting-games
+
+### Research backlog 2026-12-28 (run 143; 1 search, links only)
+Weakest part versus Core Keeper / Stardew: gathering variety per tool; only roundups came back. Source: https://www.gaming.net/best-games-like-core-keeper/ | https://www.thegamer.com/core-keeper-and-the-endless-craving-for-digging-holes/ . Idea: dig-and-dive loot pockets (buried chests that rumble when near) for the Deeps.
