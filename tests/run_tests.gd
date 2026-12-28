@@ -7568,6 +7568,11 @@ func test_hay_silo() -> bool:
 	var hs := HaySilo.new()
 	hs.game = game
 	host.add_child(hs)
+	check(HaySilo.tip_pitch(0) < HaySilo.tip_pitch(30) and HaySilo.tip_kick(100) <= 0.06 and HaySilo.tip_kick(1) > 0.0, "tip pitch and kick")
+	var wb := [0.0, -0.4]
+	for i in 240:
+		wb = HaySilo.wobble_step(wb[0], wb[1], 1.0 / 60.0)
+	check(absf(wb[0]) < 0.001, "silo wobble settles")
 	check(HaySilo.accepted(28, 10) == 2 and HaySilo.accepted(30, 5) == 0 and HaySilo.accepted(0, -3) == 0, "silo capacity")
 	check(HaySilo.can_fork(3, 0) and not HaySilo.can_fork(2, 0) and not HaySilo.can_fork(9, HaySilo.PORTION_CAP), "fork needs hay and room")
 	check(HaySilo.hungry(-1, 3) and not HaySilo.hungry(3, 3), "fed once a day")

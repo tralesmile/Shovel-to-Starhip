@@ -167,3 +167,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 143 note) Magnet spin-up untested by hand: loose items should spin faster as they near you; check it does not look dizzy.
 
 (Run 144 note) Magnet comet tail untested by hand: loose items sucked in should shed small sparkles; check they are not too many.
+
+(Run 145 note) Silo thump untested by hand: tip hay into the silo; expect a quick squash-and-rebound and a higher rustle as it fills. Check the bounce is not too big.

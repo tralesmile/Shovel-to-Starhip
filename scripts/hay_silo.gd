@@ -20,6 +20,8 @@ var hay := 0                  ## hay stored in the silo (saved)
 var portions := 0             ## portions in the trough (saved)
 var fed_total := 0            ## meals served ever (saved)
 var _scan := 0.0
+var _wob := 0.0
+var _wob_v := 0.0
 var _eaters: Array = []       ## critters walking to or eating at the trough (slot = index)
 var _tag: Label3D
 var _wreck: Node3D
@@ -46,6 +48,22 @@ class Spot extends Interactable:
 ## How much of `amount` fits in a silo already holding `stored`.
 static func accepted(stored: int, amount: int) -> int:
 	return clampi(HAY_CAP - stored, 0, maxi(amount, 0))
+
+
+## Rustle pitch for a tip: low and hollow when empty, bright when the silo is nearly full.
+static func tip_pitch(stored: int) -> float:
+	return lerpf(0.8, 1.3, level_frac(stored))
+
+
+## Squash kick (0..0.06) from tipping `k` hay in; bigger loads thump harder.
+static func tip_kick(k: int) -> float:
+	return clampf(float(k) * 0.008, 0.0, 0.06)
+
+
+## One step of the damped bounce of the silo body. Returns [scale, velocity].
+static func wobble_step(x: float, v: float, dt: float) -> Array:
+	v += (-90.0 * x - 7.0 * v) * dt
+	return [x + v * dt, v]
 
 
 static func can_fork(stored: int, ports: int) -> bool:
@@ -133,7 +151,8 @@ func store(n: int) -> int:
 	var k := accepted(hay, n)
 	hay += k
 	if k > 0 and is_inside_tree():
-		Sfx.play_on(self, "rustle", 0.9)
+		Sfx.play_on(self, "rustle", tip_pitch(hay))
+		_wob_v -= tip_kick(k) * 30.0
 		if _dust != null:
 			_dust.restart()
 			_dust.emitting = true
@@ -234,6 +253,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if absf(_wob) > 0.0005 or absf(_wob_v) > 0.0005:
+		var st := wobble_step(_wob, _wob_v, minf(_delta, 0.033))
+		_wob = st[0]
+		_wob_v = st[1]
+		if _level != null and _level.get_parent() is Node3D:
+			(_level.get_parent() as Node3D).scale = Vector3(1.0 - _wob * 0.5, 1.0 + _wob, 1.0 - _wob * 0.5)
 	if _crumbs != null:
 		var munching := false
 		for c in _eaters:
