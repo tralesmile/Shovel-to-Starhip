@@ -165,3 +165,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 142 note) Vane sun glint untested by hand: spin the vane in daylight, expect a brief white sparkle on the tail when it faces the sun, none in rain/night. Check it is not too big.
 
 (Run 143 note) Magnet spin-up untested by hand: loose items should spin faster as they near you; check it does not look dizzy.
+
+(Run 144 note) Magnet comet tail untested by hand: loose items sucked in should shed small sparkles; check they are not too many.

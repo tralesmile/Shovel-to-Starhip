@@ -21,6 +21,7 @@ var _magnet := false
 var barrow_cd := 0.0     ## just tipped out of the wheelbarrow: it will not hop back in yet
 var tidy_after := 0.0    ## > 0: yours already (fresh off the workbench); pockets itself after this long
 var _prev_vy := 0.0
+var _trail_t := 0.0
 static var combo := 0
 static var last_pick := -10.0
 
@@ -47,6 +48,13 @@ static func magnet_pull(dist: float, magnet_range: float) -> float:
 static func magnet_spin(dist: float, magnet_range: float) -> float:
 	var near := 1.0 - clampf(dist / maxf(magnet_range, 0.1), 0.0, 1.0)
 	return lerpf(1.5, 14.0, near * near)
+
+
+## Pure (tested): seconds between sparkle motes shed by a goods item being sucked in; the nearer
+## it is, the faster it sheds, so the pull leaves a comet tail.
+static func magnet_trail_gap(dist: float, magnet_range: float) -> float:
+	var near := 1.0 - clampf(dist / maxf(magnet_range, 0.1), 0.0, 1.0)
+	return lerpf(0.14, 0.035, near)
 
 
 ## Pure (tested): with the axe equipped a plain log waits to be chopped instead of flying to you.
@@ -1295,6 +1303,11 @@ func _physics_process(delta: float) -> void:
 			if basket == null and not lock_rotation:
 				var spin := magnet_spin(to.length(), GameState.magnet_range(false, false)) * (1.0 if get_instance_id() % 2 == 0 else -1.0)
 				angular_velocity = angular_velocity.lerp(Vector3(0.0, spin, 0.0), min(1.0, delta * 8.0))
+			_trail_t -= delta
+			if _trail_t <= 0.0:
+				_trail_t = magnet_trail_gap(to.length(), GameState.magnet_range(false, false))
+				var tr := FX.rarity_tier(int(GameState.ITEMS.get(item_id, {}).get("sell", 0)))
+				FX.burst(self, global_position, FX.rarity_color(tr).lerp(Color.WHITE, 0.4), 1, 0.05, 0.3, 0.2, "sphere", 20.0, true)
 		_:
 			if _magnet:
 				_magnet = false
