@@ -169,3 +169,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 144 note) Magnet comet tail untested by hand: loose items sucked in should shed small sparkles; check they are not too many.
 
 (Run 145 note) Silo thump untested by hand: tip hay into the silo; expect a quick squash-and-rebound and a higher rustle as it fills. Check the bounce is not too big.
+
+(Run 146 note) Silo chaff glow untested by hand: tip hay into the silo; expect a bigger dust cloud for bigger tips and a brief warm glow at the hatch. Check it is not too bright.

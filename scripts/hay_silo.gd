@@ -30,6 +30,8 @@ var _level: MeshInstance3D
 var _mound: MeshInstance3D
 var _dust: CPUParticles3D
 var _crumbs: CPUParticles3D
+var _glow: OmniLight3D
+var glow_amount := 0.0       ## 0..1 warm chaff glow at the hatch, fades fast
 
 
 class Spot extends Interactable:
@@ -56,6 +58,14 @@ static func tip_pitch(stored: int) -> float:
 
 
 ## Squash kick (0..0.06) from tipping `k` hay in; bigger loads thump harder.
+static func chaff_count(k: int) -> int:
+	return clampi(6 + k * 4, 8, 40)
+
+
+static func glow_after(g: float, delta: float) -> float:
+	return maxf(0.0, g - delta * 1.6)
+
+
 static func tip_kick(k: int) -> float:
 	return clampf(float(k) * 0.008, 0.0, 0.06)
 
@@ -154,8 +164,10 @@ func store(n: int) -> int:
 		Sfx.play_on(self, "rustle", tip_pitch(hay))
 		_wob_v -= tip_kick(k) * 30.0
 		if _dust != null:
+			_dust.amount = chaff_count(k)
 			_dust.restart()
 			_dust.emitting = true
+		glow_amount = clampf(0.4 + 0.12 * k, 0.4, 1.0)
 		FX.burst(self, to_global(Vector3(0, 3.4, 0.2)), Color(0.93, 0.78, 0.3), 12, 0.1, 2.2, 1.0, "box", 140.0)
 	_refresh()
 	return k
@@ -253,6 +265,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _glow != null:
+		glow_amount = glow_after(glow_amount, _delta)
+		_glow.light_energy = glow_amount * 1.8
+		_glow.visible = glow_amount > 0.0
 	if absf(_wob) > 0.0005 or absf(_wob_v) > 0.0005:
 		var st := wobble_step(_wob, _wob_v, minf(_delta, 0.033))
 		_wob = st[0]
@@ -352,6 +368,13 @@ func _build() -> void:
 	_dust.position = Vector3(0, 3.4, 1.0)
 	_dust.one_shot = true
 	_dust.emitting = false
+	_glow = OmniLight3D.new()
+	_glow.light_color = Color(1.0, 0.82, 0.4)
+	_glow.omni_range = 4.5
+	_glow.shadow_enabled = false
+	_glow.visible = false
+	_glow.position = Vector3(0, 3.6, 1.0)
+	add_child(_glow)
 	_crumbs = FX.emitter(self, Color(0.95, 0.82, 0.35), 8, 0.7, 0.05, Vector3(0.8, 0.05, 0.1), Vector3(0, -2.0, 0), false, "box")
 	_crumbs.position = Vector3(2.8, 0.9, 0.3)
 	_crumbs.emitting = false

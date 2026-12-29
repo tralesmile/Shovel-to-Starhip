@@ -7576,6 +7576,8 @@ func test_hay_silo() -> bool:
 	check(HaySilo.accepted(28, 10) == 2 and HaySilo.accepted(30, 5) == 0 and HaySilo.accepted(0, -3) == 0, "silo capacity")
 	check(HaySilo.can_fork(3, 0) and not HaySilo.can_fork(2, 0) and not HaySilo.can_fork(9, HaySilo.PORTION_CAP), "fork needs hay and room")
 	check(HaySilo.hungry(-1, 3) and not HaySilo.hungry(3, 3), "fed once a day")
+	check(HaySilo.chaff_count(1) < HaySilo.chaff_count(5) and HaySilo.chaff_count(99) == 40 and HaySilo.chaff_count(0) == 8, "chaff scales with the tip")
+	check(is_equal_approx(HaySilo.glow_after(1.0, 0.25), 0.6) and HaySilo.glow_after(0.1, 5.0) == 0.0, "chaff glow fades")
 	check(HaySilo.milk_yield(true) == 2 and HaySilo.milk_yield(false) == 1, "a fed goat gives two pails")
 	check(HaySilo.hearts_after(2, 5) == 3 and HaySilo.hearts_after(5, 5) == 5, "hearts cap")
 	check(absf(HaySilo.level_frac(15) - 0.5) < 0.001 and HaySilo.level_frac(99) == 1.0, "level gauge")
