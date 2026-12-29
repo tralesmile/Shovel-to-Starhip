@@ -7576,6 +7576,8 @@ func test_hay_silo() -> bool:
 	check(HaySilo.accepted(28, 10) == 2 and HaySilo.accepted(30, 5) == 0 and HaySilo.accepted(0, -3) == 0, "silo capacity")
 	check(HaySilo.can_fork(3, 0) and not HaySilo.can_fork(2, 0) and not HaySilo.can_fork(9, HaySilo.PORTION_CAP), "fork needs hay and room")
 	check(HaySilo.hungry(-1, 3) and not HaySilo.hungry(3, 3), "fed once a day")
+	check(CowHerd.hunger_mark(true, true, 5.0) == "hay?" and CowHerd.hunger_mark(false, true, 5.0) == "" and CowHerd.hunger_mark(true, false, 5.0) == "" and CowHerd.hunger_mark(true, true, 20.0) == "", "hay bubble only when hungry, stocked and near")
+	check(absf(CowHerd.hunger_bob(1.3)) <= 0.06, "hay bubble bob is small")
 	check(CowHerd.milk_yield(true, true) == 3 and CowHerd.milk_yield(false, true) == 2 and CowHerd.milk_yield(true) == 2, "fed cow gives a pail more")
 	check(CowHerd.wants_trough(-1, 3, false, false, false) and not CowHerd.wants_trough(3, 3, false, false, false) and not CowHerd.wants_trough(-1, 3, true, false, false) and not CowHerd.wants_trough(-1, 3, false, true, false) and not CowHerd.wants_trough(-1, 3, false, false, true), "cows go to the trough only when loose, calm and unfed")
 	hs.repaired = true

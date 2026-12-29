@@ -168,6 +168,16 @@ static func wants_trough(fed_day: int, today: int, penned: bool, following: bool
 	return fed_day != today and not penned and not following and not scared
 
 
+## A hungry loose cow shows a "hay?" bubble when you are near and a stocked trough is waiting.
+static func hunger_mark(hungry: bool, silo_ready: bool, dist: float) -> String:
+	return "hay?" if hungry and silo_ready and dist < 16.0 else ""
+
+
+## The bubble bobs gently, a hand's width.
+static func hunger_bob(t: float) -> float:
+	return sin(t * 3.0) * 0.06
+
+
 ## Cows hang about the trough for as long as the little animals' meal, a bit longer.
 static func meal_seconds() -> float:
 	return HaySilo.EAT_SECONDS * 1.25
@@ -650,6 +660,11 @@ func step(c: Cow, delta: float, farmer: Vector2, speed: float, crouched: bool, p
 		"gallop": moved > 3.8, "happy": c.follow_t > 0.0 or c.squeezes > 0, "call": c.moo_t > 100.0,
 		"chew": c.mood == "graze" and moved < 0.15, "alert": c.mood == "drift"})
 	c.mark.text = "!!" if c.mood == "bolt" else ("♪" if c.mood == "follow" else "")
+	if c.mark.text == "" and game != null and not c.feeding:
+		var hs := get_tree().get_first_node_in_group("hay_silo") as HaySilo if is_inside_tree() else null
+		var d := farmer.distance_to(c.flat()) if farmer != Vector2.INF else INF
+		c.mark.text = hunger_mark(wants_trough(c.fed_day, game.day, c.penned, c.follow_t > 0.0, c.fear_t > 0.0), hs != null and hs.cow_can_eat(), d)
+	c.mark.position.y = 2.05 + (hunger_bob(Time.get_ticks_msec() * 0.001 + c.index) if c.mark.text == "hay?" else 0.0)
 	if not is_inside_tree() or game == null:
 		return
 	if game.has_method("water_depth"):

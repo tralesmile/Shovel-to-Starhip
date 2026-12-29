@@ -173,3 +173,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 146 note) Silo chaff glow untested by hand: tip hay into the silo; expect a bigger dust cloud for bigger tips and a brief warm glow at the hatch. Check it is not too bright.
 
 (Run 147 note) Cows at the trough untested by hand: with a stocked silo, loose cows should wander to the trough once a day and eat; milking a fed cow gives one extra pail. Check they do not clip the trough or path through fences.
+
+(Run 148 note) Hay bubble untested by hand: near loose unfed cows with a stocked silo, expect a small bobbing "hay?" over them; check it is readable and vanishes once fed.
