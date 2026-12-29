@@ -171,3 +171,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 145 note) Silo thump untested by hand: tip hay into the silo; expect a quick squash-and-rebound and a higher rustle as it fills. Check the bounce is not too big.
 
 (Run 146 note) Silo chaff glow untested by hand: tip hay into the silo; expect a bigger dust cloud for bigger tips and a brief warm glow at the hatch. Check it is not too bright.
+
+(Run 147 note) Cows at the trough untested by hand: with a stocked silo, loose cows should wander to the trough once a day and eat; milking a fed cow gives one extra pail. Check they do not clip the trough or path through fences.

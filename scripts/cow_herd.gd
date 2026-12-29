@@ -50,6 +50,10 @@ class Cow extends Interactable:
 	var heading := 0.0
 	var penned := false
 	var milk_day := -1
+	var fed_day := -1          ## last day she ate at the Hay Silo trough (saved)
+	var feeding := false       ## walking to the trough
+	var eat_t := 0.0           ## seconds of a meal left
+	var silo: HaySilo = null
 	var follow_t := 0.0
 	var fear_t := 0.0
 	var squeezes := 0
@@ -155,8 +159,18 @@ static func clamp_roam(p: Vector2) -> Vector2:
 
 
 ## Pails from one milking: calm penned cows give two.
-static func milk_yield(is_penned: bool) -> int:
-	return 2 if is_penned else 1
+static func milk_yield(is_penned: bool, fed: bool = false) -> int:
+	return (2 if is_penned else 1) + (1 if fed else 0)
+
+
+## A loose, calm cow that has not eaten today heads for a stocked trough.
+static func wants_trough(fed_day: int, today: int, penned: bool, following: bool, scared: bool) -> bool:
+	return fed_day != today and not penned and not following and not scared
+
+
+## Cows hang about the trough for as long as the little animals' meal, a bit longer.
+static func meal_seconds() -> float:
+	return HaySilo.EAT_SECONDS * 1.25
 
 
 static func can_milk(last_day: int, today: int) -> bool:
@@ -389,7 +403,7 @@ func squeeze(c: Cow, g: GameState) -> void:
 		return
 	c.squeezes = 0
 	c.milk_day = g.day
-	var n := milk_yield(c.penned)
+	var n := milk_yield(c.penned, c.fed_day == g.day)
 	var host := get_parent()
 	if host != null and is_inside_tree():
 		var side := Vector3(cos(c.heading), 0, -sin(c.heading))
@@ -515,6 +529,41 @@ func _physics_process(delta: float) -> void:
 	_gate.rotation.y = _gate_angle
 
 
+## Heading to the silo trough, eating there, and giving up when scared or hustled.
+func _trough_logic(c: Cow, delta: float) -> void:
+	if game == null or not is_inside_tree():
+		return
+	var scared := c.fear_t > 0.0
+	if c.feeding and (scared or c.penned or c.follow_t > 0.0 or not is_instance_valid(c.silo)):
+		c.feeding = false
+		c.eat_t = 0.0
+		if is_instance_valid(c.silo):
+			c.silo.cow_abort()
+		return
+	if not c.feeding:
+		if wants_trough(c.fed_day, game.day, c.penned, c.follow_t > 0.0, scared) and c.squeezes == 0:
+			var s := get_tree().get_first_node_in_group("hay_silo") as HaySilo
+			if s != null and s.cow_can_eat() and s.global_position.distance_to(c.global_position) < 26.0:
+				c.silo = s
+				c.feeding = true
+				c.eat_t = 0.0
+				s.cow_begin()
+		return
+	if c.eat_t > 0.0:
+		var prev := c.eat_t
+		c.eat_t -= delta
+		if int(prev * 2.0) != int(c.eat_t * 2.0):
+			_squash(c)
+		if c.eat_t <= 0.0:
+			c.eat_t = 0.0
+			c.feeding = false
+			c.fed_day = game.day
+			c.silo.cow_done()
+			_moo(c, 0.95)
+			_hearts(c, 5)
+			game.say("%s polishes off a trough of hay. Extra milk tomorrow!" % NAMES[c.index])
+
+
 ## One cow, one tick. `farmer` is Vector2.INF when nobody is about.
 func step(c: Cow, delta: float, farmer: Vector2, speed: float, crouched: bool, pl: CharacterBody3D = null) -> void:
 	var at := c.flat()
@@ -535,6 +584,7 @@ func step(c: Cow, delta: float, farmer: Vector2, speed: float, crouched: bool, p
 				m.fear_t = maxf(m.fear_t, 1.0)
 	var desired := Vector2.ZERO
 	var accel := ACCEL
+	_trough_logic(c, delta)
 	if c.fear_t > 0.0 and farmer != Vector2.INF:
 		c.mood = "bolt"
 		desired = push_dir(at, farmer, _herd_mid(c)) * BOLT_SPEED
@@ -548,6 +598,14 @@ func step(c: Cow, delta: float, farmer: Vector2, speed: float, crouched: bool, p
 		c.mood = "follow"
 		if dist > 2.0:
 			desired = (farmer - at).normalized() * (FOLLOW_SPEED if dist < 8.0 else BOLT_SPEED)
+	elif c.feeding and is_instance_valid(c.silo):
+		c.mood = "graze"
+		var to: Vector3 = c.silo.cow_pos(c.index)
+		var gap := Vector2(to.x, to.z) - at
+		if gap.length() > 0.5:
+			desired = gap.normalized() * FOLLOW_SPEED * 0.7
+		elif c.eat_t <= 0.0:
+			c.eat_t = meal_seconds()
 	else:
 		c.mood = "graze"
 		c.wait -= delta
@@ -625,7 +683,7 @@ func step(c: Cow, delta: float, farmer: Vector2, speed: float, crouched: bool, p
 func to_dict() -> Dictionary:
 	var list := []
 	for c in cows:
-		list.append({"x": c.position.x, "z": c.position.z, "penned": c.penned, "milk_day": c.milk_day})
+		list.append({"x": c.position.x, "z": c.position.z, "penned": c.penned, "milk_day": c.milk_day, "fed_day": c.fed_day})
 	return {"roundup_day": roundup_day, "roundups": roundups, "cows": list}
 
 
@@ -639,6 +697,9 @@ func from_dict(d: Dictionary) -> void:
 		var s: Vector2 = STARTS[i]
 		c.penned = bool(e.get("penned", false))
 		c.milk_day = int(e.get("milk_day", -1))
+		c.fed_day = int(e.get("fed_day", -1))
+		c.feeding = false
+		c.eat_t = 0.0
 		var x := float(e.get("x", s.x))
 		var z := float(e.get("z", s.y))
 		c.position = Vector3(x, Terrain.height_at(x, z), z)

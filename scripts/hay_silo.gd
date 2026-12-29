@@ -22,6 +22,7 @@ var fed_total := 0            ## meals served ever (saved)
 var _scan := 0.0
 var _wob := 0.0
 var _wob_v := 0.0
+var _cows_eating := 0        ## cows walking to or eating at the trough
 var _eaters: Array = []       ## critters walking to or eating at the trough (slot = index)
 var _tag: Label3D
 var _wreck: Node3D
@@ -216,6 +217,31 @@ func repair(g: GameState) -> bool:
 	return true
 
 
+## Cows share the trough. Where the n-th cow stands (further out than the small animals).
+func cow_pos(i: int) -> Vector3:
+	return to_global(Vector3(2.8, 0.0, 0.0) + Vector3((i - 1) * 1.5, 0.0, 2.1))
+
+
+func cow_can_eat() -> bool:
+	return repaired and portions > _eaters.size() + _cows_eating
+
+
+func cow_begin() -> void:
+	_cows_eating += 1
+
+
+func cow_abort() -> void:
+	_cows_eating = maxi(0, _cows_eating - 1)
+
+
+func cow_done() -> void:
+	_cows_eating = maxi(0, _cows_eating - 1)
+	if portions > 0:
+		portions -= 1
+		fed_total += 1
+	_refresh()
+
+
 ## Called by an animal that finished its meal at the trough.
 func meal_done(c: Node) -> void:
 	_eaters.erase(c)
@@ -226,13 +252,13 @@ func meal_done(c: Node) -> void:
 
 
 func _scan_animals() -> void:
-	if portions <= _eaters.size() or _eaters.size() >= PORTION_CAP:
+	if portions <= _eaters.size() + _cows_eating or _eaters.size() >= PORTION_CAP:
 		return
 	var day := game.day if game != null else 0
 	for grp in ["flock_goat", "flock"]:
 		for n in get_tree().get_nodes_in_group(grp):
 			var c := n as Critter
-			if c == null or _eaters.has(c) or portions <= _eaters.size() or _eaters.size() >= PORTION_CAP:
+			if c == null or _eaters.has(c) or portions <= _eaters.size() + _cows_eating or _eaters.size() >= PORTION_CAP:
 				continue
 			if not c.tamed or c.penned or c.held or c.thrown or c.ridden or not hungry(c.fed_day, day):
 				continue
@@ -300,6 +326,7 @@ func from_dict(d: Dictionary) -> void:
 func _ready() -> void:
 	name = "HaySilo"
 	add_to_group("saveable")
+	add_to_group("hay_silo")
 	position = Vector3(SPOT.x, Terrain.height_at(SPOT.x, SPOT.z), SPOT.z)
 	_build()
 	for t in [false, true]:
