@@ -11738,6 +11738,11 @@ func test_calf() -> bool:
 	var w0 := CowHerd.calf_wobble(1.3, 0.0)
 	var w1 := CowHerd.calf_wobble(1.3, 4.0)
 	check(w0.y == 0.0 and w1.y >= 0.0 and w1.y <= 0.06 and absf(w1.x) <= 0.16, "calf wobble sways when still, hops only when moving, stays small")
+	var fr := 0.0
+	for i in 40:
+		fr = maxf(fr, CowHerd.calf_frolic(i * 0.05, 2.0, 2.0, false))
+	check(fr > 0.1 and fr <= 0.22, "calf skips when a friend walks up")
+	check(CowHerd.calf_frolic(0.3, 12.0, 2.0, false) == 0.0 and CowHerd.calf_frolic(0.3, 2.0, 9.0, false) == 0.0 and CowHerd.calf_frolic(0.3, 2.0, 2.0, true) == 0.0, "no skip far off, when sprinted at, or when crouched")
 	return true
 
 

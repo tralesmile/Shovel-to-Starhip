@@ -38,6 +38,9 @@ var meals := 0              ## trough meals eaten by all cows, ever (saved); the
 var calf_mum := -1          ## index of the cow the calf follows, -1 = not born (saved)
 var calf: Node3D
 var calf_rig: AnimalRig
+var _farmer_flat := Vector2.INF
+var _farmer_speed := 0.0
+var _farmer_crouch := false
 var _calf_pos := Vector2.ZERO
 var _calf_prev := Vector2.ZERO
 var _gate: Node3D
@@ -108,6 +111,13 @@ static func calf_wobble(t: float, moved: float) -> Vector2:
 	var roll := sin(t * 3.1) * (0.05 + 0.07 * k) + sin(t * 7.3) * 0.03 * k
 	var hop := absf(sin(t * (6.0 + 4.0 * k))) * 0.05 * k
 	return Vector2(roll, hop)
+
+## Calf frolic: a friendly farmer close by makes her skip in extra hops (metres); a sprinting or crouching one does not.
+static func calf_frolic(t: float, dist: float, farmer_speed: float, crouched: bool) -> float:
+	if crouched or farmer_speed > 6.0 or dist > 7.0:
+		return 0.0
+	var k := clampf(1.0 - (dist - 1.5) / 5.5, 0.0, 1.0)
+	return absf(sin(t * 8.5)) * 0.22 * k
 
 ## What a cow makes of a farmer `dist` metres off moving at `speed`.
 static func reaction(dist: float, speed: float, crouched: bool) -> String:
@@ -561,6 +571,9 @@ func _physics_process(delta: float) -> void:
 		crouched = bool(pl.get("crouching"))
 	for c in cows:
 		step(c, delta, farmer, speed, crouched, pl)
+	_farmer_flat = farmer
+	_farmer_speed = speed
+	_farmer_crouch = crouched
 	_calf_step(delta)
 	# The shut gate lifts its latch for the farmer (nobody gets penned in with the cows).
 	var held := not is_shut() or gate_opens_for(farmer)
@@ -771,7 +784,10 @@ func _calf_step(delta: float) -> void:
 	calf_rig.animate(delta, moved, {"gallop": moved > 3.8, "happy": moved > 0.5})
 	var wob := calf_wobble(Time.get_ticks_msec() * 0.001, moved)
 	calf_rig.rotation.z = lerpf(calf_rig.rotation.z, wob.x, minf(1.0, 10.0 * delta))
-	calf_rig.position.y = wob.y
+	var skip := 0.0
+	if _farmer_flat != Vector2.INF:
+		skip = calf_frolic(Time.get_ticks_msec() * 0.001, _calf_pos.distance_to(_farmer_flat), _farmer_speed, _farmer_crouch)
+	calf_rig.position.y = lerpf(calf_rig.position.y, wob.y + skip, minf(1.0, 20.0 * delta))
 
 
 # ---------------------------------------------------------------- save

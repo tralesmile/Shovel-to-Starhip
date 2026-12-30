@@ -264,3 +264,4 @@ Weakest part vs Stardew: gifts had fixed lists, so crafted food never mattered t
 
 (Run 149 note) Calf untested by hand: check she does not clip rails/trough, and the half-size rig looks right.
 - 2026-12-30 | Run 150: CALF WOBBLE (graphics/feel, run 149 backlog). The calf sways and rolls gently when standing and bounces with a rolling gait when trotting (CowHerd.calf_wobble, applied to the rig roll and hop). Tests: calf wobble check added; 7640 passed, 0 failed. No web search (Wednesday), no screenshot. Playtest `-- --silo`: watch the calf; check the sway is not too strong. Next: herding dog or make item.
+- 2026-12-30 | Run 151: CALF SKIP (feel, run 150 backlog). A calm farmer within 7 m makes the calf skip in extra hops, stronger the closer; sprinting or crouching stops it (CowHerd.calf_frolic). Tests: 2 checks added; 7642 passed, 0 failed. No web search (Wednesday), no screenshot. Playtest `-- --silo`: walk up to the calf. Next: herding dog or make item.
