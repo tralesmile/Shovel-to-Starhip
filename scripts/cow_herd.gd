@@ -102,6 +102,13 @@ static func calf_target(mum: Vector2, mum_heading: float, side: float) -> Vector
 static func calf_speed(gap: float) -> float:
 	return clampf((gap - 0.5) * 2.2, 0.0, 6.2)
 
+## Newborn wobble: (roll radians, hop metres). Stands near-still with a gentle sway, trots with a bouncy rolling gait.
+static func calf_wobble(t: float, moved: float) -> Vector2:
+	var k := clampf(moved / 3.0, 0.0, 1.0)
+	var roll := sin(t * 3.1) * (0.05 + 0.07 * k) + sin(t * 7.3) * 0.03 * k
+	var hop := absf(sin(t * (6.0 + 4.0 * k))) * 0.05 * k
+	return Vector2(roll, hop)
+
 ## What a cow makes of a farmer `dist` metres off moving at `speed`.
 static func reaction(dist: float, speed: float, crouched: bool) -> String:
 	if crouched:
@@ -762,6 +769,9 @@ func _calf_step(delta: float) -> void:
 	_calf_prev = _calf_pos
 	calf.position = Vector3(_calf_pos.x, Terrain.height_at(_calf_pos.x, _calf_pos.y), _calf_pos.y)
 	calf_rig.animate(delta, moved, {"gallop": moved > 3.8, "happy": moved > 0.5})
+	var wob := calf_wobble(Time.get_ticks_msec() * 0.001, moved)
+	calf_rig.rotation.z = lerpf(calf_rig.rotation.z, wob.x, minf(1.0, 10.0 * delta))
+	calf_rig.position.y = wob.y
 
 
 # ---------------------------------------------------------------- save

@@ -11735,6 +11735,9 @@ func test_calf() -> bool:
 	var tgt := CowHerd.calf_target(Vector2(10, 10), 0.0, 0.0)
 	check(tgt.is_equal_approx(Vector2(10, 8.4)), "calf stands behind a mum facing +z")
 	check(CowHerd.calf_speed(0.2) == 0.0 and CowHerd.calf_speed(50.0) <= 6.2 and CowHerd.calf_speed(2.0) > 0.0, "calf speed ambles, trots, is capped")
+	var w0 := CowHerd.calf_wobble(1.3, 0.0)
+	var w1 := CowHerd.calf_wobble(1.3, 4.0)
+	check(w0.y == 0.0 and w1.y >= 0.0 and w1.y <= 0.06 and absf(w1.x) <= 0.16, "calf wobble sways when still, hops only when moving, stays small")
 	return true
 
 
