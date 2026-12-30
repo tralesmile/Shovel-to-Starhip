@@ -34,6 +34,12 @@ var game: GameState
 var cows: Array[Cow] = []
 var roundup_day := -1       ## the day the gate last shut on all three (saved)
 var roundups := 0           ## saved
+var meals := 0              ## trough meals eaten by all cows, ever (saved); the calf arrives at CALF_MEALS
+var calf_mum := -1          ## index of the cow the calf follows, -1 = not born (saved)
+var calf: Node3D
+var calf_rig: AnimalRig
+var _calf_pos := Vector2.ZERO
+var _calf_prev := Vector2.ZERO
 var _gate: Node3D
 var _gate_body: StaticBody3D
 var _gate_angle := OPEN_ANGLE
@@ -78,6 +84,23 @@ class Cow extends Interactable:
 
 
 # ---------------------------------------------------------------- pure rules (tested)
+
+const CALF_MEALS := 6
+
+## A calf is born once the herd has eaten enough hay and none has come yet.
+static func calf_due(total_meals: int, mum: int) -> bool:
+	return mum < 0 and total_meals >= CALF_MEALS
+
+
+## Where a calf wants to stand: a cow-length behind her mum's heading, nudged sideways by `side`.
+static func calf_target(mum: Vector2, mum_heading: float, side: float) -> Vector2:
+	var back := Vector2(-sin(mum_heading), -cos(mum_heading))
+	return mum + back * 1.6 + back.orthogonal() * side * 0.5
+
+
+## Calf speed: trots to catch up, ambles when close, never faster than a cow bolts.
+static func calf_speed(gap: float) -> float:
+	return clampf((gap - 0.5) * 2.2, 0.0, 6.2)
 
 ## What a cow makes of a farmer `dist` metres off moving at `speed`.
 static func reaction(dist: float, speed: float, crouched: bool) -> String:
@@ -531,6 +554,7 @@ func _physics_process(delta: float) -> void:
 		crouched = bool(pl.get("crouching"))
 	for c in cows:
 		step(c, delta, farmer, speed, crouched, pl)
+	_calf_step(delta)
 	# The shut gate lifts its latch for the farmer (nobody gets penned in with the cows).
 	var held := not is_shut() or gate_opens_for(farmer)
 	_set_gate_solid(not held)
@@ -569,6 +593,9 @@ func _trough_logic(c: Cow, delta: float) -> void:
 			c.feeding = false
 			c.fed_day = game.day
 			c.silo.cow_done()
+			meals += 1
+			if calf_due(meals, calf_mum):
+				_birth_calf(c)
 			_moo(c, 0.95)
 			_hearts(c, 5)
 			game.say("%s polishes off a trough of hay. Extra milk tomorrow!" % NAMES[c.index])
@@ -693,18 +720,64 @@ func step(c: Cow, delta: float, farmer: Vector2, speed: float, crouched: bool, p
 			game.say("Moo-ved out of the way, you were not.")
 
 
+# ---------------------------------------------------------------- calf
+
+func _birth_calf(mum: Cow) -> void:
+	calf_mum = mum.index
+	_make_calf(mum.flat() + Vector2(0.0, 1.2))
+	_moo(mum, 1.6)
+	_hearts(mum, 8)
+	game.say("A wobbly little calf stumbles out behind %s! She trails her everywhere." % NAMES[mum.index])
+
+
+func _make_calf(at: Vector2) -> void:
+	if calf != null:
+		return
+	calf = Node3D.new()
+	calf.name = "Calf"
+	calf_rig = AnimalRig.make("cow", 1)
+	calf_rig.scale = Vector3.ONE * 0.55
+	calf.add_child(calf_rig)
+	calf.add_child(Critter.blob_shadow(0.5))
+	add_child(calf)
+	_calf_pos = at
+	_calf_prev = at
+	calf.position = Vector3(at.x, Terrain.height_at(at.x, at.y), at.y)
+
+
+func _calf_step(delta: float) -> void:
+	if calf == null or calf_mum < 0 or calf_mum >= cows.size():
+		return
+	var m := cows[calf_mum]
+	var want := calf_target(m.flat(), m.heading, sin(Time.get_ticks_msec() * 0.0007))
+	var gap := _calf_pos.distance_to(want)
+	var sp := calf_speed(gap)
+	if gap > 0.001:
+		_calf_pos += (want - _calf_pos).normalized() * minf(sp * delta, gap)
+	_calf_pos = around(blocked_step(_calf_prev, _calf_pos, walls(is_shut())), _obstacles(), 0.6)
+	var moved := _calf_pos.distance_to(_calf_prev) / maxf(delta, 0.0001)
+	var face := _calf_pos - _calf_prev
+	if face.length() > 0.002:
+		calf.rotation.y = lerp_angle(calf.rotation.y, atan2(face.x, face.y), minf(1.0, 8.0 * delta))
+	_calf_prev = _calf_pos
+	calf.position = Vector3(_calf_pos.x, Terrain.height_at(_calf_pos.x, _calf_pos.y), _calf_pos.y)
+	calf_rig.animate(delta, moved, {"gallop": moved > 3.8, "happy": moved > 0.5})
+
+
 # ---------------------------------------------------------------- save
 
 func to_dict() -> Dictionary:
 	var list := []
 	for c in cows:
 		list.append({"x": c.position.x, "z": c.position.z, "penned": c.penned, "milk_day": c.milk_day, "fed_day": c.fed_day})
-	return {"roundup_day": roundup_day, "roundups": roundups, "cows": list}
+	return {"roundup_day": roundup_day, "roundups": roundups, "meals": meals, "calf_mum": calf_mum, "cows": list}
 
 
 func from_dict(d: Dictionary) -> void:
 	roundup_day = int(d.get("roundup_day", -1))
 	roundups = int(d.get("roundups", 0))
+	meals = int(d.get("meals", 0))
+	calf_mum = int(d.get("calf_mum", -1))
 	var list: Array = d.get("cows", [])
 	for i in cows.size():
 		var c := cows[i]
@@ -723,6 +796,11 @@ func from_dict(d: Dictionary) -> void:
 		c.follow_t = 0.0
 		c.fear_t = 0.0
 		c.squeezes = 0
+	if calf_mum >= 0 and calf_mum < cows.size():
+		var mp := cows[calf_mum].flat()
+		_make_calf(mp + Vector2(0.0, 1.6))
+		_calf_pos = mp + Vector2(0.0, 1.6)
+		_calf_prev = _calf_pos
 	_set_gate_solid(is_shut())
 	_gate_angle = 0.0 if is_shut() else OPEN_ANGLE
 	_gate.rotation.y = _gate_angle
