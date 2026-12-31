@@ -177,3 +177,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 148 note) Hay bubble untested by hand: near loose unfed cows with a stocked silo, expect a small bobbing "hay?" over them; check it is readable and vanishes once fed.
 
 (Run 150 note) Calf wobble untested by hand: the calf should sway softly when still and bounce when trotting; check it does not look drunk or sink into the ground.
+
+(Run 153 note) Calf nuzzle untested by hand: stand still beside the calf; expect a head dip, squeaky moo and hearts about every 7 s. Check the dip is not too large.

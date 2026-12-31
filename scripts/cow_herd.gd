@@ -43,6 +43,8 @@ var _farmer_speed := 0.0
 var _farmer_crouch := false
 var _calf_pos := Vector2.ZERO
 var _calf_prev := Vector2.ZERO
+var _nuzzle_cd := 0.0
+var _nuzzle_age := 9.0
 var _gate: Node3D
 var _gate_body: StaticBody3D
 var _gate_angle := OPEN_ANGLE
@@ -118,6 +120,17 @@ static func calf_frolic(t: float, dist: float, farmer_speed: float, crouched: bo
 		return 0.0
 	var k := clampf(1.0 - (dist - 1.5) / 5.5, 0.0, 1.0)
 	return absf(sin(t * 8.5)) * 0.22 * k
+
+## Calf nuzzle: a slow, standing-close farmer gets a head-bump; at most every NUZZLE_GAP seconds.
+const NUZZLE_GAP := 7.0
+static func calf_nuzzle(dist: float, farmer_speed: float, cooldown_left: float) -> bool:
+	return cooldown_left <= 0.0 and dist < 1.6 and farmer_speed < 2.6
+
+## Nuzzle head-dip pose over `age` seconds since the bump: pitch radians (dip, rebound, settle).
+static func calf_nuzzle_pitch(age: float) -> float:
+	if age < 0.0 or age > 0.9:
+		return 0.0
+	return sin(age / 0.9 * PI) * 0.35 * cos(age * 9.0)
 
 ## Calf landing dust: motes kicked up when a hop ends (height falls through the ground band); more for bigger hops.
 static func calf_landing_puff(prev_h: float, h: float) -> int:
@@ -793,6 +806,14 @@ func _calf_step(delta: float) -> void:
 	var skip := 0.0
 	if _farmer_flat != Vector2.INF:
 		skip = calf_frolic(Time.get_ticks_msec() * 0.001, _calf_pos.distance_to(_farmer_flat), _farmer_speed, _farmer_crouch)
+	_nuzzle_cd -= delta
+	_nuzzle_age += delta
+	if _farmer_flat != Vector2.INF and calf_nuzzle(_calf_pos.distance_to(_farmer_flat), _farmer_speed, _nuzzle_cd):
+		_nuzzle_cd = NUZZLE_GAP
+		_nuzzle_age = 0.0
+		Sfx.play_on(calf, "moo", 1.7)
+		FX.burst(self, calf.position + Vector3(0, 0.9, 0), Color(1.0, 0.42, 0.6), 4, 0.1, 1.6, -1.0, "sphere", 60.0)
+	calf_rig.rotation.x = lerpf(calf_rig.rotation.x, calf_nuzzle_pitch(_nuzzle_age), minf(1.0, 18.0 * delta))
 	var prev_h := calf_rig.position.y
 	calf_rig.position.y = lerpf(calf_rig.position.y, wob.y + skip, minf(1.0, 20.0 * delta))
 	var dust := calf_landing_puff(prev_h, calf_rig.position.y)

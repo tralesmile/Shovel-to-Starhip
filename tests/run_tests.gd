@@ -11744,6 +11744,11 @@ func test_calf() -> bool:
 	check(fr > 0.1 and fr <= 0.22, "calf skips when a friend walks up")
 	check(CowHerd.calf_frolic(0.3, 12.0, 2.0, false) == 0.0 and CowHerd.calf_frolic(0.3, 2.0, 9.0, false) == 0.0 and CowHerd.calf_frolic(0.3, 2.0, 2.0, true) == 0.0, "no skip far off, when sprinted at, or when crouched")
 	check(CowHerd.calf_landing_puff(0.2, 0.01) == 8 and CowHerd.calf_landing_puff(0.2, 0.1) == 0 and CowHerd.calf_landing_puff(0.02, 0.0) == 0 and CowHerd.calf_landing_puff(0.5, 0.0) == 10, "calf kicks dust only when a real hop lands")
+	check(CowHerd.calf_nuzzle(1.0, 1.0, 0.0) and not CowHerd.calf_nuzzle(3.0, 1.0, 0.0) and not CowHerd.calf_nuzzle(1.0, 5.0, 0.0) and not CowHerd.calf_nuzzle(1.0, 1.0, 3.0), "calf nuzzles only a slow close farmer off cooldown")
+	var np := 0.0
+	for i in 30:
+		np = maxf(np, absf(CowHerd.calf_nuzzle_pitch(i * 0.03)))
+	check(np > 0.1 and np <= 0.35 and CowHerd.calf_nuzzle_pitch(1.5) == 0.0 and CowHerd.calf_nuzzle_pitch(-1.0) == 0.0, "nuzzle dip is bounded and settles")
 	return true
 
 
