@@ -11742,6 +11742,7 @@ func test_calf() -> bool:
 	for i in 40:
 		fr = maxf(fr, CowHerd.calf_frolic(i * 0.05, 2.0, 2.0, false))
 	check(fr > 0.1 and fr <= 0.22, "calf skips when a friend walks up")
+	check(CowHerd.calf_trail_puff(5.0, 0.0) in [2, 3, 4] and CowHerd.calf_trail_puff(5.0, 0.1) == 0 and CowHerd.calf_trail_puff(2.0, 0.0) == 0, "trotting calf scuffs a small trail puff, on a cooldown")
 	check(CowHerd.calf_frolic(0.3, 12.0, 2.0, false) == 0.0 and CowHerd.calf_frolic(0.3, 2.0, 9.0, false) == 0.0 and CowHerd.calf_frolic(0.3, 2.0, 2.0, true) == 0.0, "no skip far off, when sprinted at, or when crouched")
 	check(CowHerd.calf_landing_puff(0.2, 0.01) == 8 and CowHerd.calf_landing_puff(0.2, 0.1) == 0 and CowHerd.calf_landing_puff(0.02, 0.0) == 0 and CowHerd.calf_landing_puff(0.5, 0.0) == 10, "calf kicks dust only when a real hop lands")
 	check(CowHerd.calf_nuzzle(1.0, 1.0, 0.0) and not CowHerd.calf_nuzzle(3.0, 1.0, 0.0) and not CowHerd.calf_nuzzle(1.0, 5.0, 0.0) and not CowHerd.calf_nuzzle(1.0, 1.0, 3.0), "calf nuzzles only a slow close farmer off cooldown")

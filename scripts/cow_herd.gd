@@ -38,6 +38,7 @@ var meals := 0              ## trough meals eaten by all cows, ever (saved); the
 var calf_mum := -1          ## index of the cow the calf follows, -1 = not born (saved)
 var calf: Node3D
 var calf_rig: AnimalRig
+var _trail_cd := 0.0
 var _farmer_flat := Vector2.INF
 var _farmer_speed := 0.0
 var _farmer_crouch := false
@@ -137,6 +138,13 @@ static func calf_landing_puff(prev_h: float, h: float) -> int:
 	if prev_h < 0.05 or h > 0.03:
 		return 0
 	return clampi(int(prev_h * 40.0), 3, 10)
+
+## Calf trot trail: a trotting calf scuffs a tiny dust puff from her hooves every TRAIL_GAP seconds; walking or standing leaves none.
+const TRAIL_GAP := 0.32
+static func calf_trail_puff(moved: float, cooldown_left: float) -> int:
+	if cooldown_left > 0.0 or moved < 3.8:
+		return 0
+	return clampi(int(moved * 0.6), 2, 4)
 
 ## What a cow makes of a farmer `dist` metres off moving at `speed`.
 static func reaction(dist: float, speed: float, crouched: bool) -> String:
@@ -814,6 +822,11 @@ func _calf_step(delta: float) -> void:
 		Sfx.play_on(calf, "moo", 1.7)
 		FX.burst(self, calf.position + Vector3(0, 0.9, 0), Color(1.0, 0.42, 0.6), 4, 0.1, 1.6, -1.0, "sphere", 60.0)
 	calf_rig.rotation.x = lerpf(calf_rig.rotation.x, calf_nuzzle_pitch(_nuzzle_age), minf(1.0, 18.0 * delta))
+	_trail_cd -= delta
+	var trail := calf_trail_puff(moved, _trail_cd)
+	if trail > 0:
+		_trail_cd = TRAIL_GAP
+		FX.burst(self, calf.position + Vector3(0, 0.05, 0), Color(0.6, 0.5, 0.36), trail, 0.06, 0.8, -1.0, "sphere", 80.0)
 	var prev_h := calf_rig.position.y
 	calf_rig.position.y = lerpf(calf_rig.position.y, wob.y + skip, minf(1.0, 20.0 * delta))
 	var dust := calf_landing_puff(prev_h, calf_rig.position.y)
