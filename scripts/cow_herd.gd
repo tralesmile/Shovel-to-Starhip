@@ -119,6 +119,12 @@ static func calf_frolic(t: float, dist: float, farmer_speed: float, crouched: bo
 	var k := clampf(1.0 - (dist - 1.5) / 5.5, 0.0, 1.0)
 	return absf(sin(t * 8.5)) * 0.22 * k
 
+## Calf landing dust: motes kicked up when a hop ends (height falls through the ground band); more for bigger hops.
+static func calf_landing_puff(prev_h: float, h: float) -> int:
+	if prev_h < 0.05 or h > 0.03:
+		return 0
+	return clampi(int(prev_h * 40.0), 3, 10)
+
 ## What a cow makes of a farmer `dist` metres off moving at `speed`.
 static func reaction(dist: float, speed: float, crouched: bool) -> String:
 	if crouched:
@@ -787,7 +793,11 @@ func _calf_step(delta: float) -> void:
 	var skip := 0.0
 	if _farmer_flat != Vector2.INF:
 		skip = calf_frolic(Time.get_ticks_msec() * 0.001, _calf_pos.distance_to(_farmer_flat), _farmer_speed, _farmer_crouch)
+	var prev_h := calf_rig.position.y
 	calf_rig.position.y = lerpf(calf_rig.position.y, wob.y + skip, minf(1.0, 20.0 * delta))
+	var dust := calf_landing_puff(prev_h, calf_rig.position.y)
+	if dust > 0:
+		FX.burst(self, calf.position + Vector3(0, 0.06, 0), Color(0.62, 0.52, 0.38), dust, 0.1, 1.2, -1.5, "sphere", 80.0)
 
 
 # ---------------------------------------------------------------- save
