@@ -11750,6 +11750,11 @@ func test_calf() -> bool:
 	for i in 30:
 		np = maxf(np, absf(CowHerd.calf_nuzzle_pitch(i * 0.03)))
 	check(np > 0.1 and np <= 0.35 and CowHerd.calf_nuzzle_pitch(1.5) == 0.0 and CowHerd.calf_nuzzle_pitch(-1.0) == 0.0, "nuzzle dip is bounded and settles")
+	check(CowHerd.calf_startle(3.0, 8.0, 0.0) and not CowHerd.calf_startle(6.0, 8.0, 0.0) and not CowHerd.calf_startle(3.0, 2.0, 0.0) and not CowHerd.calf_startle(3.0, 8.0, 2.0), "calf startles only at a close sprint, off cooldown")
+	var sh := 0.0
+	for i in 20:
+		sh = maxf(sh, CowHerd.calf_startle_hop(i * 0.03))
+	check(sh > 0.3 and sh <= 0.45 and CowHerd.calf_startle_hop(0.8) == 0.0 and CowHerd.calf_startle_hop(-1.0) == 0.0, "startle hop is one bounded leap")
 	return true
 
 

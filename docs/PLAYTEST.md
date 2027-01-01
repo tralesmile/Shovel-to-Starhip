@@ -181,3 +181,5 @@ Owner: add feedback here or tell Claude in chat. Runs read this file and treat i
 (Run 153 note) Calf nuzzle untested by hand: stand still beside the calf; expect a head dip, squeaky moo and hearts about every 7 s. Check the dip is not too large.
 
 (Run 154 note) Calf trot dust untested by hand: trotting calf should shed tiny hoof puffs about 3 per second; check not spammy.
+
+(Run 155 note) Calf startle untested by hand: sprint at the calf; expect one leap and squeak, not repeated.

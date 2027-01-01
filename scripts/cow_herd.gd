@@ -46,6 +46,8 @@ var _calf_pos := Vector2.ZERO
 var _calf_prev := Vector2.ZERO
 var _nuzzle_cd := 0.0
 var _nuzzle_age := 9.0
+var _startle_age := 9.0
+var _startle_cd := 0.0
 var _gate: Node3D
 var _gate_body: StaticBody3D
 var _gate_angle := OPEN_ANGLE
@@ -132,6 +134,17 @@ static func calf_nuzzle_pitch(age: float) -> float:
 	if age < 0.0 or age > 0.9:
 		return 0.0
 	return sin(age / 0.9 * PI) * 0.35 * cos(age * 9.0)
+
+## Calf startle: a farmer sprinting close makes her jump with a squeak; at most every STARTLE_GAP seconds.
+const STARTLE_GAP := 5.0
+static func calf_startle(dist: float, farmer_speed: float, cooldown_left: float) -> bool:
+	return cooldown_left <= 0.0 and dist < 4.0 and farmer_speed > 6.0
+
+## Startle jump height (metres) `age` seconds after the scare: one quick leap, then nothing.
+static func calf_startle_hop(age: float) -> float:
+	if age < 0.0 or age > 0.5:
+		return 0.0
+	return sin(age / 0.5 * PI) * 0.45
 
 ## Calf landing dust: motes kicked up when a hop ends (height falls through the ground band); more for bigger hops.
 static func calf_landing_puff(prev_h: float, h: float) -> int:
@@ -821,6 +834,14 @@ func _calf_step(delta: float) -> void:
 		_nuzzle_age = 0.0
 		Sfx.play_on(calf, "moo", 1.7)
 		FX.burst(self, calf.position + Vector3(0, 0.9, 0), Color(1.0, 0.42, 0.6), 4, 0.1, 1.6, -1.0, "sphere", 60.0)
+	_startle_cd -= delta
+	_startle_age += delta
+	if _farmer_flat != Vector2.INF and calf_startle(_calf_pos.distance_to(_farmer_flat), _farmer_speed, _startle_cd):
+		_startle_cd = STARTLE_GAP
+		_startle_age = 0.0
+		Sfx.play_on(calf, "moo", 2.1)
+		FX.burst(self, calf.position + Vector3(0, 1.1, 0), Color(1.0, 0.9, 0.3), 5, 0.1, 1.8, -1.0, "sphere", 60.0)
+	skip += calf_startle_hop(_startle_age)
 	calf_rig.rotation.x = lerpf(calf_rig.rotation.x, calf_nuzzle_pitch(_nuzzle_age), minf(1.0, 18.0 * delta))
 	_trail_cd -= delta
 	var trail := calf_trail_puff(moved, _trail_cd)
