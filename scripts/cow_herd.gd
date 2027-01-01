@@ -160,6 +160,11 @@ static func calf_landing_puff(prev_h: float, h: float) -> int:
 		return 0
 	return clampi(int(prev_h * 40.0), 3, 10)
 
+## Calf squash and stretch: stretch tall while leaping up, squash wide as she lands. `vy` is hop height change per second.
+static func calf_stretch(vy: float) -> Vector3:
+	var k := clampf(vy * 0.06, -0.18, 0.18)
+	return Vector3(1.0 - k * 0.5, 1.0 + k, 1.0 - k * 0.5)
+
 ## Calf trot trail: a trotting calf scuffs a tiny dust puff from her hooves every TRAIL_GAP seconds; walking or standing leaves none.
 const TRAIL_GAP := 0.32
 static func calf_trail_puff(moved: float, cooldown_left: float) -> int:
@@ -860,6 +865,8 @@ func _calf_step(delta: float) -> void:
 		FX.burst(self, calf.position + Vector3(0, 0.05, 0), Color(0.6, 0.5, 0.36), trail, 0.06, 0.8, -1.0, "sphere", 80.0)
 	var prev_h := calf_rig.position.y
 	calf_rig.position.y = lerpf(calf_rig.position.y, wob.y + skip, minf(1.0, 20.0 * delta))
+	var sq := calf_stretch((calf_rig.position.y - prev_h) / maxf(delta, 0.0001))
+	calf_rig.scale = calf_rig.scale.lerp(Vector3.ONE * 0.55 * sq, minf(1.0, 25.0 * delta))
 	var dust := calf_landing_puff(prev_h, calf_rig.position.y)
 	if dust > 0:
 		FX.burst(self, calf.position + Vector3(0, 0.06, 0), Color(0.62, 0.52, 0.38), dust, 0.1, 1.2, -1.5, "sphere", 80.0)
