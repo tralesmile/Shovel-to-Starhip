@@ -11755,6 +11755,8 @@ func test_calf() -> bool:
 	for i in 20:
 		sh = maxf(sh, CowHerd.calf_startle_hop(i * 0.03))
 	check(sh > 0.3 and sh <= 0.45 and CowHerd.calf_startle_hop(0.8) == 0.0 and CowHerd.calf_startle_hop(-1.0) == 0.0, "startle hop is one bounded leap")
+	var ring := CowHerd.calf_startle_ring(6, 0.5)
+	check(ring.size() == 6 and absf(ring[0].length() - 0.5) < 0.001 and absf(ring[3].x + ring[0].x) < 0.001 and CowHerd.calf_startle_ring(0, 0.5).is_empty(), "startle dust ring is an even circle of puffs")
 	return true
 
 

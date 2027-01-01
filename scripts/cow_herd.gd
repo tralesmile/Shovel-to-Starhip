@@ -146,6 +146,14 @@ static func calf_startle_hop(age: float) -> float:
 		return 0.0
 	return sin(age / 0.5 * PI) * 0.45
 
+## Startle dust ring: offsets (metres, flat) of small puffs scattered round her hooves when she leaps; one ring of `n` puffs.
+static func calf_startle_ring(n: int, radius: float) -> Array:
+	var out := []
+	for i in maxi(n, 0):
+		var a := TAU * float(i) / float(n)
+		out.append(Vector2(cos(a), sin(a)) * radius)
+	return out
+
 ## Calf landing dust: motes kicked up when a hop ends (height falls through the ground band); more for bigger hops.
 static func calf_landing_puff(prev_h: float, h: float) -> int:
 	if prev_h < 0.05 or h > 0.03:
@@ -841,6 +849,8 @@ func _calf_step(delta: float) -> void:
 		_startle_age = 0.0
 		Sfx.play_on(calf, "moo", 2.1)
 		FX.burst(self, calf.position + Vector3(0, 1.1, 0), Color(1.0, 0.9, 0.3), 5, 0.1, 1.8, -1.0, "sphere", 60.0)
+		for o in calf_startle_ring(6, 0.5):
+			FX.burst(self, calf.position + Vector3(o.x, 0.05, o.y), Color(0.62, 0.52, 0.38), 2, 0.07, 1.0, -1.0, "sphere", 80.0)
 	skip += calf_startle_hop(_startle_age)
 	calf_rig.rotation.x = lerpf(calf_rig.rotation.x, calf_nuzzle_pitch(_nuzzle_age), minf(1.0, 18.0 * delta))
 	_trail_cd -= delta
