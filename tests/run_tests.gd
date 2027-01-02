@@ -11754,6 +11754,7 @@ func test_calf() -> bool:
 	var st_up := CowHerd.calf_stretch(6.0)
 	var st_dn := CowHerd.calf_stretch(-6.0)
 	check(st_up.y > 1.0 and st_up.x < 1.0 and st_dn.y < 1.0 and st_dn.x > 1.0 and CowHerd.calf_stretch(0.0) == Vector3.ONE and CowHerd.calf_stretch(99.0).y <= 1.18, "calf stretches rising, squashes landing, bounded")
+	check(CowHerd.calf_shadow_scale(0.0) == 1.0 and CowHerd.calf_shadow_scale(0.3) < 0.7 and CowHerd.calf_shadow_scale(5.0) == 0.45 and CowHerd.calf_shadow_scale(-1.0) == 1.0, "calf shadow shrinks with hop height, bounded")
 	var sh := 0.0
 	for i in 20:
 		sh = maxf(sh, CowHerd.calf_startle_hop(i * 0.03))

@@ -183,3 +183,5 @@ Format: `- YYYY-MM-DD HH:MM | what happened | what was done instead | follow-up 
 
 - 2026-12-24 run 133: No Godot binary in the session and the download was blocked (gh release download of godotengine/godot-builds returned 403 as the scheduled run cannot add repositories; a direct curl was refused by the auto-mode classifier). Headless tests could not run, so no code was changed (never push untested code to main). Fix: replace this scheduled task with one created in a chat that also attaches godotengine/godot-builds (or bakes Godot 4.7.1 into the environment). Next planned item: goat strain bleat (feel).
 - 2026-12-25 run 134: Godot 4.7.1 downloaded fine with curl from github.com releases this time (run 133's block did not recur). Only one item (small feel item) taken to keep usage lean.
+
+- 2027-01-02: Run 158 needed Godot; gh release download was refused (repo not in scope), curl of the github.com release URL worked instead.

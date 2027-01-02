@@ -38,6 +38,7 @@ var meals := 0              ## trough meals eaten by all cows, ever (saved); the
 var calf_mum := -1          ## index of the cow the calf follows, -1 = not born (saved)
 var calf: Node3D
 var calf_rig: AnimalRig
+var calf_shadow: Node3D
 var _trail_cd := 0.0
 var _farmer_flat := Vector2.INF
 var _farmer_speed := 0.0
@@ -164,6 +165,10 @@ static func calf_landing_puff(prev_h: float, h: float) -> int:
 static func calf_stretch(vy: float) -> Vector3:
 	var k := clampf(vy * 0.06, -0.18, 0.18)
 	return Vector3(1.0 - k * 0.5, 1.0 + k, 1.0 - k * 0.5)
+
+## Calf shadow: shrinks as she leaves the ground, so hops read as height (1.0 on the ground, floor 0.45).
+static func calf_shadow_scale(h: float) -> float:
+	return clampf(1.0 - maxf(h, 0.0) * 1.2, 0.45, 1.0)
 
 ## Calf trot trail: a trotting calf scuffs a tiny dust puff from her hooves every TRAIL_GAP seconds; walking or standing leaves none.
 const TRAIL_GAP := 0.32
@@ -811,7 +816,8 @@ func _make_calf(at: Vector2) -> void:
 	calf_rig = AnimalRig.make("cow", 1)
 	calf_rig.scale = Vector3.ONE * 0.55
 	calf.add_child(calf_rig)
-	calf.add_child(Critter.blob_shadow(0.5))
+	calf_shadow = Critter.blob_shadow(0.5)
+	calf.add_child(calf_shadow)
 	add_child(calf)
 	_calf_pos = at
 	_calf_prev = at
@@ -867,6 +873,8 @@ func _calf_step(delta: float) -> void:
 	calf_rig.position.y = lerpf(calf_rig.position.y, wob.y + skip, minf(1.0, 20.0 * delta))
 	var sq := calf_stretch((calf_rig.position.y - prev_h) / maxf(delta, 0.0001))
 	calf_rig.scale = calf_rig.scale.lerp(Vector3.ONE * 0.55 * sq, minf(1.0, 25.0 * delta))
+	if calf_shadow != null:
+		calf_shadow.scale = Vector3.ONE * calf_shadow_scale(calf_rig.position.y)
 	var dust := calf_landing_puff(prev_h, calf_rig.position.y)
 	if dust > 0:
 		FX.burst(self, calf.position + Vector3(0, 0.06, 0), Color(0.62, 0.52, 0.38), dust, 0.1, 1.2, -1.5, "sphere", 80.0)
