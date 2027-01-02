@@ -40,6 +40,7 @@ var calf: Node3D
 var calf_rig: AnimalRig
 var calf_shadow: Node3D
 var _trail_cd := 0.0
+var _breath_cd := 0.0
 var _farmer_flat := Vector2.INF
 var _farmer_speed := 0.0
 var _farmer_crouch := false
@@ -176,6 +177,16 @@ static func calf_trail_puff(moved: float, cooldown_left: float) -> int:
 	if cooldown_left > 0.0 or moved < 3.8:
 		return 0
 	return clampi(int(moved * 0.6), 2, 4)
+
+## Calf breath: on chilly mornings, evenings and wet days a misty puff leaves her nose every BREATH_GAP seconds; more when she trots.
+const BREATH_GAP := 1.6
+static func calf_chill(sun: float, wet: bool) -> float:
+	return clampf(1.0 - sun, 0.0, 1.0) * 0.8 + (0.35 if wet else 0.0)
+
+static func calf_breath_puff(chill: float, moved: float, cooldown_left: float) -> int:
+	if cooldown_left > 0.0 or chill < 0.5:
+		return 0
+	return 3 if moved >= 3.8 else 2
 
 ## What a cow makes of a farmer `dist` metres off moving at `speed`.
 static func reaction(dist: float, speed: float, crouched: bool) -> String:
@@ -869,6 +880,12 @@ func _calf_step(delta: float) -> void:
 	if trail > 0:
 		_trail_cd = TRAIL_GAP
 		FX.burst(self, calf.position + Vector3(0, 0.05, 0), Color(0.6, 0.5, 0.36), trail, 0.06, 0.8, -1.0, "sphere", 80.0)
+	_breath_cd -= delta
+	if game != null:
+		var br := calf_breath_puff(calf_chill(game.sun_amount(), Weather.is_wet(game.weather())), moved, _breath_cd)
+		if br > 0:
+			_breath_cd = BREATH_GAP
+			FX.burst(self, calf.position + Vector3(0, 0.62, 0.42).rotated(Vector3.UP, calf.rotation.y), Color(0.95, 0.97, 1.0, 0.7), br, 0.05, 0.5, 0.3, "sphere", 40.0)
 	var prev_h := calf_rig.position.y
 	calf_rig.position.y = lerpf(calf_rig.position.y, wob.y + skip, minf(1.0, 20.0 * delta))
 	var sq := calf_stretch((calf_rig.position.y - prev_h) / maxf(delta, 0.0001))
